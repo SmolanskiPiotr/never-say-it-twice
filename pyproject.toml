@@ -22,6 +22,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "PLR2004"]  # assert and literal values are normal in tests
+"tests/test_tomlwrite.py" = ["S101", "PLR2004", "E501"]  # canonical TOML lines in test data are long
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
