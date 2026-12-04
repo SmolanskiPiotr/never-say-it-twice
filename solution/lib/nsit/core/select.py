@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Iterable, Sequence
 
-from nsit.core.model import Entry, Kind, TriggerKind
+from nsit.core.model import Entry, Kind
 from nsit.core.settings import Settings
 
 # A rough, conservative token estimate. A constant of the method, not a user limit: English text
@@ -37,13 +37,7 @@ def in_digest(entry: Entry) -> bool:
     if entry.kind is Kind.PRINCIPLE:
         return False
     unplaced = entry.scope.is_empty and entry.trigger is None
-    return entry.scope.task is not None or unplaced or _command(entry) is not None
-
-
-def _command(entry: Entry) -> str | None:
-    """The entry's command regex, if it has one."""
-    trigger = entry.trigger
-    return trigger.pattern if trigger and trigger.kind is TriggerKind.COMMAND_REGEX else None
+    return entry.scope.task is not None or unplaced or entry.command_pattern() is not None
 
 
 def principle_line(entry: Entry) -> str:
@@ -54,8 +48,8 @@ def principle_line(entry: Entry) -> str:
 def index_line(entry: Entry, text_chars: int) -> str:
     text = entry.text if len(entry.text) <= text_chars else entry.text[: text_chars - 1] + "…"
     when = f" (when {entry.scope.task})" if entry.scope.task else ""
-    if _command(entry) is not None:
-        when += f" (for commands matching `{_command(entry)}`)"
+    if entry.command_pattern() is not None:
+        when += f" (for commands matching `{entry.command_pattern()}`)"
     return f"- [{entry.id}] {entry.kind.value}: {text}{when}\n"
 
 

@@ -13,9 +13,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
+from nsit.core import expiry, texts, tomlread
 from nsit.core import settings as settings_module
-from nsit.core import texts, tomlread
-from nsit.core.model import Entry, Kind
+from nsit.core.model import Entry, ExpiryKind, Kind
 from nsit.core.problems import Problem, Severity
 from nsit.core.secrets import Scanner, hard, soft
 from nsit.core.settings import Settings
@@ -110,6 +110,8 @@ def add(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     count = len(loaded.entries) + 1
     if code == EXIT_OK and count * 100 >= budget * ctx.settings.budgets.near_full_percent:
         io.out.write("\n" + texts.near_full(entry.kind, count, budget))
+    if code == EXIT_OK:
+        _check_anchors(entry, ctx, io)
     return code
 
 
@@ -127,7 +129,31 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     entry, code = _prepare(ctx, kind, args, io)
     if entry is None:
         return code
-    return _write(lambda: ctx.store.replace(entry), texts.replaced, ctx, io)
+    code = _write(lambda: ctx.store.replace(entry), texts.replaced, ctx, io)
+    if code == EXIT_OK:
+        _check_anchors(entry, ctx, io)
+    return code
+
+
+def _check_anchors(entry: Entry, ctx: Context, io: Streams) -> None:
+    """Warn about anchor texts no tracked file holds: a typo there would end the rule at once."""
+    anchors = expiry.needs([entry]).anchors
+    if not anchors:
+        return
+    found = git.tracked_texts_found(ctx.root, anchors, MEMORY_DIR, ctx.settings.git.timeout_s)
+    if set(found) != anchors:
+        io.out.write("\n" + texts.anchors_unchecked())
+        return
+    expires = entry.expires
+    ending = [str(expires.value)] if expires and expires.kind is ExpiryKind.ANCHOR_GONE else []
+    gone = [a for a in sorted(anchors) if not found[a]]
+    if gone:
+        io.out.write(
+            "\n"
+            + texts.anchors_not_found(
+                [a for a in gone if a in ending], [a for a in gone if a not in ending]
+            )
+        )
 
 
 def _prepare(

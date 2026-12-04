@@ -100,6 +100,7 @@ BY_COMMAND = make(Kind.GOTCHA, "build-script", trigger={"command_regex": "^dotne
 def test_principles_in_full_tasks_and_commands_indexed_path_rules_left_to_hooks(
     repo: Path,
 ) -> None:
+    track_a_migration(repo)
     write(repo, PRINCIPLE, TASK, UNPLACED, BY_PATH, BY_COMMAND)
     text = context_of(start(repo))
     principle = "Rule utc-everywhere. Why: Reason for utc-everywhere. (Ann, 2026-12-04)"
@@ -121,7 +122,15 @@ def test_an_empty_memory_adds_nothing(repo: Path) -> None:
     assert start(repo) == {}
 
 
+def track_a_migration(repo: Path) -> None:
+    """So the migrations/** rule matches a tracked file and isn't reported as stale."""
+    (repo / "migrations").mkdir()
+    (repo / "migrations" / "0001_init.sql").write_text("CREATE TABLE books (id INT);\n")
+    subprocess.run(["git", "-C", str(repo), "add", "migrations"], check=True)
+
+
 def test_only_path_rules_add_nothing(repo: Path) -> None:
+    track_a_migration(repo)
     write(repo, BY_PATH)
     assert start(repo) == {}
 

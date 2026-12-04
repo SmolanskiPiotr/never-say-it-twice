@@ -17,7 +17,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
-from nsit.core.model import Entry, TriggerKind
+from nsit.core.model import Entry
 
 
 def relative(file_path: str, root: Path) -> str | None:
@@ -73,18 +73,9 @@ def for_file(entries: Iterable[Entry], path: str, text: str) -> list[Entry]:
 
 
 def _applies(entry: Entry, path: str, text: str) -> bool:
-    if any(glob_matches(p, path) for p in entry.scope.paths):
-        return True
-    if entry.scope.content is not None and content_matches(entry.scope.content, text):
-        return True
-    trigger = entry.trigger
-    if trigger is None:
-        return False
-    if trigger.kind is TriggerKind.PATH_GLOB:
-        return glob_matches(trigger.pattern, path)
-    if trigger.kind is TriggerKind.CONTENT_REGEX:
-        return content_matches(trigger.pattern, text)
-    return False
+    return any(glob_matches(g, path) for g in entry.path_globs()) or any(
+        content_matches(c, text) for c in entry.content_patterns()
+    )
 
 
 # Where one command of a chain ends: &&, ||, ;, |, & or a new line (quotes are not parsed).
@@ -99,13 +90,11 @@ def command_parts(command: str) -> list[str]:
 def for_command(entries: Iterable[Entry], command: str) -> list[Entry]:
     """The entries whose `command_regex` matches the command, or any command in its chain."""
     texts = [command, *command_parts(command)]
-    return [
-        e
-        for e in entries
-        if e.trigger is not None
-        and e.trigger.kind is TriggerKind.COMMAND_REGEX
-        and any(re.search(e.trigger.pattern, t) for t in texts)
-    ]
+    return [e for e in entries if _command_matches(e.command_pattern(), texts)]
+
+
+def _command_matches(pattern: str | None, texts: list[str]) -> bool:
+    return pattern is not None and any(re.search(pattern, t) for t in texts)
 
 
 def capture_words(text: str, keywords: Iterable[str]) -> list[str]:

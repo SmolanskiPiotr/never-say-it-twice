@@ -81,6 +81,23 @@ def near_full(kind: Kind, count: int, budget: int) -> str:
     )
 
 
+def anchors_not_found(ending: Sequence[str], stale: Sequence[str]) -> str:
+    """After a write: anchor texts that no tracked file holds."""
+    lines = [
+        f'`anchor_gone = "{a}"`: no tracked file holds this text, so the rule would end at once'
+        for a in ending
+    ] + [f'anchor "{a}": no tracked file holds this text, so it will show as stale' for a in stale]
+    return (
+        f"{PREFIX}: written, but check its anchors. An anchor is text that appears literally in "
+        "the code (`void Render(`), not a symbol path (`CataloguePage.Render`). If one is wrong, "
+        "fix it with `mem replace`:\n" + _lines(lines)
+    )
+
+
+def anchors_unchecked() -> str:
+    return f"{PREFIX}: written. Its anchors couldn't be checked: git didn't answer.\n"
+
+
 def set_by_mem(fields: Sequence[str]) -> str:
     return (
         f"{PREFIX}: refused. {NOTHING_WRITTEN} Leave out {', '.join(fields)}: "
@@ -149,6 +166,35 @@ def hook_failed(event: str, kind: str) -> str:
     return (
         f"{PREFIX}: the {event} hook failed ({kind}); memory was skipped for this call. "
         "Your work is not blocked. See /mem doctor."
+    )
+
+
+def expired(entry: Entry) -> str:
+    """A digest notice: the entry's end condition was met, so it's no longer loaded."""
+    e = entry.expires
+    if e is None:
+        return ""
+    reasons = {
+        "date_after": f"its end date ({e.value!s:.10}) has passed",
+        "branch_merged": f"branch `{e.value}` is merged into the main line",
+        "anchor_gone": f'no tracked file holds "{e.value}" any more',
+        "file_contains": f'`{e.path}` now holds "{e.value}"',
+    }
+    return (
+        f'expired: [{entry.id}] {entry.kind.value}, "{entry.text}": {reasons[e.kind.value]}. '
+        f"It is no longer applied. Propose removing it to the person; on their yes, run "
+        f"`mem forget {entry.id}`."
+    )
+
+
+def stale(entry: Entry, items: Iterable[Any]) -> str:
+    """A digest notice: what the entry points at matches nothing in the repo any more."""
+    names = {"anchor": "anchor", "paths": "path", "content": "content pattern"}
+    gone = "; ".join(f'{names[s.what]} "{s.value}"' for s in items)
+    return (
+        f"stale: [{entry.id}] {entry.kind.value}: nothing tracked matches its {gone}. Its code may "
+        "have moved or gone. When you next work near it, propose updating it (`mem replace`) or "
+        "removing it."
     )
 
 

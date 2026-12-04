@@ -8,11 +8,10 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Sequence
+from typing import Iterable, Sequence
 
 
-def run(args: Sequence[str], cwd: Path, timeout_s: float) -> str | None:
-    """`git <args>` in `cwd`: its stdout without the trailing newline, or None if it failed."""
+def _call(args: Sequence[str], cwd: Path, timeout_s: float) -> tuple[int, str] | None:
     try:
         result = subprocess.run(
             ["git", *args],
@@ -24,9 +23,19 @@ def run(args: Sequence[str], cwd: Path, timeout_s: float) -> str | None:
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
-    if result.returncode != 0:
-        return None
-    return result.stdout.rstrip("\n")
+    return result.returncode, result.stdout.rstrip("\n")
+
+
+def run(args: Sequence[str], cwd: Path, timeout_s: float) -> str | None:
+    """`git <args>` in `cwd`: its stdout without the trailing newline, or None if it failed."""
+    done = _call(args, cwd, timeout_s)
+    return done[1] if done is not None and done[0] == 0 else None
+
+
+def yes_no(args: Sequence[str], cwd: Path, timeout_s: float) -> bool | None:
+    """For git's yes/no commands: True on exit 0, False on exit 1, None on anything else."""
+    done = _call(args, cwd, timeout_s)
+    return {0: True, 1: False}.get(done[0]) if done is not None else None
 
 
 def user_name(cwd: Path, timeout_s: float) -> str | None:
@@ -48,3 +57,77 @@ def common_dir(cwd: Path, timeout_s: float) -> Path | None:
         return None
     path = Path(out)
     return (path if path.is_absolute() else cwd / path).resolve()
+
+
+def main_line(cwd: Path, timeout_s: float) -> str | None:
+    """The branch work is merged into: origin's default branch, else `main`, else `master`."""
+    remote = run(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], cwd, timeout_s)
+    if remote:
+        return remote
+    for name in ("main", "master"):
+        if yes_no(["rev-parse", "--verify", "--quiet", f"refs/heads/{name}"], cwd, timeout_s):
+            return name
+    return None
+
+
+def branch_ref(cwd: Path, branch: str, timeout_s: float) -> str | None:
+    """The full ref of a local branch, else of origin's branch with that name."""
+    for ref in (f"refs/heads/{branch}", f"refs/remotes/origin/{branch}"):
+        if yes_no(["rev-parse", "--verify", "--quiet", ref], cwd, timeout_s):
+            return ref
+    return None
+
+
+def is_ancestor(cwd: Path, ref: str, of: str, timeout_s: float) -> bool | None:
+    return yes_no(["merge-base", "--is-ancestor", ref, of], cwd, timeout_s)
+
+
+def merge_subjects(cwd: Path, of: str, limit: int, timeout_s: float) -> list[str] | None:
+    """The subjects of the latest `limit` merge commits on `of`."""
+    out = run(["log", of, "--merges", "--format=%s", "-n", str(limit)], cwd, timeout_s)
+    return out.splitlines() if out is not None else None
+
+
+def tracked_texts_found(
+    cwd: Path, texts: Iterable[str], exclude: str, timeout_s: float
+) -> dict[str, bool]:
+    """For each text, whether a tracked file (as it is on disk) outside `exclude` holds it.
+
+    One `git grep` finds most of them. With several patterns, -o prints one of two overlapping
+    matches, so each text it didn't report is confirmed on its own: "gone" must be certain,
+    since it makes a rule expire. A text git couldn't answer for is left out (unknown).
+    """
+    wanted = sorted(set(texts))
+    if not wanted:
+        return {}
+    pathspec = ["--", ".", f":(exclude){exclude}"]
+    patterns = [arg for text in wanted for arg in ("-e", text)]
+    done = _call(
+        ["grep", "-F", "-o", "-h", "-I", "--no-color", *patterns, *pathspec], cwd, timeout_s
+    )
+    reported = set(done[1].splitlines()) if done is not None and done[0] == 0 else set()
+    answers: dict[str, bool] = {}
+    for text in wanted:
+        if text in reported:
+            answers[text] = True
+            continue
+        alone = yes_no(["grep", "-F", "-q", "-I", "-e", text, *pathspec], cwd, timeout_s)
+        if alone is not None:
+            answers[text] = alone
+    return answers
+
+
+def tracked_files(cwd: Path, timeout_s: float) -> list[str] | None:
+    """Every tracked file, repo-relative, in POSIX form."""
+    out = run(["ls-files", "-z"], cwd, timeout_s)
+    return [f for f in out.split("\0") if f] if out is not None else None
+
+
+def first_parent_line(cwd: Path, of: str, limit: int, timeout_s: float) -> set[str] | None:
+    """The commit ids on `of`'s own line (first parents only), the latest `limit` of them."""
+    out = run(["rev-list", "--first-parent", "-n", str(limit), of], cwd, timeout_s)
+    return set(out.split()) if out is not None else None
+
+
+def commit_id(cwd: Path, ref: str, timeout_s: float) -> str | None:
+    return run(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd, timeout_s)

@@ -110,3 +110,23 @@ class Entry:
     flips: int = 0
     # Fields this version doesn't know. Kept, so that rewriting an entry never loses them.
     extra: Mapping[str, Any] = field(default_factory=dict)
+
+    # What the entry points at, from its scope and its trigger together. Matching, expiry and
+    # the digest all ask these, so a new kind of trigger is added in one place.
+
+    def path_globs(self) -> tuple[str, ...]:
+        """The scope's paths, plus a path_glob trigger."""
+        return self.scope.paths + self._trigger(TriggerKind.PATH_GLOB)
+
+    def content_patterns(self) -> tuple[str, ...]:
+        """The scope's content regex, plus a content_regex trigger."""
+        content = (self.scope.content,) if self.scope.content is not None else ()
+        return content + self._trigger(TriggerKind.CONTENT_REGEX)
+
+    def command_pattern(self) -> str | None:
+        """The command_regex trigger, if any."""
+        found = self._trigger(TriggerKind.COMMAND_REGEX)
+        return found[0] if found else None
+
+    def _trigger(self, kind: TriggerKind) -> tuple[str, ...]:
+        return (self.trigger.pattern,) if self.trigger and self.trigger.kind is kind else ()

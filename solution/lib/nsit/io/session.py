@@ -18,6 +18,7 @@ from nsit.io.files import atomic_write, locked, read_text
 LOCK_NAME = ".lock"
 SHOWN = "shown"  # session key: entry ids already put in front of Claude this session
 CAPTURE = "capture"  # session key: this turn's prompt may state a rule; the Stop sweep asks
+EXPIRED = "expired"  # session key: "kind:id" of entries SessionStart found expired
 FAILURES = "failures"  # session key: failed commands and what ran after them (core/failures.py)
 ERROR_LOG = "errors.log"
 ERRORS_SEEN = "errors.seen"  # how many error-log lines SessionStart has already reported

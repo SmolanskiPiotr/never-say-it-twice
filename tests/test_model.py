@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import datetime as dt
+from dataclasses import replace
 from typing import Any
 
 import pytest
 
 from nsit.core import settings as settings_module
 from nsit.core import tomlread
-from nsit.core.model import Entry, ExpiryKind, Kind, Strength, TriggerKind
+from nsit.core.model import Entry, ExpiryKind, Kind, Scope, Strength, Trigger, TriggerKind
 from nsit.core.problems import Problem, Severity
 from nsit.core.settings import Settings
 from nsit.core.validate import check_kind, parse_entry
@@ -324,3 +325,27 @@ def test_now_is_utc_to_the_second() -> None:
     now = now_utc()
     assert now.utcoffset() == dt.timedelta(0)
     assert now.microsecond == 0
+
+
+def test_what_an_entry_points_at_combines_its_scope_and_trigger() -> None:
+    base = Entry(
+        kind=Kind.GOTCHA,
+        id="x",
+        text="T.",
+        why="W.",
+        said_by="Ann",
+        recorded_by="Ann",
+        when_utc=dt.datetime(2026, 12, 4, tzinfo=dt.timezone.utc),
+        source="s",
+        scope=Scope(paths=("src/**",), content="class \\w+"),
+    )
+    assert base.path_globs() == ("src/**",)
+    assert base.content_patterns() == ("class \\w+",)
+    assert base.command_pattern() is None
+    by_glob = replace(base, trigger=Trigger(TriggerKind.PATH_GLOB, "*.sql"))
+    assert by_glob.path_globs() == ("src/**", "*.sql")
+    by_content = replace(base, trigger=Trigger(TriggerKind.CONTENT_REGEX, "TODO"))
+    assert by_content.content_patterns() == ("class \\w+", "TODO")
+    by_command = replace(base, trigger=Trigger(TriggerKind.COMMAND_REGEX, "^make$"))
+    assert by_command.command_pattern() == "^make$"
+    assert by_command.path_globs() == ("src/**",)
