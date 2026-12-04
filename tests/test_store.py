@@ -158,13 +158,16 @@ def test_remove_a_missing_id_is_refused(store: Store) -> None:
     assert text_of(store) == HAND_WRITTEN
 
 
-def test_duplicate_ids_block_replace_and_remove(store: Store) -> None:
+def test_a_duplicate_id_blocks_replace_but_remove_takes_every_copy(store: Store) -> None:
     store.dir.mkdir(parents=True)
-    one = render_entry(make("dup"))
-    store.path(Kind.TOOLING).write_text(one + "\n" + one, encoding="utf-8")
-    for result in (store.replace(make("dup")), store.remove(Kind.TOOLING, "dup")):
-        assert not result.ok
-        assert "appears 2 times" in result.problems[0].message
+    one, other = render_entry(make("dup")), render_entry(make("other"))
+    store.path(Kind.TOOLING).write_text(one + "\n" + other + "\n" + one, encoding="utf-8")
+    assert store.copies(Kind.TOOLING, "dup") == 2
+    result = store.replace(make("dup"))
+    assert not result.ok
+    assert "appears 2 times" in result.problems[0].message
+    assert store.remove(Kind.TOOLING, "dup").ok
+    assert [e.id for e in store.load(Kind.TOOLING).entries] == ["other"]
 
 
 def test_a_file_that_does_not_split_is_never_edited(store: Store) -> None:

@@ -1,7 +1,7 @@
 ---
 name: mem
 description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
-argument-hint: "[status | list | show <id> | init | forget <id>]"
+argument-hint: "[status | doctor | list | show <id> | init | forget <id>]"
 allowed-tools: Bash(mem:*)
 ---
 
@@ -16,6 +16,7 @@ right moment, so you rarely read the files. You change them only through the `me
 Arguments: `$ARGUMENTS`
 
 - No arguments, or `status`: run `mem status` and summarise it in a few lines.
+- `doctor`: run `mem doctor` and follow "Checking the memory" below.
 - `list`, `show <id>`, `init`, `forget <id>`: run `mem <arguments>` (ask before `init` or `forget`;
   they change files).
 - Anything else: say which subcommands exist, and run `mem status`.
@@ -172,6 +173,26 @@ to make it a hard block: `mem replace` with the same entry plus `strength = "blo
 their yes. A block refuses a matching command, or an edit of a matching file or one writing a
 matching pattern, before it runs. When a call is refused that way, don't look for another way
 round it: tell the person which rule stopped it, and ask whether it should change.
+
+## Checking the memory
+
+`mem doctor` looks over the whole memory and changes nothing. Run it when the person asks, when
+session start says a rule file can't be read, or after a merge touched `.memory/`. Each finding
+comes with the fix to propose. Go through them with the person one at a time and fix only what
+they agree to, through `mem` (or git, to put back one side of a merge).
+
+- **A rule file that can't be read** is reported whole; never work around it or guess at the rest.
+  Every rule in it is off until it's fixed. When a merge broke it, run the two `git diff`
+  commands it gives, show the person what each side changed, and agree on every rule that
+  differs. Then put back one side's clean file with the `git show` command given, check it with
+  `mem status`, and redo the agreed changes with `mem replace` / `mem add`. Don't edit the rule
+  file by hand.
+- **A rule a merge mixed** (it matches neither side): show both sides' versions, agree on one,
+  `mem replace`.
+- **An id twice**: agree on one rule, `mem forget <id>` (removes every copy), then `mem add` it.
+- **A merge=union block in .gitattributes** (an older version wrote it): with a yes, `mem init`
+  removes it; commit the change.
+- **A secret-looking line**: name the line and what it looked like, never the value.
 
 ## When mem refuses
 

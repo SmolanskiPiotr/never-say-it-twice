@@ -88,13 +88,11 @@ def test_init_twice_changes_nothing(repo: Path) -> None:
     assert "kept as it is" in run.out
 
 
-def test_rule_files_merge_with_union(repo: Path) -> None:
+def test_init_sets_no_merge_driver_for_rule_files(repo: Path) -> None:
     mem(repo, "init")
     for kind in Kind:
         out = git_out(repo, "check-attr", "merge", f".memory/{kind.file_name}")
-        assert out.strip().endswith("merge: union"), out
-    out = git_out(repo, "check-attr", "merge", ".memory/settings.toml")
-    assert out.strip().endswith("merge: unspecified")
+        assert out.strip().endswith("merge: unspecified"), out
 
 
 def test_the_lock_file_is_ignored_by_git(repo: Path) -> None:
@@ -125,11 +123,13 @@ def test_init_appends_to_a_claude_md_without_markers(repo: Path) -> None:
     assert after.startswith("# Our project\nNo newline at the end\n\n" + MARKDOWN.start)
 
 
-def test_init_keeps_an_existing_gitattributes(repo: Path) -> None:
-    (repo / ".gitattributes").write_text("*.sh text eol=lf\n", encoding="utf-8")
-    mem(repo, "init")
-    after = (repo / ".gitattributes").read_text(encoding="utf-8")
-    assert after.startswith("*.sh text eol=lf\n\n# never-say-it-twice:start\n")
+def test_init_removes_only_the_old_union_block_from_gitattributes(repo: Path) -> None:
+    old = "# never-say-it-twice:start\n.memory/gotchas.toml merge=union\n# never-say-it-twice:end\n"
+    (repo / ".gitattributes").write_text("*.sh text eol=lf\n\n" + old, encoding="utf-8")
+    run = mem(repo, "init")
+    assert "removed the old merge=union block" in run.out
+    assert (repo / ".gitattributes").read_text(encoding="utf-8") == "*.sh text eol=lf\n"
+    assert "gitattributes" not in mem(repo, "init").out  # nothing more to do
 
 
 @pytest.mark.parametrize(

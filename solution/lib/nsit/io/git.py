@@ -7,6 +7,7 @@ and the caller carries on without them (docs/architecture.md, failure table).
 from __future__ import annotations
 
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -131,3 +132,56 @@ def first_parent_line(cwd: Path, of: str, limit: int, timeout_s: float) -> set[s
 
 def commit_id(cwd: Path, ref: str, timeout_s: float) -> str | None:
     return run(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd, timeout_s)
+
+
+MERGE_AND_TWO_PARENTS = 3  # fields in a `%H %P` line of a two-parent merge
+
+
+@dataclass(frozen=True)
+class Merge:
+    commit: str
+    subject: str
+    base: str  # where the two sides split
+    sides: tuple[str, str]  # the first and second parent
+
+
+def merges_changing_both_sides(
+    cwd: Path, folder: str, limit: int, timeout_s: float
+) -> dict[str, Merge] | None:
+    """For each file under `folder` that both sides of a recent two-parent merge changed, the
+    latest such merge. `merge=union` resolves those without a conflict, and can mix both sides'
+    lines into one entry. Looks at the latest `limit` merges reachable from HEAD."""
+    out = run(["log", "--merges", "-n", str(limit), "--format=%H %P%x09%s"], cwd, timeout_s)
+    if out is None:
+        return None
+    found: dict[str, Merge] = {}
+    for line in out.splitlines():
+        ids, _, subject = line.partition("\t")
+        commits = ids.split()
+        if len(commits) != MERGE_AND_TWO_PARENTS:
+            continue  # an octopus merge: not something union files come out of
+        commit, first, second = commits
+        base = run(["merge-base", first, second], cwd, timeout_s)
+        if base is None:
+            continue
+        one = _changed(cwd, base, first, folder, timeout_s)
+        two = _changed(cwd, base, second, folder, timeout_s)
+        for path in sorted(one & two):
+            found.setdefault(path, Merge(commit, subject, base, (first, second)))
+    return found
+
+
+def unchanged_since(cwd: Path, commit: str, path: str, timeout_s: float) -> bool | None:
+    """Whether the file on disk is still exactly as `commit` left it."""
+    return yes_no(["diff", "--quiet", commit, "--", path], cwd, timeout_s)
+
+
+def _changed(cwd: Path, a: str, b: str, folder: str, timeout_s: float) -> set[str]:
+    out = run(["diff", "--name-only", a, b, "--", folder], cwd, timeout_s)
+    return set(out.splitlines()) if out else set()
+
+
+def file_at(cwd: Path, commit: str, path: str, timeout_s: float) -> str | None:
+    """The file's text as `commit` has it; None if it isn't there or git failed."""
+    done = _call(["show", f"{commit}:{path}"], cwd, timeout_s)
+    return done[1] + "\n" if done is not None and done[0] == 0 else None

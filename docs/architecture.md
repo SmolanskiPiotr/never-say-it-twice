@@ -43,6 +43,7 @@ solution/
       clock.py                now_utc(), the only clock
     hooks/                    one module per event: parse stdin, call core, print one JSON object
     cli.py                    the mem subcommands
+    doctor_command.py         mem doctor: looks over the whole memory, proposes fixes, changes nothing
   vendor/
     requirements.txt          exact version + sha256 of every vendored library (only tomli)
     tomli/                    public, readable, with its licence; filled by scripts/vendor.sh, never by hand
@@ -136,9 +137,9 @@ The internal deadline raises inside the wrapper, so a slow hook is handled the s
 | `python3` missing or too old | the hook process exits 127 / with an import error | Claude Code's "hook failed" notice with stderr; `bin/mem` checks the version first and prints a one-line reason | none can run; README states the requirement (Python ≥ 3.8) |
 | A hook raises | wrapper | one `systemMessage` per error kind per session; the log line | fail open |
 | A hook is slow (big repo, slow git, huge file) | internal deadline | same as above, naming the deadline | fail open; limits in settings |
-| A `.memory/*.toml` file doesn't parse (bad merge, hand edit) | tomlread at SessionStart / any read | `systemMessage`: which file and line; the other kinds still load | that kind is skipped; `doctor` points at the line |
+| A `.memory/*.toml` file doesn't parse (bad merge, hand edit) | tomlread at SessionStart / any read | Claude and the person are told which file, and that none of its rules are used; the other kinds still load | that kind is skipped whole; `doctor` names the merge and how to put back each side |
 | An entry fails validation | validate | listed in the digest and in `doctor` | the entry is skipped, others load |
-| Duplicate ids after a merge | validate | listed in the digest and in `doctor` | both are kept and shown; `doctor` proposes a merge |
+| Duplicate ids (a hand edit or a resolved conflict kept both) | validate | listed in the digest and in `doctor` | the copies are reported; `mem forget <id>` removes every copy, then `mem add` the agreed one |
 | A secret is found in `.memory/` | SessionStart scan, `doctor` | `systemMessage`: file, entry id, kind of secret, never the value | the entry is not loaded |
 | A write would store a secret | the write gate, hard tier | `mem` exits 1; Claude says which field and what kind and offers to rephrase | nothing is written |
 | A field mentions a secret word | the write gate, soft tier | `mem` exits 1; Claude reviews the field's meaning: a secret is handled as above, anything else is written with `--secret-reviewed` | nothing is written until the review |
@@ -188,7 +189,7 @@ Budgets per kind, and the share of a budget after which every add says how full 
 
 - **Checkpoint:** Claude writes it with `mem checkpoint` (TOML on stdin, local state, never the repo), when the Stop sweep runs and the branch has unfinished work. SessionStart loads the current branch's checkpoint, and it's dropped once picked up or once the branch is merged.
 - **What "broken" means for `times_broken`:** either a check for that entry fails, or a command matches the entry's `command_regex` *after* the entry was already shown in this session. The second means Claude saw the rule and ran the command anyway. When `times_broken` reaches the settings threshold, Claude offers to raise the entry to `strength = "block"`; the person decides.
-- **`merge=union`:** `mem init` adds `merge=union` for the six kind files, each named on its own line (not `settings.toml`, which should conflict normally), inside a marked block in `.gitattributes`. It touches nothing outside that block. Two branches that each append an entry then merge cleanly. Two branches that each change the *same* entry produce a duplicate id instead of a git conflict. SessionStart and `doctor` flag the duplicate, showing both versions with `said_by`, and Claude proposes which to keep. Silence is never the result.
+- **No `merge=union` (dropped 2026-12-05, tidy/02):** the plan was `merge=union` on the kind files, so two branches appending would merge cleanly. Tried for real, union joins the two sides line by line, and rules share lines (`said_by`, `recorded_by`, `scope`, …), so git aligns on them and interleaves the entries into invalid TOML, even when both branches only add rules. The whole kind file then stops loading. So rule files merge like any file: two branches touching one file give a normal, loud conflict for the person to resolve. `mem init` removes the old union block from `.gitattributes`; `doctor` flags it. If a broken file is committed anyway (conflict markers, or union in an older repo), SessionStart names the file and says none of its rules are used, and `doctor` names the merge, gives a `git diff` for each side, and proposes putting back one side's clean file (`git show <side>:<file>`) and redoing the other side's agreed changes with `mem`. Broken data is reported whole, never half-recovered.
 
 ## Still open
 

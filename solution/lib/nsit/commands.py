@@ -253,6 +253,7 @@ def forget(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     kind = _kind_of(ctx, args.id, args.kind, io.err)
     if kind is None:
         return EXIT_REFUSED
+    copies = ctx.store.copies(kind, args.id)
     try:
         result = ctx.store.remove(kind, args.id)
     except LockTimeout:
@@ -261,5 +262,5 @@ def forget(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if not result.ok:
         io.err.write(texts.invalid(result.problems))
         return EXIT_REFUSED
-    io.out.write(texts.forgotten(args.id, str(result.path.relative_to(ctx.root))))
+    io.out.write(texts.forgotten(args.id, str(result.path.relative_to(ctx.root)), copies))
     return EXIT_OK

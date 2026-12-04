@@ -38,6 +38,8 @@ class KindFile:
     path: Path
     entries: tuple[Entry, ...]  # the usable entries; ones with errors are left out
     problems: tuple[Problem, ...]
+    readable: bool = True  # False: the file didn't parse or split, so none of it is used
+    blocks_seen: int = 0  # for an unreadable file: its `[[entry]]` header lines
 
 
 @dataclass(frozen=True)
@@ -67,9 +69,11 @@ class Store:
 
     def load(self, kind: Kind) -> KindFile:
         path = self.path(kind)
-        rule_file, problems = blocks.split(read_text(path), kind.file_name)
+        text = read_text(path)
+        rule_file, problems = blocks.split(text, kind.file_name)
         if rule_file is None:
-            return KindFile(kind, path, (), tuple(problems))
+            seen = blocks.header_count(text)
+            return KindFile(kind, path, (), tuple(problems), readable=False, blocks_seen=seen)
         entries = []
         for block in rule_file.blocks:
             entry, entry_problems = parse_entry(kind, block.raw, self.settings)
@@ -89,6 +93,11 @@ class Store:
             return None
         found = blocks.find(rule_file, entry_id)
         return rule_file.blocks[found[0]].text if len(found) == 1 else None
+
+    def copies(self, kind: Kind, entry_id: str) -> int:
+        """How many blocks hold this id (more than one only after a bad merge)."""
+        rule_file, _ = blocks.split(read_text(self.path(kind)), kind.file_name)
+        return len(blocks.find(rule_file, entry_id)) if rule_file else 0
 
     # --- changing one entry --------------------------------------------------------------------
 
@@ -120,11 +129,13 @@ class Store:
         return dataclasses.replace(result, previous=replaced[0]) if replaced else result
 
     def remove(self, kind: Kind, entry_id: str) -> EditResult:
+        """Remove the entry; every copy, if a merge left the id in the file more than once."""
+
         def change(rule_file: RuleFile) -> tuple[str | None, list[Problem], Entry | None]:
             found = blocks.find(rule_file, entry_id)
-            if len(found) != 1:
-                return None, [_not_one(entry_id, kind, len(found))], None
-            return blocks.removed(rule_file, found[0]), [], None
+            if not found:
+                return None, [_not_one(entry_id, kind, 0)], None
+            return blocks.removed(rule_file, found), [], None
 
         return self._edit(kind, change, entry_id)
 

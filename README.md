@@ -33,7 +33,7 @@ In Claude Code:
 | Command | What it does |
 |---|---|
 | `/mem` | status: rules per kind and budget, stale or expired rules, waiting proposals, unapproved checks |
-| `/mem doctor` | validates the files, finds duplicates after a merge, orphaned checks, stale triggers, secrets; proposes fixes |
+| `/mem doctor` | looks over the whole memory and changes nothing: rule files a merge broke (and how to put them back from each side), rules a merge mixed, duplicate ids, unused or missing check scripts, stale anchors and patterns, secret-looking lines, settings problems; proposes a fix for each |
 | `/mem init` | sets up `.memory/` in this repo |
 | `/mem history <id>`, `/mem forget <id>` | one rule's git history; remove a rule |
 | `/principles`, `/gotchas` | read-only lists |
@@ -51,7 +51,6 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 | `.memory/settings.toml` (in git) | limits and keywords, overriding built-in defaults | `/mem init`, then you |
 | `.memory/checks/` (in git) | check scripts (`<id>.py`), only for rules that need one; you're told before one is written | Claude, after you accept |
 | `CLAUDE.md` (in git) | one small block between marker comments, pointing to `.memory/`; nothing outside the markers is touched | `/mem init` |
-| `.gitattributes` (in git) | one marked block: `merge=union` for the rule files | `/mem init` |
 | `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list, usage stats, waiting proposals, session state (including failed commands, the end of their output and the commands that ran after them, every line checked for secrets first), an error log | the hooks and `mem` |
 
 The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Claude can't approve one: the plugin refuses its `mem trust` and its writes into the state folder.
