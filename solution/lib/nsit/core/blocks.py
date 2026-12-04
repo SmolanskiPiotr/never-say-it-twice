@@ -112,3 +112,50 @@ def _loads(text: str) -> dict[str, Any] | None:
         return tomlread.loads(text)
     except tomlread.TOMLDecodeError:
         return None
+
+
+# --- edits: each returns the whole new file text, touching only one block ---------------------
+
+
+def find(rule_file: RuleFile, entry_id: str) -> list[int]:
+    """Indexes of the blocks with this id: none, one, or (after a bad merge) several."""
+    return [i for i, block in enumerate(rule_file.blocks) if block.raw.get("id") == entry_id]
+
+
+def appended(rule_file: RuleFile, new_block: str) -> str:
+    """Add a block at the end, after one blank line."""
+    text = rule_file.join()
+    if text and not text.endswith("\n"):
+        text += "\n"
+    if text.strip() and not text.endswith("\n\n"):
+        text += "\n"
+    return text + new_block
+
+
+def replaced(rule_file: RuleFile, index: int, new_block: str) -> str:
+    """Swap one block's entry for a new one, keeping its comments and the blank lines after it."""
+    lead, _, tail = _parts(rule_file.blocks[index].text)
+    return _with(rule_file, index, lead + new_block + tail)
+
+
+def removed(rule_file: RuleFile, index: int) -> str:
+    """Drop one block, with its comments and the blank lines after it."""
+    return _with(rule_file, index, "")
+
+
+def _with(rule_file: RuleFile, index: int, text: str) -> str:
+    texts = [block.text for block in rule_file.blocks]
+    texts[index] = text
+    return rule_file.preamble + "".join(texts)
+
+
+def _parts(text: str) -> tuple[str, str, str]:
+    """A block's leading comments, its entry, and the comments or blank lines after it."""
+    lines = text.splitlines(keepends=True)
+    start = 0
+    while start < len(lines) and not HEADER.fullmatch(lines[start]):
+        start += 1
+    end = len(lines)
+    while end > start + 1 and (not lines[end - 1].strip() or COMMENT.fullmatch(lines[end - 1])):
+        end -= 1
+    return "".join(lines[:start]), "".join(lines[start:end]), "".join(lines[end:])

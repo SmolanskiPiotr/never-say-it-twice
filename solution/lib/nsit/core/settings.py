@@ -61,6 +61,11 @@ class Checks:
 
 
 @dataclass(frozen=True)
+class Git:
+    timeout_s: int = 3
+
+
+@dataclass(frozen=True)
 class Matching:
     max_scan_bytes: int = 262144
 
@@ -114,6 +119,7 @@ class Settings:
     session_start: SessionStart = field(default_factory=SessionStart)
     deadlines: Deadlines = field(default_factory=Deadlines)
     checks: Checks = field(default_factory=Checks)
+    git: Git = field(default_factory=Git)
     matching: Matching = field(default_factory=Matching)
     capture: Capture = field(default_factory=Capture)
     failures: Failures = field(default_factory=Failures)

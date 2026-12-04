@@ -13,7 +13,7 @@ from typing import Any, Mapping
 
 
 class Kind(str, Enum):
-    """What sort of rule an entry is. The kind is the file: `.memory/<kind>s.toml`."""
+    """What sort of rule an entry is. The kind is the file: `.memory/gotchas.toml` and so on."""
 
     PRINCIPLE = "principle"
     DECISION = "decision"
@@ -24,7 +24,8 @@ class Kind(str, Enum):
 
     @property
     def file_name(self) -> str:
-        return f"{self.value}s.toml"
+        # "tooling" is uncountable, so its file is tooling.toml (docs/design-notes.md, "Kinds").
+        return "tooling.toml" if self is Kind.TOOLING else f"{self.value}s.toml"
 
     @classmethod
     def from_file_name(cls, name: str) -> Kind | None:

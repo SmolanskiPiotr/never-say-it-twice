@@ -70,7 +70,14 @@ def test_a_valid_entry_of_every_kind(kind: Kind) -> None:
 
 
 def test_the_kind_is_the_file() -> None:
-    assert Kind.GOTCHA.file_name == "gotchas.toml"
+    assert [k.file_name for k in Kind] == [
+        "principles.toml",
+        "decisions.toml",
+        "conventions.toml",
+        "gotchas.toml",
+        "tooling.toml",
+        "constraints.toml",
+    ]
     assert Kind.from_file_name("principles.toml") is Kind.PRINCIPLE
     assert Kind.from_file_name("settings.toml") is None
 
