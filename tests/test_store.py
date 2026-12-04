@@ -121,12 +121,17 @@ def write_hand(store: Store) -> None:
 def test_replace_swaps_one_entry_and_keeps_every_other_byte(store: Store) -> None:
     write_hand(store)
     new = make("build", text="Use ./build.sh, never plain dotnet build.")
-    assert store.replace(new).ok
+    result = store.replace(new)
+    assert result.ok
+    written = store.load(Kind.TOOLING).entries[0]
+    assert result.block == render_entry(written)
     after = text_of(store)
     head = HAND_WRITTEN.partition('[[entry]]\nid = "build"')[0]
-    assert after.startswith(head + render_entry(new))  # its leading comment kept
+    assert after.startswith(head + result.block)  # its leading comment kept
     assert after.endswith(HAND_WRITTEN[HAND_WRITTEN.index("# end of build") :])  # all after it
-    assert store.load(Kind.TOOLING).entries[0] == new
+    assert written.text == new.text
+    assert [r.text for r in written.rejected] == ["Use ./build.sh."]  # the old text, kept
+    assert written.flips == 1
 
 
 def test_replace_refuses_a_missing_id(store: Store) -> None:
@@ -153,13 +158,16 @@ def test_remove_a_missing_id_is_refused(store: Store) -> None:
     assert text_of(store) == HAND_WRITTEN
 
 
-def test_duplicate_ids_block_replace_and_remove(store: Store) -> None:
+def test_a_duplicate_id_blocks_replace_but_remove_takes_every_copy(store: Store) -> None:
     store.dir.mkdir(parents=True)
-    one = render_entry(make("dup"))
-    store.path(Kind.TOOLING).write_text(one + "\n" + one, encoding="utf-8")
-    for result in (store.replace(make("dup")), store.remove(Kind.TOOLING, "dup")):
-        assert not result.ok
-        assert "appears 2 times" in result.problems[0].message
+    one, other = render_entry(make("dup")), render_entry(make("other"))
+    store.path(Kind.TOOLING).write_text(one + "\n" + other + "\n" + one, encoding="utf-8")
+    assert store.copies(Kind.TOOLING, "dup") == 2
+    result = store.replace(make("dup"))
+    assert not result.ok
+    assert "appears 2 times" in result.problems[0].message
+    assert store.remove(Kind.TOOLING, "dup").ok
+    assert [e.id for e in store.load(Kind.TOOLING).entries] == ["other"]
 
 
 def test_a_file_that_does_not_split_is_never_edited(store: Store) -> None:

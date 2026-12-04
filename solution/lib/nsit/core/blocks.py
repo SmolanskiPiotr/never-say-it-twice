@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Mapping, Sequence
 
 from nsit.core import tomlread
 from nsit.core.problems import Problem
@@ -138,9 +138,16 @@ def replaced(rule_file: RuleFile, index: int, new_block: str) -> str:
     return _with(rule_file, index, lead + new_block + tail)
 
 
-def removed(rule_file: RuleFile, index: int) -> str:
-    """Drop one block, with its comments and the blank lines after it."""
-    return _with(rule_file, index, "")
+def removed(rule_file: RuleFile, indexes: Sequence[int]) -> str:
+    """Drop these blocks, each with its comments and the blank lines after it."""
+    dropped = set(indexes)
+    texts = [b.text for i, b in enumerate(rule_file.blocks) if i not in dropped]
+    return rule_file.preamble + "".join(texts)
+
+
+def header_count(text: str) -> int:
+    """How many `[[entry]]` header lines the text has (for a file that can't be parsed)."""
+    return sum(1 for line in text.splitlines(keepends=True) if HEADER.fullmatch(line))
 
 
 def _with(rule_file: RuleFile, index: int, text: str) -> str:

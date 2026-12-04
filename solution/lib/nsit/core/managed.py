@@ -39,6 +39,23 @@ def upsert(text: str, markers: Markers, body: str) -> tuple[str | None, str]:
     return before + block + after, ""
 
 
+def removed(text: str, markers: Markers) -> tuple[str | None, str]:
+    """The file text without the block (and the blank line before it), or None and why not.
+    Unchanged if there is no block."""
+    lines = text.splitlines(keepends=True)
+    starts = [i for i, line in enumerate(lines) if line.strip() == markers.start]
+    ends = [i for i, line in enumerate(lines) if line.strip() == markers.end]
+    if not starts and not ends:
+        return text, ""
+    if len(starts) != 1 or len(ends) != 1 or ends[0] < starts[0]:
+        return None, (
+            f"its {markers.start} / {markers.end} markers are broken (missing, repeated or out "
+            "of order); fix them by hand, then run mem init again"
+        )
+    first = starts[0] - 1 if starts[0] > 0 and not lines[starts[0] - 1].strip() else starts[0]
+    return "".join(lines[:first] + lines[ends[0] + 1 :]), ""
+
+
 def _appended(text: str, block: str) -> str:
     if not text.strip():
         return block

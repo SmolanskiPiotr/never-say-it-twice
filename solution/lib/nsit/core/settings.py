@@ -122,6 +122,11 @@ class Stale:
 
 
 @dataclass(frozen=True)
+class Doctor:
+    merges_checked: int = 20  # recent merges `mem doctor` looks at for files both sides changed
+
+
+@dataclass(frozen=True)
 class State:
     session_retention_days: int = 7
     lock_timeout_s: int = 5
@@ -146,6 +151,7 @@ class Settings:
     failures: Failures = field(default_factory=Failures)
     enforce: Enforce = field(default_factory=Enforce)
     stale: Stale = field(default_factory=Stale)
+    doctor: Doctor = field(default_factory=Doctor)
     state: State = field(default_factory=State)
     secrets: Secrets = field(default_factory=Secrets)
 

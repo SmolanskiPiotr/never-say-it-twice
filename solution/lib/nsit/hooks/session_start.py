@@ -23,6 +23,7 @@ from nsit.core.problems import Severity
 from nsit.core.select import digest, in_digest
 from nsit.hooks import common
 from nsit.io import clock, expiry_facts, session, trust
+from nsit.io.store import MEMORY_DIR
 from nsit.trust_command import command_for
 
 if TYPE_CHECKING:
@@ -61,9 +62,14 @@ def _notices(
         gone = expiry.stale(entry, facts)
         if gone:
             notices.append(texts.stale(entry, gone))
+    for kf in loaded.kind_files:
+        if not kf.readable:
+            reason = "; ".join(p.message for p in kf.problems)
+            notices.append(texts.file_unreadable(kf.kind.file_name, reason, kf.blocks_seen))
     broken = {
         (kf.kind, p.where)
         for kf in loaded.kind_files
+        if kf.readable
         for p in kf.problems
         if p.severity is Severity.ERROR
     }
@@ -76,6 +82,11 @@ def _messages(ctx: HookContext, loaded: common.Loaded, entries: list[Entry]) -> 
     """For the person: stored secrets, unusable settings, checks waiting for approval, and hook
     failures since last time."""
     messages = []
+    unreadable = [
+        f"{MEMORY_DIR}/{kf.kind.file_name}" for kf in loaded.kind_files if not kf.readable
+    ]
+    if unreadable:
+        messages.append(texts.files_unreadable(unreadable))
     if loaded.secrets:
         messages.append(texts.secret_in_store(sorted(loaded.secrets.values())))
     _, settings_problems = load_settings(ctx.root)

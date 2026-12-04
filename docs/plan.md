@@ -105,7 +105,7 @@ Today `mem` refuses outside a git repo, or without `git config user.name`.
 - **Project root:** the git top level; else the nearest folder above with `.memory/`; else the folder Claude started in.
 - **Who accepted a rule:** `git config user.name`; else a name saved once in the person's own config (`~/.config/never-say-it-twice/config.toml`, set with `mem whoami --set`). Never a silent fallback to the login name.
 - **Repo id for local state:** the real path of the root.
-- **Git-only features switch off with a notice once per session:** `branch_merged` expiry, `history`, and `merge=union`.
+- **Git-only features switch off with a notice once per session:** `branch_merged` expiry, `history`, and the merge checks in `doctor`.
 - **Other version control** counts as "no git", except Jujutsu repos that share a `.git`.
 
 ## Risks to watch

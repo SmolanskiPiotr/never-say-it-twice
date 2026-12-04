@@ -1,7 +1,7 @@
 ---
 name: mem
 description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
-argument-hint: "[status | list | show <id> | init | forget <id>]"
+argument-hint: "[status | doctor | list | show <id> | init | forget <id>]"
 allowed-tools: Bash(mem:*)
 ---
 
@@ -16,6 +16,7 @@ right moment, so you rarely read the files. You change them only through the `me
 Arguments: `$ARGUMENTS`
 
 - No arguments, or `status`: run `mem status` and summarise it in a few lines.
+- `doctor`: run `mem doctor` and follow "Checking the memory" below.
 - `list`, `show <id>`, `init`, `forget <id>`: run `mem <arguments>` (ask before `init` or `forget`;
   they change files).
 - Anything else: say which subcommands exist, and run `mem status`.
@@ -120,8 +121,25 @@ like any other rule:
 - a `[trigger]` with a `command_regex` that matches the **failing** form and not the fix, e.g.
   `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`.
 
-To change a rule: `mem replace` with the whole new entry (same id). To remove one, after the
-person agrees: `mem forget <id>`.
+To remove a rule, after the person agrees: `mem forget <id>`.
+
+### Changing a rule
+
+An id names a topic, so a changed rule keeps its id: `mem replace <<'EOF'` with the whole new
+entry (the id is in the entry; no id or kind argument).
+
+- **First read it** with `mem show <id>`. Its `rejected` list holds positions set aside before. If
+  the new rule is one of them, tell the person it was set aside before (when, by whom, why), and
+  ask before bringing it back. A high `flips` count means the topic keeps changing; say so.
+- **`mem` keeps the history itself.** When the text changes, the old text joins `rejected`,
+  with the new rule's `why` as the reason, and `flips` goes up. A position that becomes the rule
+  again leaves the list, but only when the text is the same, so **bring a position back with
+  its exact text** (reword only if the person asks). If the person gave a different reason for
+  dropping the old rule, add a `[[rejected]]` table for the old text with that `why`.
+- If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
+  same thing. If it does, tell the person and run `mem replace` again with that exact text.
+- Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
+  table, `when_utc` and `by` are filled in too when left out.
 
 ## Expired and stale rules
 
@@ -155,6 +173,26 @@ to make it a hard block: `mem replace` with the same entry plus `strength = "blo
 their yes. A block refuses a matching command, or an edit of a matching file or one writing a
 matching pattern, before it runs. When a call is refused that way, don't look for another way
 round it: tell the person which rule stopped it, and ask whether it should change.
+
+## Checking the memory
+
+`mem doctor` looks over the whole memory and changes nothing. Run it when the person asks, when
+session start says a rule file can't be read, or after a merge touched `.memory/`. Each finding
+comes with the fix to propose. Go through them with the person one at a time and fix only what
+they agree to, through `mem` (or git, to put back one side of a merge).
+
+- **A rule file that can't be read** is reported whole; never work around it or guess at the rest.
+  Every rule in it is off until it's fixed. When a merge broke it, run the two `git diff`
+  commands it gives, show the person what each side changed, and agree on every rule that
+  differs. Then put back one side's clean file with the `git show` command given, check it with
+  `mem status`, and redo the agreed changes with `mem replace` / `mem add`. Don't edit the rule
+  file by hand.
+- **A rule a merge mixed** (it matches neither side): show both sides' versions, agree on one,
+  `mem replace`.
+- **An id twice**: agree on one rule, `mem forget <id>` (removes every copy), then `mem add` it.
+- **A merge=union block in .gitattributes** (an older version wrote it): with a yes, `mem init`
+  removes it; commit the change.
+- **A secret-looking line**: name the line and what it looked like, never the value.
 
 ## When mem refuses
 

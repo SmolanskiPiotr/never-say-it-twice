@@ -1,0 +1,199 @@
+"""Replacing a rule keeps a short history: the old text in `rejected`, and a `flips` count."""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from nsit import cli
+from nsit.core import tomlread
+from nsit.core.history import look_alikes, same_position, superseded
+from nsit.core.model import Entry, Kind, Rejected
+from nsit.core.settings import Settings
+from nsit.core.validate import parse_entry
+from nsit.io.store import MEMORY_DIR
+
+SETTINGS = Settings()
+DAY = dt.timedelta(days=1)
+START = dt.datetime(2026, 12, 1, 9, 0, 0, tzinfo=dt.timezone.utc)
+TABS = "Indent with tabs."
+SPACES = "Indent with four spaces."
+TWO = "Indent with two spaces."
+
+
+def make(text: str, when: dt.datetime, why: str = "Because.", **changes: Any) -> Entry:
+    raw: dict[str, Any] = {
+        "id": "indent",
+        "text": text,
+        "why": why,
+        "said_by": "Ann",
+        "recorded_by": "Ann",
+        "when_utc": when,
+        "source": "said in review",
+        "scope": {"paths": ["src/**"]},
+    }
+    raw.update(changes)
+    entry, problems = parse_entry(Kind.CONVENTION, raw, SETTINGS)
+    assert entry is not None, problems
+    return entry
+
+
+def texts(entry: Entry) -> list[str]:
+    return [r.text for r in entry.rejected]
+
+
+# --- core --------------------------------------------------------------------------------------
+
+
+def test_changing_the_text_keeps_the_old_one_and_counts_a_flip() -> None:
+    new = superseded(make(TABS, START), make(SPACES, START + DAY, why="The formatter uses spaces."))
+    assert new.text == SPACES
+    assert new.flips == 1
+    (old,) = new.rejected
+    assert old == Rejected(TABS, START + DAY, "The formatter uses spaces.", "Ann")
+
+
+def test_changing_only_the_reason_is_not_a_flip() -> None:
+    new = superseded(make(TABS, START), make("indent  with TABS", START + DAY, why="Clearer."))
+    assert new.flips == 0
+    assert new.rejected == ()
+    assert new.why == "Clearer."
+
+
+def test_flip_flopping_keeps_each_position_once_with_the_newest_reason() -> None:
+    entry = make(TABS, START)
+    for i, (text, why) in enumerate(
+        [(SPACES, "Spaces 1."), (TABS, "Tabs 2."), (SPACES, "Spaces 3."), (TABS, "Tabs 4.")]
+    ):
+        entry = superseded(entry, make(text, START + (i + 1) * DAY, why=why))
+    assert entry.text == TABS
+    assert entry.flips == 4
+    (spaces,) = entry.rejected  # bounded by the alternatives, not the flips
+    assert spaces.text == SPACES
+    assert spaces.why == "Tabs 4."  # why it was last set aside
+    assert spaces.when_utc == START + 4 * DAY
+
+
+def test_an_old_rule_returning_leaves_the_rejected_list() -> None:
+    entry = superseded(make(TABS, START), make(SPACES, START + DAY))
+    entry = superseded(entry, make(TWO, START + 2 * DAY))
+    assert texts(entry) == [TABS, SPACES]
+    entry = superseded(entry, make("indent with tabs", START + 3 * DAY))  # tabs come back
+    assert texts(entry) == [SPACES, TWO]
+    assert entry.flips == 3
+
+
+def test_a_reason_given_for_the_old_text_wins() -> None:
+    given = {"text": TABS, "when_utc": START + DAY, "why": "Tabs broke the diff view.", "by": "Bo"}
+    new = superseded(make(TABS, START), make(SPACES, START + DAY, rejected=[given]))
+    (old,) = new.rejected
+    assert old.why == "Tabs broke the diff view."
+    assert old.by == "Bo"
+
+
+def test_stored_positions_are_kept_when_the_new_entry_leaves_them_out() -> None:
+    first = make(SPACES, START, rejected=[{"text": TWO, "when_utc": START, "why": "x", "by": "A"}])
+    new = superseded(first, make(TABS, START + DAY))
+    assert texts(new) == [TWO, SPACES]
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "same"),
+    [
+        (TABS, "indent with tabs", True),
+        (TABS, "  Indent   with\ttabs.  ", True),
+        (TABS, "Indent with tabs only.", False),
+    ],
+)
+def test_same_position_ignores_spacing_case_and_a_final_stop(a: str, b: str, same: bool) -> None:
+    assert same_position(a, b) is same
+
+
+# --- through mem replace -----------------------------------------------------------------------
+
+RULE = """\
+id = "indent"
+text = "{text}"
+why = "{why}"
+said_by = "Ann"
+source = "said in review"
+
+[scope]
+paths = ["src/**"]
+"""
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "user.name", "Ann"], check=True)
+    return tmp_path
+
+
+def mem(repo: Path, *argv: str, stdin: str = "") -> tuple[int, str, str]:
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.main(list(argv), stdin=io.StringIO(stdin), out=out, err=err, cwd=repo)
+    return code, out.getvalue(), err.getvalue()
+
+
+def stored(repo: Path) -> dict[str, Any]:
+    text = (repo / MEMORY_DIR / Kind.CONVENTION.file_name).read_text(encoding="utf-8")
+    (entry,) = tomlread.loads(text)["entry"]
+    found: dict[str, Any] = entry
+    return found
+
+
+def test_mem_replace_keeps_the_history_and_prints_it(repo: Path) -> None:
+    assert mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))[0] == 0
+    code, out, err = mem(repo, "replace", stdin=RULE.format(text=SPACES, why="The formatter."))
+    assert code == 0, err
+    entry = stored(repo)
+    assert entry["flips"] == 1
+    assert [r["text"] for r in entry["rejected"]] == [TABS]
+    assert entry["rejected"][0]["why"] == "The formatter."
+    assert "flips = 1" in out
+    assert TABS in out
+
+
+def test_mem_stamps_a_rejected_position_given_without_when_or_by(repo: Path) -> None:
+    rule = RULE.format(text=SPACES, why="A.") + '\n[[rejected]]\ntext = "Tabs."\nwhy = "No."\n'
+    code, _, err = mem(repo, "add", "--kind", "convention", stdin=rule)
+    assert code == 0, err
+    (position,) = stored(repo)["rejected"]
+    assert position["by"] == "Ann"
+    assert position["when_utc"].utcoffset().total_seconds() == 0
+
+
+def test_flips_is_counted_by_mem_never_given(repo: Path) -> None:
+    code, _, err = mem(
+        repo, "add", "--kind", "convention", stdin="flips = 3\n" + RULE.format(text=TABS, why="A.")
+    )
+    assert code == cli.EXIT_REFUSED
+    assert "Leave out flips" in err
+
+
+def test_mem_replace_lists_a_reworded_rejected_position(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    mem(repo, "replace", stdin=RULE.format(text=TABS, why="B."))
+    reworded = "Indent C# with four spaces, not tabs."
+    code, out, _ = mem(repo, "replace", stdin=RULE.format(text=reworded, why="C."))
+    assert code == 0
+    assert "looks like positions indent set aside before" in out
+    assert f"  - {SPACES}\n" in out
+    assert f"  - {TABS}\n" not in out  # set aside by this very change: not a look-alike
+    code, out, _ = mem(repo, "replace", stdin=RULE.format(text=SPACES, why="C."))
+    assert "looks like" not in out  # brought back with its exact text: it left the list
+    assert [r["text"] for r in stored(repo)["rejected"]] == [TABS, reworded]
+
+
+def test_look_alikes_are_earlier_positions_sharing_most_words() -> None:
+    old = superseded(make(TABS, START), make(SPACES, START + DAY))
+    back = superseded(old, make("Indent with tabs, not spaces.", START + 2 * DAY))
+    assert [p.text for p in look_alikes(old, back, SETTINGS.similar)] == [TABS]
+    new = superseded(old, make("Keep lines under 100 characters.", START + 2 * DAY))
+    assert look_alikes(old, new, SETTINGS.similar) == []

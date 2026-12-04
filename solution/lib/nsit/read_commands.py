@@ -5,19 +5,16 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from nsit.commands import EXIT_OK, EXIT_REFUSED, Streams, open_context
+from nsit.commands import EXIT_OK, EXIT_REFUSED, Streams, open_context, open_memory
 from nsit.core import texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.io.store import MEMORY_DIR
 
 
 def status(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
-    ctx = open_context(cwd, io.err)
+    ctx, code = open_memory(cwd, io)
     if ctx is None:
-        return EXIT_REFUSED
-    if not ctx.store.dir.is_dir():
-        io.out.write(texts.not_set_up())
-        return EXIT_OK
+        return code
     loaded = ctx.store.load_all()
     rows = [
         (kf.kind.file_name, len(kf.entries), getattr(ctx.settings.budgets, kf.kind.value))

@@ -2,8 +2,13 @@
 
 It creates `.memory/` with a `settings.toml` that lists every default (commented out) and a
 `.gitignore` for the lock file. It writes one managed block into CLAUDE.md (a pointer to the
-memory, never the memory itself) and one into `.gitattributes` (merge=union for the rule files).
-Text outside the managed blocks is never touched, and an existing settings.toml is kept as it is.
+memory, never the memory itself). Text outside the managed blocks is never touched, and an
+existing settings.toml is kept as it is.
+
+Earlier versions also wrote `merge=union` for the rule files into `.gitattributes`. That breaks
+rule files: union joins two branches' changes line by line, and rules share lines (`said_by`,
+`scope`, …), so it interleaves them into invalid TOML even when both branches only add rules.
+`mem init` now removes that block; git then shows a normal conflict, loud at merge time.
 """
 
 from __future__ import annotations
@@ -16,7 +21,6 @@ from typing import Any
 from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, open_context
 from nsit.core import managed, texts
 from nsit.core.managed import Markers
-from nsit.core.model import Kind
 from nsit.core.settings import SETTINGS_FILE, Settings
 from nsit.core.tomlwrite import render_value
 from nsit.io.files import LockTimeout, atomic_write, locked, read_text
@@ -54,10 +58,6 @@ def settings_template() -> str:
     return "".join(parts)
 
 
-def gitattributes_body() -> str:
-    return "\n".join(f"{MEMORY_DIR}/{kind.file_name} merge=union" for kind in Kind)
-
-
 def gitignore_body() -> str:
     return f"{LOCK_NAME}\n.*.tmp"
 
@@ -75,9 +75,7 @@ def init(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
             actions.append(_settings(memory / SETTINGS_FILE, ctx.root))
             actions.append(_block(memory / GITIGNORE, managed.HASH_COMMENT, gitignore_body(), ctx))
             actions.append(_block(ctx.root / CLAUDE_MD, managed.MARKDOWN, CLAUDE_MD_BODY, ctx))
-            actions.append(
-                _block(ctx.root / GITATTRIBUTES, managed.HASH_COMMENT, gitattributes_body(), ctx)
-            )
+            actions.extend(_old_union_block(ctx.root / GITATTRIBUTES, ctx))
     except LockTimeout:
         io.err.write(texts.busy())
         return EXIT_REFUSED
@@ -91,6 +89,27 @@ def _settings(path: Path, root: Path) -> tuple[str, str]:
         return name, "kept as it is"
     atomic_write(path, settings_template())
     return name, "created, with every default listed"
+
+
+def _old_union_block(path: Path, ctx: Context) -> list[tuple[str, str]]:
+    """Remove the merge=union block an earlier version wrote; nothing to report if there's none."""
+    name = str(path.relative_to(ctx.root))
+    old = read_text(path)
+    new, problem = managed.removed(old, managed.HASH_COMMENT)
+    if new is None:
+        return [(name, f"not changed: {problem}")]
+    if new == old:
+        return []
+    if new.strip():
+        atomic_write(path, new)
+    else:
+        path.unlink()
+    return [(name, "removed the old merge=union block (it broke rule files on merge); commit it")]
+
+
+def has_union_block(root: Path) -> bool:
+    text = read_text(root / GITATTRIBUTES)
+    return managed.HASH_COMMENT.start in text and "merge=union" in text
 
 
 def _block(path: Path, markers: Markers, body: str, ctx: Context) -> tuple[str, str]:

@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from nsit import commands, init_command, read_commands, trust_command
+from nsit import commands, doctor_command, init_command, read_commands, trust_command
 from nsit.core.model import Kind
 from nsit.hooks import events, runner
 
@@ -54,6 +54,7 @@ def build_parser() -> argparse.ArgumentParser:
     _gate_options(replace)
 
     sub.add_parser("status", help="counts per kind and problems (the default)")
+    sub.add_parser("doctor", help="look over the whole memory; proposes fixes, changes nothing")
     listing = sub.add_parser("list", help="one line per entry")
     listing.add_argument("--kind", type=str.lower, choices=KINDS)
     listing.add_argument("--full", action="store_true", help="also why, who and when")
@@ -91,6 +92,7 @@ COMMANDS = {
     "init": init_command.init,
     "hook": runner.run,
     "trust": trust_command.run,
+    "doctor": doctor_command.run,
 }
 READS_STDIN = frozenset({"add", "replace", "hook"})
 

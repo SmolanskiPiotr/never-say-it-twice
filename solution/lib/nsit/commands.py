@@ -9,11 +9,12 @@ check -> budget -> locked, atomic, one-block write -> read back -> print the blo
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, TextIO
 
-from nsit.core import expiry, texts, tomlread
+from nsit.core import expiry, history, texts, tomlread
 from nsit.core import settings as settings_module
 from nsit.core.model import Entry, ExpiryKind, Kind
 from nsit.core.problems import Problem, Severity
@@ -28,7 +29,7 @@ from nsit.io.store import MEMORY_DIR, EditResult, Store
 EXIT_OK = 0
 EXIT_REFUSED = 1
 EXIT_USAGE = 2
-SET_BY_MEM = ("recorded_by", "when_utc")
+SET_BY_MEM = ("recorded_by", "when_utc", "flips")
 
 
 @dataclass(frozen=True)
@@ -56,6 +57,18 @@ def open_context(cwd: Path, err: TextIO) -> Context | None:
         err.write(texts.settings_problems(problems))
     user = git.user_name(root, settings.git.timeout_s)
     return Context(root, settings, Store(root, settings), user)
+
+
+def open_memory(cwd: Path, io: Streams) -> tuple[Context | None, int]:
+    """For the commands that read the whole memory: the context, or None and the exit code
+    (refused outside a repo; OK, with how to set it up, where there's no .memory/ yet)."""
+    ctx = open_context(cwd, io.err)
+    if ctx is None:
+        return None, EXIT_REFUSED
+    if not ctx.store.dir.is_dir():
+        io.out.write(texts.not_set_up())
+        return None, EXIT_OK
+    return ctx, EXIT_OK
 
 
 def load_settings(root: Path) -> tuple[Settings, list[Problem]]:
@@ -106,13 +119,13 @@ def add(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if lookalikes and not args.different_because:
         io.err.write(texts.similar(lookalikes))
         return EXIT_REFUSED
-    code = _write(lambda: ctx.store.add(entry), texts.added, ctx, io)
+    if _write(lambda: ctx.store.add(entry), texts.added, ctx, io) is None:
+        return EXIT_REFUSED
     count = len(loaded.entries) + 1
-    if code == EXIT_OK and count * 100 >= budget * ctx.settings.budgets.near_full_percent:
+    if count * 100 >= budget * ctx.settings.budgets.near_full_percent:
         io.out.write("\n" + texts.near_full(entry.kind, count, budget))
-    if code == EXIT_OK:
-        _check_anchors(entry, ctx, io)
-    return code
+    _check_anchors(entry, ctx, io)
+    return EXIT_OK
 
 
 def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
@@ -129,10 +142,15 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     entry, code = _prepare(ctx, kind, args, io)
     if entry is None:
         return code
-    code = _write(lambda: ctx.store.replace(entry), texts.replaced, ctx, io)
-    if code == EXIT_OK:
-        _check_anchors(entry, ctx, io)
-    return code
+    result = _write(lambda: ctx.store.replace(entry), texts.replaced, ctx, io)
+    if result is None or result.entry is None:
+        return EXIT_REFUSED
+    _check_anchors(entry, ctx, io)
+    old = result.previous
+    alike = history.look_alikes(old, result.entry, ctx.settings.similar) if old else []
+    if alike:
+        io.out.write("\n" + texts.rejected_look_alikes(entry.id, [p.text for p in alike]))
+    return EXIT_OK
 
 
 def _check_anchors(entry: Entry, ctx: Context, io: Streams) -> None:
@@ -173,7 +191,10 @@ def _prepare(
     if ctx.user is None:
         io.err.write(texts.no_git_user())
         return None, EXIT_REFUSED
-    stamped = {**raw, "recorded_by": ctx.user, "when_utc": clock.now_utc()}
+    now_utc = clock.now_utc()
+    stamped = {**raw, "recorded_by": ctx.user, "when_utc": now_utc}
+    if isinstance(raw.get("rejected"), list):
+        stamped["rejected"] = [_stamped_position(p, raw, now_utc) for p in raw["rejected"]]
     entry, problems = parse_entry(kind, stamped, ctx.settings)
     if entry is None:
         io.err.write(texts.invalid([p for p in problems if p.severity is Severity.ERROR]))
@@ -181,6 +202,13 @@ def _prepare(
     if problems:
         io.err.write(texts.warnings(problems))
     return entry, EXIT_OK
+
+
+def _stamped_position(position: object, raw: dict[str, Any], now_utc: dt.datetime) -> object:
+    """A rejected position given without `when_utc` or `by` gets now and the entry's said_by."""
+    if not isinstance(position, dict):
+        return position  # the validator reports it
+    return {"when_utc": now_utc, "by": raw.get("said_by"), **position}
 
 
 def _passes_secret_gate(
@@ -213,17 +241,18 @@ def _kind_of(ctx: Context, entry_id: str, given: str | None, err: TextIO) -> Kin
 
 def _write(
     edit: Callable[[], EditResult], heading: Callable[[str], str], ctx: Context, io: Streams
-) -> int:
+) -> EditResult | None:
+    """Run the edit and print what was written. The result, or None if refused."""
     try:
         result = edit()
     except LockTimeout:
         io.err.write(texts.busy())
-        return EXIT_REFUSED
+        return None
     if not result.ok:
         io.err.write(texts.invalid(result.problems))
-        return EXIT_REFUSED
+        return None
     io.out.write(heading(str(result.path.relative_to(ctx.root))) + result.block)
-    return EXIT_OK
+    return result
 
 
 # --- forget ------------------------------------------------------------------------------------
@@ -236,6 +265,7 @@ def forget(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     kind = _kind_of(ctx, args.id, args.kind, io.err)
     if kind is None:
         return EXIT_REFUSED
+    copies = ctx.store.copies(kind, args.id)
     try:
         result = ctx.store.remove(kind, args.id)
     except LockTimeout:
@@ -244,5 +274,5 @@ def forget(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if not result.ok:
         io.err.write(texts.invalid(result.problems))
         return EXIT_REFUSED
-    io.out.write(texts.forgotten(args.id, str(result.path.relative_to(ctx.root))))
+    io.out.write(texts.forgotten(args.id, str(result.path.relative_to(ctx.root)), copies))
     return EXIT_OK

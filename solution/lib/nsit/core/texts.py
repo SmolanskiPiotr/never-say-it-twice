@@ -102,7 +102,7 @@ def set_by_mem(fields: Sequence[str]) -> str:
     return (
         f"{PREFIX}: refused. {NOTHING_WRITTEN} Leave out {', '.join(fields)}: "
         "mem fills them in itself (recorded_by from git config user.name, when_utc from the "
-        "clock).\n"
+        "clock, flips counted by mem replace).\n"
     )
 
 
@@ -198,6 +198,20 @@ def stale(entry: Entry, items: Iterable[Any]) -> str:
     )
 
 
+def file_unreadable(file_name: str, reason: str, blocks_seen: int) -> str:
+    return (
+        f"{file_name} can't be read ({reason}), so none of its {blocks_seen} rules are used. "
+        "Tell the person, run `mem doctor`, and fix it with them; never edit around it."
+    )
+
+
+def files_unreadable(file_names: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: {', '.join(file_names)} can't be read, so none of the rules in "
+        f"{'it' if len(file_names) == 1 else 'them'} are used. Ask Claude to run `mem doctor`."
+    )
+
+
 def entries_with_errors(count: int) -> str:
     return f"{count} stored entries have errors and are not used; `mem status` lists them."
 
@@ -282,8 +296,20 @@ def replaced(path: str) -> str:
     return f"{PREFIX}: replaced in {path}:\n\n"
 
 
-def forgotten(entry_id: str, path: str) -> str:
-    return f"{PREFIX}: removed {entry_id} from {path}. git keeps its history.\n"
+def rejected_look_alikes(entry_id: str, positions: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: the new rule looks like positions {entry_id} set aside before, still listed "
+        "under rejected:\n"
+        + _lines(positions)
+        + "If the new rule brings one back, tell the person, and run `mem replace` again with "
+        "that position's exact text as `text` (reword only if they ask), so it leaves the list. "
+        "If it says something different, leave it.\n"
+    )
+
+
+def forgotten(entry_id: str, path: str, copies: int = 1) -> str:
+    what = f"all {copies} copies of {entry_id}" if copies > 1 else entry_id
+    return f"{PREFIX}: removed {what} from {path}. git keeps its history.\n"
 
 
 def compaction_note(commands: Sequence[str]) -> str:
@@ -416,3 +442,164 @@ def check_timed_out(checks: Sequence[str], seconds: int) -> str:
         f"{PREFIX}: check {', '.join(checks)} took longer than {seconds} s and was stopped. "
         "Not counted as failed; the rule still reminds."
     )
+
+
+# --- mem doctor --------------------------------------------------------------------------------
+
+
+def doctor_report(
+    where: str, findings: Sequence[tuple[str, Sequence[str], str]], notes: Sequence[str]
+) -> str:
+    """Each finding: what is wrong, detail lines, and the fix to propose."""
+    if not findings:
+        return f"{PREFIX}: mem doctor checked {where}: no problems found.\n" + _lines(notes)
+    parts = [
+        f"{PREFIX}: mem doctor checked {where} and found {len(findings)} problem(s). It changed "
+        "nothing. Go through each with the person, and fix only what they agree to.\n"
+    ]
+    for number, (what, details, fix) in enumerate(findings, start=1):
+        parts.append(f"\n{number}. {what}\n")
+        parts.extend(f"     {line}\n" for line in details)
+        parts.append(f"   Fix: {fix}\n")
+    return "".join(parts) + ("\n" + _lines(notes) if notes else "")
+
+
+def doctor_no_history() -> str:
+    return "git history couldn't be read, so merges weren't checked."
+
+
+def doctor_union_block() -> str:
+    return (
+        ".gitattributes sets merge=union for the rule files (an earlier version of the plugin "
+        "wrote it). Union joins two branches line by line and breaks rule files, even when both "
+        "only add rules."
+    )
+
+
+def doctor_fix_union_block() -> str:
+    return (
+        "with the person's yes, run `mem init` (it removes only that block) and commit "
+        ".gitattributes. Merges then show a normal git conflict instead."
+    )
+
+
+def doctor_unreadable(path: str, reason: str, blocks_seen: int) -> str:
+    return f"{path} can't be read ({reason}). None of its {blocks_seen} rules are used."
+
+
+def doctor_merge_sides(
+    path: str, commit: str, subject: str, base: str, sides: tuple[str, str]
+) -> list[str]:
+    first, second = (s[:10] for s in sides)
+    return [
+        f'Both sides of merge {commit[:10]} ("{subject}") changed it; '
+        "merge=union joined them line by line.",
+        f"First side's change:  git diff {base[:10]} {first} -- {path}",
+        f"Second side's change: git diff {base[:10]} {second} -- {path}",
+    ]
+
+
+def doctor_fix_from_sides(path: str, first_side: str) -> str:
+    first = first_side[:10]
+    return (
+        "show the person what each side changed (the two commands above) and agree on every "
+        "rule that differs. Then put back the first side's clean file with "
+        f"`git show {first}:{path} > {path}`, check it with `mem status`, and make the agreed "
+        "changes with `mem replace` and `mem add`. Also redo anything changed in the file since "
+        "the merge (`git log -p` on it). Never edit the rule file by hand."
+    )
+
+
+def doctor_fix_by_hand(path: str) -> str:
+    return (
+        f"no merge explains it. `git log -p -- {path}` shows how it got this way. If a commit "
+        f"broke it, put back the last good version with `git show <commit>:{path} > {path}` "
+        "and redo the later changes with `mem`. Otherwise show the person the lines named "
+        "above and fix them only as they say; then run `mem status`."
+    )
+
+
+def doctor_mixed(path: str, commit: str, ids: Sequence[str]) -> str:
+    return (
+        f"{path}: {', '.join(ids)} match neither side of merge {commit[:10]}; "
+        "merge=union may have mixed two versions into one that still reads."
+    )
+
+
+def doctor_fix_mixed() -> str:
+    return (
+        "show the person both sides' versions of each rule named (the commands below the "
+        "finding), agree on one, and write it with `mem replace`. If the mix is what they want, "
+        "nothing to do."
+    )
+
+
+def doctor_entry_problems(path: str, count: int) -> str:
+    return f"{path} has {count} problem(s) (entries with errors are not used):"
+
+
+def doctor_fix_entries() -> str:
+    return (
+        "propose a corrected entry to the person and write it with `mem replace`, or remove it "
+        "with `mem forget`. An id that appears more than once (a merge kept both): show both "
+        "with the file, agree on one rule, then `mem forget <id>` (removes every copy) and "
+        "`mem add` the agreed one. A kind over budget: merge or retire rules."
+    )
+
+
+def doctor_same_id(entry_id: str, kinds: Sequence[str]) -> str:
+    return f"{entry_id} is a rule in {' and '.join(kinds)}."
+
+
+def doctor_fix_same_id(entry_id: str) -> str:
+    return (
+        f"agree with the person which one to keep, then `mem forget {entry_id} --kind <other>`; "
+        "if both are needed, give one a new id."
+    )
+
+
+def doctor_unused_checks() -> str:
+    return "Check scripts that no rule uses:"
+
+
+def doctor_fix_unused() -> str:
+    return "ask the person whether to delete each (`git rm`), or name it in a rule."
+
+
+def doctor_missing_checks() -> str:
+    return "Rules whose check script isn't there (they can't be enforced):"
+
+
+def doctor_fix_missing() -> str:
+    return (
+        'write the script with the person (see the skill, "Rules that need a check script"), '
+        "or drop the check with `mem replace`."
+    )
+
+
+def doctor_stale() -> str:
+    return "Rules pointing at things no tracked file matches any more:"
+
+
+def doctor_fix_stale() -> str:
+    return "propose what each should point at now (`mem replace`), or removing it (`mem forget`)."
+
+
+def doctor_secrets() -> str:
+    return "Lines that look like they hold a secret (rules holding one are never shown to Claude):"
+
+
+def doctor_fix_secrets() -> str:
+    return (
+        "tell the person which line and what it looked like, never the value. Remove it "
+        "(`mem replace` for a rule; the person edits a script). It stays in git history, so "
+        "the person should treat the secret as leaked and rotate it."
+    )
+
+
+def doctor_settings() -> str:
+    return ".memory/settings.toml has problems (those values fall back to the defaults):"
+
+
+def doctor_fix_settings() -> str:
+    return "show the person and fix the values with their yes."
