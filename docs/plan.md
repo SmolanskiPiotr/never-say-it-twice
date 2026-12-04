@@ -97,6 +97,17 @@ At merge: scenarios for jobs 1 and 3 pass on the fixture.
 - `handin/01-readme`: the final README (every command, every file written, the failure policy, update instructions), `version` raised, last full scenario run, `./check` clean, `.worklog/` committed.
 - After the merge: record the demo video (deferred question: which project to record on).
 
+## 9. After hand-in: `gitless`
+
+Decided 2026-12-04: assume git until the plugin is releasable, then do this as its own feature.
+Today `mem` refuses outside a git repo, or without `git config user.name`.
+
+- **Project root:** the git top level; else the nearest folder above with `.memory/`; else the folder Claude started in.
+- **Who accepted a rule:** `git config user.name`; else a name saved once in the person's own config (`~/.config/never-say-it-twice/config.toml`, set with `mem whoami --set`). Never a silent fallback to the login name.
+- **Repo id for local state:** the real path of the root.
+- **Git-only features switch off with a notice once per session:** `branch_merged` expiry, `history`, and `merge=union`.
+- **Other version control** counts as "no git", except Jujutsu repos that share a `.git`.
+
 ## Risks to watch
 
 - **Time.** The schedule has little slack. Running the scenario tests (`claude -p`) costs tokens and minutes, so they run once per feature, not per step.

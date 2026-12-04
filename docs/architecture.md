@@ -160,7 +160,7 @@ The internal deadline raises inside the wrapper, so a slow hook is handled the s
 
 ## Settings (defaults built in, overridden by `.memory/settings.toml`)
 
-Budgets per kind; the session-start token budget; per-event internal deadlines; check timeout; max bytes scanned per file; candidate output lines kept; failures before offering `block`; the staleness threshold; capture keywords; extra secret patterns (adding only); the session-file retention age; the lock timeout.
+Budgets per kind, and the share of a budget after which every add says how full the kind is; the session-start token budget; per-event internal deadlines; check timeout; max bytes scanned per file; candidate output lines kept; failures before offering `block`; the staleness threshold; capture keywords; extra secret patterns (adding only); the session-file retention age; the lock timeout; the git timeout; when an entry counts as similar (shared words, overlap percent).
 
 ## Dependencies and releases (agreed 2026-12-04)
 

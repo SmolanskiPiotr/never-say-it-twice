@@ -34,6 +34,8 @@ class Budgets:
     gotcha: int = 40
     tooling: int = 40
     constraint: int = 40
+    # After an add, say how full the kind is once it holds at least this share of its budget.
+    near_full_percent: int = 80
 
 
 @dataclass(frozen=True)
@@ -58,6 +60,14 @@ class Deadlines:
 @dataclass(frozen=True)
 class Checks:
     timeout_s: int = 20
+
+
+@dataclass(frozen=True)
+class Similar:
+    """When a new entry counts as similar to an existing one in the same place."""
+
+    min_shared_words: int = 2
+    min_overlap_percent: int = 60  # of the shorter text's meaningful words
 
 
 @dataclass(frozen=True)
@@ -120,6 +130,7 @@ class Settings:
     deadlines: Deadlines = field(default_factory=Deadlines)
     checks: Checks = field(default_factory=Checks)
     git: Git = field(default_factory=Git)
+    similar: Similar = field(default_factory=Similar)
     matching: Matching = field(default_factory=Matching)
     capture: Capture = field(default_factory=Capture)
     failures: Failures = field(default_factory=Failures)

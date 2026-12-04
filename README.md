@@ -18,7 +18,7 @@ Details: [docs/design-notes.md](docs/design-notes.md) (what and why) and [docs/a
 
 ## Install
 
-Requirements: Claude Code, **Python 3.8 or newer** as `python3`, and git, on macOS or Linux. Nothing else to install: the one library used (`tomli`, only on Python < 3.11) is vendored.
+Requirements: Claude Code, **Python 3.8 or newer** as `python3`, and a **git repository** with `git config user.name` set, on macOS or Linux. Projects without git aren't supported yet. Nothing else to install: the one library used (`tomli`, only on Python < 3.11) is vendored.
 
 In Claude Code:
 
