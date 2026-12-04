@@ -35,6 +35,18 @@ def deny(ctx: HookContext, blocks: Sequence[Entry]) -> dict[str, Any]:
     }
 
 
+def refuse(reason: str, notice: str) -> dict[str, Any]:
+    """Refuse a call for a reason other than a rule (protecting the plugin's own guarantees)."""
+    return {
+        "hookSpecificOutput": {
+            "hookEventName": "PreToolUse",
+            "permissionDecision": "deny",
+            "permissionDecisionReason": reason,
+        },
+        "systemMessage": notice,
+    }
+
+
 def command_breaks(ctx: HookContext, matched: Sequence[Entry]) -> list[str]:
     """Count the matched command rules Claude was already told about as broken. Returns the
     block offers due, as texts for Claude."""

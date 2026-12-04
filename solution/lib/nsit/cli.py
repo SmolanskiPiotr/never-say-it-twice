@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from nsit import commands, init_command, read_commands
+from nsit import commands, init_command, read_commands, trust_command
 from nsit.core.model import Kind
 from nsit.hooks import events, runner
 
@@ -64,6 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
     hook = sub.add_parser("hook", help="run by Claude Code's hooks, not by people")
     hook.add_argument("event", choices=sorted(events.EVENTS))
 
+    trust = sub.add_parser("trust", help="approve a check script on this machine (people only)")
+    trust.add_argument("check", nargs="?", help="the script, e.g. .memory/checks/<id>.py")
+
     forget = sub.add_parser("forget", help="remove an entry")
     forget.add_argument("id")
     forget.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
@@ -87,6 +90,7 @@ COMMANDS = {
     "show": read_commands.show,
     "init": init_command.init,
     "hook": runner.run,
+    "trust": trust_command.run,
 }
 READS_STDIN = frozenset({"add", "replace", "hook"})
 

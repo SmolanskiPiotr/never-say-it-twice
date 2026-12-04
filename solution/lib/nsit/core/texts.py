@@ -340,3 +340,79 @@ def block_offer(entry: Entry, times: int) -> str:
         'same entry and `strength = "block"`, so that a matching call is refused instead of '
         "reminded. Only on their yes."
     )
+
+
+# --- check scripts and trust -------------------------------------------------------------------
+
+
+def trust_list(rows: Sequence[tuple[str, str]], how: str) -> str:
+    if not rows:
+        return f"{PREFIX}: no rule uses a check script.\n"
+    lines = "".join(f"  {state:8}  {check}\n" for check, state in rows)
+    return (
+        f"{PREFIX}: check scripts on this machine (only trusted ones run):\n{lines}"
+        f"Read a script first; to approve it, run in your own terminal: {how}\n"
+    )
+
+
+def trusted(check: str, sha256: str) -> str:
+    return (
+        f"{PREFIX}: approved {check} on this machine (sha256 {sha256[:12]}…). It runs from now "
+        "on; if its content changes, it stops running until approved again.\n"
+    )
+
+
+def trust_not_a_check(check: str) -> str:
+    return f"{PREFIX}: refused, {check} is not a check script (a .py file in .memory/checks/).\n"
+
+
+def trust_missing(check: str) -> str:
+    return f"{PREFIX}: refused, there is no file at {check}.\n"
+
+
+def trust_no_state() -> str:
+    return f"{PREFIX}: refused, the local state folder can't be found (is git working here?).\n"
+
+
+def trust_by_claude() -> str:
+    return (
+        f"{PREFIX}: refused. Only the person approves check scripts, in their own terminal, so "
+        "a repo can't get code run through you. Tell them which script needs approving and the "
+        "command the notice gave; ask them to read the script first."
+    )
+
+
+def state_write_by_claude() -> str:
+    return (
+        f"{PREFIX}: refused. The plugin's local state (trust list, stats) is changed only by "
+        "the plugin itself and by the person."
+    )
+
+
+def checks_need_approval(rows: Sequence[tuple[str, str]], commands: Sequence[str]) -> str:
+    """For the person: checks that won't run until they approve them."""
+    listed = "; ".join(f"{check} ({state})" for check, state in rows)
+    return (
+        f"{PREFIX}: check scripts not run until you approve them: {listed}. Read each, then "
+        f"run in your terminal: " + " ; ".join(commands)
+    )
+
+
+def check_failed(results: Sequence[tuple[Entry, str, Sequence[str], int]]) -> str:
+    """For Claude, after an edit: checks that failed, with the end of their output."""
+    text = (
+        f"{PREFIX}: an agreed rule's check failed after this edit. Fix the code, not the check.\n"
+    )
+    for entry, check, output, withheld in results:
+        text += rule_line(entry) + f"  check {check} said:\n"
+        text += "".join(f"    {line}\n" for line in output) or "    (no output)\n"
+        if withheld:
+            text += f"    ({withheld} line(s) withheld: they may hold a secret)\n"
+    return text
+
+
+def check_timed_out(checks: Sequence[str], seconds: int) -> str:
+    return (
+        f"{PREFIX}: check {', '.join(checks)} took longer than {seconds} s and was stopped. "
+        "Not counted as failed; the rule still reminds."
+    )

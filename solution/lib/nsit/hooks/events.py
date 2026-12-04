@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Dict
 
-from nsit.hooks import capture, failures, pre_tool_use, session_start, stop
+from nsit.hooks import capture, checks, failures, pre_tool_use, session_start, stop
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -29,6 +29,13 @@ def nothing(ctx: HookContext) -> dict[str, Any]:
     return {}
 
 
+def post_tool_use(ctx: HookContext) -> dict[str, Any]:
+    """Bash: note what worked after a failure. Edits: run the matching checks."""
+    if ctx.payload.get("tool_name") == "Bash":
+        return failures.post_tool_use(ctx)
+    return checks.after_edit(ctx)
+
+
 Handler = Callable[["HookContext"], Dict[str, Any]]  # a runtime alias: 3.8 needs typing.Dict
 HANDLERS: dict[str, Handler] = {
     **dict.fromkeys(EVENTS, nothing),
@@ -36,7 +43,7 @@ HANDLERS: dict[str, Handler] = {
     "pre-tool-use": pre_tool_use.handle,
     "user-prompt-submit": capture.user_prompt_submit,
     "stop": stop.handle,
-    "post-tool-use": failures.post_tool_use,
+    "post-tool-use": post_tool_use,
     "post-tool-use-failure": failures.post_tool_use_failure,
     "pre-compact": failures.pre_compact,
 }

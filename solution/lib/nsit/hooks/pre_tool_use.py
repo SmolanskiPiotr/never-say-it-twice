@@ -15,6 +15,7 @@ rule Claude was already told about counts as broken (see enforce.py).
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping
 
@@ -47,6 +48,8 @@ def handle(ctx: HookContext) -> dict[str, Any]:
 
 def _for_file(ctx: HookContext, tool: str, tool_input: Mapping[str, Any]) -> dict[str, Any]:
     raw_path = tool_input.get("file_path") or tool_input.get("notebook_path")
+    if tool != "Read" and isinstance(raw_path, str) and _in_state_dir(ctx, raw_path):
+        return enforce.refuse(texts.state_write_by_claude(), texts.blocked_notice(["state"]))
     path = match.relative(raw_path, ctx.root) if isinstance(raw_path, str) else None
     if path is None or path.startswith(f"{MEMORY_DIR}/"):
         return {}  # outside the repo, or the memory's own files
@@ -64,7 +67,13 @@ def _for_file(ctx: HookContext, tool: str, tool_input: Mapping[str, Any]) -> dic
     return _context(texts.rules_for_file(path, matched, _limit(ctx)))
 
 
+# `mem trust <script>` run by Claude: approving a check is the person's decision.
+TRUST_BY_CLAUDE = re.compile(r"\bmem\b[^;&|\n]*\btrust\s+\S")
+
+
 def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
+    if TRUST_BY_CLAUDE.search(command):
+        return enforce.refuse(texts.trust_by_claude(), texts.blocked_notice(["mem trust"]))
     if capture.MEM_COMMAND.search(command):
         capture.mem_ran(ctx)
         return {}
@@ -77,6 +86,16 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     matched = _not_yet_shown(ctx, found)
     parts = [texts.rules_for_command(matched, _limit(ctx))] if matched else []
     return _context("\n".join(parts + offers)) if parts or offers else {}
+
+
+def _in_state_dir(ctx: HookContext, raw_path: str) -> bool:
+    """Whether the path is in the plugin's local state (the trust list lives there)."""
+    if ctx.state_dir is None:
+        return False
+    target = Path(raw_path) if Path(raw_path).is_absolute() else ctx.root / raw_path
+    folder = ctx.state_dir.resolve()
+    resolved = target.resolve()
+    return resolved == folder or folder in resolved.parents
 
 
 def _not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:

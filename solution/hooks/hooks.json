@@ -63,7 +63,7 @@
               "hook",
               "post-tool-use"
             ],
-            "timeout": 5
+            "timeout": 30
           }
         ]
       }
