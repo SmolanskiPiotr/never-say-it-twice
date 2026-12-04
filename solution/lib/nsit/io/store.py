@@ -78,6 +78,14 @@ class Store:
     def load_all(self) -> list[KindFile]:
         return [self.load(kind) for kind in Kind]
 
+    def block_text(self, kind: Kind, entry_id: str) -> str | None:
+        """The entry's text exactly as stored in its file (comments and formatting included)."""
+        rule_file, _ = blocks.split(read_text(self.path(kind)), kind.file_name)
+        if rule_file is None:
+            return None
+        found = blocks.find(rule_file, entry_id)
+        return rule_file.blocks[found[0]].text if len(found) == 1 else None
+
     # --- changing one entry --------------------------------------------------------------------
 
     def add(self, entry: Entry) -> EditResult:

@@ -126,6 +126,25 @@ def settings_problems(problems: Sequence[Problem]) -> str:
     )
 
 
+def not_set_up() -> str:
+    return f"{PREFIX}: this repo has no .memory/ yet. To set it up, run: mem init\n"
+
+
+def status(where: str, rows: Sequence[tuple[str, int, int]], problems: Sequence[Problem]) -> str:
+    width = max(len(name) for name, _, _ in rows)
+    table = "".join(f"  {name:<{width}}  {count} of {budget}\n" for name, count, budget in rows)
+    text = f"{PREFIX}: memory in {where}\n{table}"
+    if problems:
+        text += "Problems (entries with errors are not used):\n" + _lines(problems)
+    else:
+        text += "No problems found.\n"
+    return text
+
+
+def init_report(actions: Sequence[tuple[str, str]]) -> str:
+    return f"{PREFIX}: mem init\n" + "".join(f"  {path}: {what}\n" for path, what in actions)
+
+
 def added(path: str) -> str:
     return f"{PREFIX}: added to {path}:\n\n"
 

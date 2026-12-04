@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from nsit import commands
+from nsit import commands, init_command, read_commands
 from nsit.core.model import Kind
 
 EXIT_OK = commands.EXIT_OK
@@ -52,6 +52,14 @@ def build_parser() -> argparse.ArgumentParser:
     replace.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
     _gate_options(replace)
 
+    sub.add_parser("status", help="counts per kind and problems (the default)")
+    listing = sub.add_parser("list", help="one line per entry")
+    listing.add_argument("--kind", type=str.lower, choices=KINDS)
+    listing.add_argument("--full", action="store_true", help="also why, who and when")
+    show = sub.add_parser("show", help="one entry exactly as stored")
+    show.add_argument("id")
+    sub.add_parser("init", help="set this repo up: .memory/, CLAUDE.md block, .gitattributes")
+
     forget = sub.add_parser("forget", help="remove an entry")
     forget.add_argument("id")
     forget.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
@@ -66,7 +74,16 @@ def _gate_options(parser: argparse.ArgumentParser) -> None:
     )
 
 
-COMMANDS = {"add": commands.add, "replace": commands.replace, "forget": commands.forget}
+COMMANDS = {
+    "add": commands.add,
+    "replace": commands.replace,
+    "forget": commands.forget,
+    "status": read_commands.status,
+    "list": read_commands.list_entries,
+    "show": read_commands.show,
+    "init": init_command.init,
+}
+READS_STDIN = frozenset({"add", "replace"})
 
 
 def main(
@@ -85,9 +102,7 @@ def main(
     if args.version:
         out.write(f"never-say-it-twice {plugin_version()}\n")
         return EXIT_OK
-    if args.command is None:
-        parser.print_usage(out)
-        return EXIT_USAGE
-    stdin_text = "" if args.command == "forget" else (stdin or sys.stdin).read()
+    command = args.command or "status"  # plain `mem` (and `/mem`) shows the status
+    stdin_text = (stdin or sys.stdin).read() if command in READS_STDIN else ""
     streams = commands.Streams(stdin_text, out, err)
-    return COMMANDS[args.command](args, streams, cwd or Path.cwd())
+    return COMMANDS[command](args, streams, cwd or Path.cwd())
