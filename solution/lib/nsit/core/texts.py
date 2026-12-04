@@ -178,6 +178,27 @@ def failures_since_last_time(count: int, state_dir: Path) -> str:
     )
 
 
+def rule_line(entry: Entry) -> str:
+    when = entry.when_utc.strftime("%Y-%m-%d")
+    strength = "" if entry.strength.value == "remind" else f" [{entry.strength.value}]"
+    return f"- [{entry.id}]{strength} {entry.text} Why: {entry.why} ({entry.said_by}, {when})\n"
+
+
+def rules_for_file(path: str, entries: Sequence[Entry], limit: int) -> str:
+    """The rules for one file, cut to `limit` characters with a pointer to the rest."""
+    text = (
+        f"{PREFIX}: agreed rules for {path}. Follow them; if one seems wrong or out of date, "
+        "ask the person rather than ignoring it.\n"
+    )
+    for shown, entry in enumerate(entries):
+        line = rule_line(entry)
+        more = f"- …and {len(entries) - shown} more: run `mem list` to see them.\n"
+        if len(text) + len(line) + len(more) > limit:
+            return text + more
+        text += line
+    return text
+
+
 def added(path: str) -> str:
     return f"{PREFIX}: added to {path}:\n\n"
 

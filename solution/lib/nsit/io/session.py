@@ -16,6 +16,7 @@ from typing import Any, Iterable
 from nsit.io.files import atomic_write, locked, read_text
 
 LOCK_NAME = ".lock"
+SHOWN = "shown"  # session key: entry ids already put in front of Claude this session
 ERROR_LOG = "errors.log"
 ERRORS_SEEN = "errors.seen"  # how many error-log lines SessionStart has already reported
 SECONDS_PER_DAY = 86400

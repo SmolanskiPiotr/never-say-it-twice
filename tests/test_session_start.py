@@ -21,7 +21,6 @@ from nsit.core.select import CHARS_PER_TOKEN, digest, in_digest
 from nsit.core.settings import Settings
 from nsit.core.tomlwrite import render_entry
 from nsit.core.validate import parse_entry
-from nsit.hooks.session_start import SHOWN
 from nsit.io import session
 
 SETTINGS = Settings()
@@ -203,7 +202,7 @@ def test_principles_are_recorded_as_shown(repo: Path, tmp_path: Path) -> None:
     write(repo, PRINCIPLE, TASK)
     start(repo)
     data = session.load(state_dir(tmp_path), "3f1c-session")
-    assert data[SHOWN] == ["utc-everywhere"]
+    assert data[session.SHOWN] == ["utc-everywhere"]
 
 
 def test_old_session_files_are_cleaned_up(repo: Path, tmp_path: Path) -> None:
