@@ -20,7 +20,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Iterable, Mapping
 
-from nsit.core.model import Entry, Expiry, ExpiryKind, TriggerKind
+from nsit.core.model import Entry, Expiry, ExpiryKind
 
 
 class State(str, Enum):
@@ -60,13 +60,8 @@ def needs(entries: Iterable[Entry]) -> Needs:
     contents: set[str] = set()
     for entry in entries:
         anchors.update(entry.anchors)
-        globs.update(entry.scope.paths)
-        if entry.scope.content is not None:
-            contents.add(entry.scope.content)
-        if entry.trigger is not None and entry.trigger.kind is TriggerKind.PATH_GLOB:
-            globs.add(entry.trigger.pattern)
-        if entry.trigger is not None and entry.trigger.kind is TriggerKind.CONTENT_REGEX:
-            contents.add(entry.trigger.pattern)
+        globs.update(entry.path_globs())
+        contents.update(entry.content_patterns())
         expires = entry.expires
         if expires is None:
             continue
@@ -128,14 +123,12 @@ class Stale:
 
 def stale(entry: Entry, facts: Facts) -> list[Stale]:
     """What the entry points at that the facts say is gone. Unknown is never stale."""
-    globs = [*entry.scope.paths]
-    contents = [entry.scope.content] if entry.scope.content is not None else []
-    if entry.trigger is not None and entry.trigger.kind is TriggerKind.PATH_GLOB:
-        globs.append(entry.trigger.pattern)
-    if entry.trigger is not None and entry.trigger.kind is TriggerKind.CONTENT_REGEX:
-        contents.append(entry.trigger.pattern)
     return (
         [Stale("anchor", a) for a in entry.anchors if facts.present.get(a) is False]
-        + [Stale("paths", g) for g in globs if facts.globs_matched.get(g) is False]
-        + [Stale("content", c) for c in contents if facts.contents_matched.get(c) is False]
+        + [Stale("paths", g) for g in entry.path_globs() if facts.globs_matched.get(g) is False]
+        + [
+            Stale("content", c)
+            for c in entry.content_patterns()
+            if facts.contents_matched.get(c) is False
+        ]
     )
