@@ -24,6 +24,7 @@ from nsit.core.model import Entry, Kind, Strength
 from nsit.core.select import CHARS_PER_TOKEN
 from nsit.hooks import capture, common, enforce
 from nsit.io import clock, session, stats
+from nsit.io.files import read_head
 from nsit.io.store import MEMORY_DIR
 
 if TYPE_CHECKING:
@@ -56,11 +57,11 @@ def _for_file(ctx: HookContext, tool: str, tool_input: Mapping[str, Any]) -> dic
 
     max_bytes = ctx.settings.matching.max_scan_bytes
     new = new_text(tool_input, max_bytes)
-    candidates = [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
+    candidates = _candidates(ctx)
     blocks = match.blocks_for_file(candidates, path, new) if tool != "Read" else []
     if blocks:
         return enforce.deny(ctx, blocks)
-    text = old_text(ctx.root / path, max_bytes) + "\n" + new
+    text = read_head(ctx.root / path, max_bytes) + "\n" + new
     matched = _not_yet_shown(ctx, match.for_file(candidates, path, text))
     if not matched:
         return {}
@@ -77,8 +78,7 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     if capture.MEM_COMMAND.search(command):
         capture.mem_ran(ctx)
         return {}
-    candidates = [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
-    found = match.for_command(candidates, command)
+    found = match.for_command(_candidates(ctx), command)
     blocks = [e for e in found if e.strength is Strength.BLOCK]
     if blocks:
         return enforce.deny(ctx, blocks)
@@ -86,6 +86,11 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     matched = _not_yet_shown(ctx, found)
     parts = [texts.rules_for_command(matched, _limit(ctx))] if matched else []
     return _context("\n".join(parts + offers)) if parts or offers else {}
+
+
+def _candidates(ctx: HookContext) -> list[Entry]:
+    """The rules that can apply to a single call: all but principles (those are in the digest)."""
+    return [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
 
 
 def _in_state_dir(ctx: HookContext, raw_path: str) -> bool:
@@ -114,15 +119,6 @@ def _limit(ctx: HookContext) -> int:
 
 def _context(text: str) -> dict[str, Any]:
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}
-
-
-def old_text(path: Path, max_bytes: int) -> str:
-    """What the file holds now, up to max_bytes; "" for a new file or one we can't read."""
-    try:
-        with path.open("rb") as f:
-            return f.read(max_bytes).decode("utf-8", errors="replace")
-    except OSError:
-        return ""
 
 
 def new_text(tool_input: Mapping[str, Any], max_bytes: int) -> str:

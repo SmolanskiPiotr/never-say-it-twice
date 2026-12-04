@@ -81,3 +81,12 @@ def read_text(path: Path) -> str:
             return f.read()
     except FileNotFoundError:
         return ""
+
+
+def read_head(path: Path, max_bytes: int) -> str:
+    """The file's first max_bytes as text (bad bytes replaced); "" if it's missing or unreadable."""
+    try:
+        with path.open("rb") as f:
+            return f.read(max_bytes).decode("utf-8", errors="replace")
+    except OSError:
+        return ""

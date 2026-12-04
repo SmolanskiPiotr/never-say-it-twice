@@ -21,8 +21,8 @@ from nsit.core import failures, match, texts
 from nsit.core.model import Entry, Strength
 from nsit.core.secrets import Scanner
 from nsit.hooks import common, enforce
-from nsit.hooks.pre_tool_use import old_text
 from nsit.io import session, trust
+from nsit.io.files import read_head
 from nsit.io.store import MEMORY_DIR
 from nsit.trust_command import command_for
 
@@ -50,7 +50,7 @@ def after_edit(ctx: HookContext) -> dict[str, Any]:
     if path.startswith(f"{MEMORY_DIR}/"):
         return {}
     rules = [e for e in common.load(ctx).entries if e.strength is Strength.CHECK and e.check]
-    text = old_text(ctx.root / path, ctx.settings.matching.max_scan_bytes)  # as edited
+    text = read_head(ctx.root / path, ctx.settings.matching.max_scan_bytes)  # as edited
     matched = match.for_file(rules, path, text)
     if not matched:
         return {}

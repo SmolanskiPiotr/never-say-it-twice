@@ -25,14 +25,7 @@ if TYPE_CHECKING:
 def deny(ctx: HookContext, blocks: Sequence[Entry]) -> dict[str, Any]:
     """Refuse the call. Each refused attempt also counts as a break (once per session)."""
     broken(ctx, blocks)
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": "deny",
-            "permissionDecisionReason": texts.blocked(blocks),
-        },
-        "systemMessage": texts.blocked_notice([e.id for e in blocks]),
-    }
+    return refuse(texts.blocked(blocks), texts.blocked_notice([e.id for e in blocks]))
 
 
 def refuse(reason: str, notice: str) -> dict[str, Any]:
