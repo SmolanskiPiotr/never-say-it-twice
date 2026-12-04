@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Dict
 
-from nsit.hooks import pre_tool_use, session_start
+from nsit.hooks import capture, pre_tool_use, session_start
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -34,4 +34,6 @@ HANDLERS: dict[str, Handler] = {
     **dict.fromkeys(EVENTS, nothing),
     "session-start": session_start.handle,
     "pre-tool-use": pre_tool_use.handle,
+    "user-prompt-submit": capture.user_prompt_submit,
+    "stop": capture.stop,
 }

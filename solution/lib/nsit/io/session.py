@@ -17,6 +17,7 @@ from nsit.io.files import atomic_write, locked, read_text
 
 LOCK_NAME = ".lock"
 SHOWN = "shown"  # session key: entry ids already put in front of Claude this session
+CAPTURE = "capture"  # session key: this turn's prompt may state a rule; the Stop sweep asks
 ERROR_LOG = "errors.log"
 ERRORS_SEEN = "errors.seen"  # how many error-log lines SessionStart has already reported
 SECONDS_PER_DAY = 86400
@@ -90,3 +91,21 @@ def remove_old(state_dir: Path, max_age_days: int, now: float) -> int:
                 path.unlink()
                 removed += 1
     return removed
+
+
+def put(state_dir: Path, session_id: str, key: str, value: Any, lock_timeout_s: float) -> None:
+    with locked(state_dir / LOCK_NAME, lock_timeout_s):
+        data = load(state_dir, session_id)
+        data[key] = value
+        atomic_write(session_path(state_dir, session_id), json.dumps(data, indent=1) + "\n")
+
+
+def take(state_dir: Path, session_id: str, key: str, lock_timeout_s: float) -> Any:
+    """Remove `key` and return what it held (None if it wasn't there), in one locked step."""
+    with locked(state_dir / LOCK_NAME, lock_timeout_s):
+        data = load(state_dir, session_id)
+        if key not in data:
+            return None
+        value = data.pop(key)
+        atomic_write(session_path(state_dir, session_id), json.dumps(data, indent=1) + "\n")
+        return value

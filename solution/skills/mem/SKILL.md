@@ -38,7 +38,7 @@ Arguments: `$ARGUMENTS`
 
 | Kind | For | Must have |
 |---|---|---|
-| `principle` | a rule for the whole project, always shown (at most 10) | no scope |
+| `principle` | a rule for the whole repository, always shown (at most 10) | no scope |
 | `decision` | a choice made, and why | `why`; list the alternatives turned down in `[[rejected]]` |
 | `convention` | how things are done somewhere | a scope |
 | `gotcha` | a trap: what goes wrong and what works | a scope or a trigger |
@@ -54,7 +54,21 @@ Arguments: `$ARGUMENTS`
   `git config user.name`; if they quoted a teammate, use the teammate's name. Never an email.
 - `source`: a short quote of what was said, or `failure`, or `commit <sha>`.
 - Don't write `recorded_by` or `when_utc`: `mem` fills them in.
-- **Where it applies**, from cheapest to richest; pick the first that fits:
+- **Where it applies.** First ask whether the rule is about the *whole repository*: its stack,
+  its architecture, how it is built ("we use minimal APIs, not controllers"). If it is, record it
+  as a `decision` (or a `principle`, if it is one of the few rules that must always be in view)
+  with no `[scope]` and no `[trigger]`. The rule is then listed at every session start, so it can
+  be recalled without touching a file.
+  - If the rule names one part of the repository (a .NET project, a Rust crate, a package),
+    scope it to that part's folder, after checking that the folder exists:
+    `paths = ["src/Bookshelf.Api/**"]`.
+  - An unnamed "this project" is ambiguous: it can mean the repository or one of its parts. When
+    you can't tell which the person meant, ask in the same message as your proposal.
+  - Scope a rule only when the rule itself names particular files, code, commands or a part of
+    the repository. The file you happened to be editing when it was said is not its scope; never
+    guess a folder.
+
+  For a scoped rule, pick the first of these that fits, from cheapest to richest:
   1. `[scope]` `paths = ["migrations/**"]`: globs (`*` in one folder, `**` across folders; no `/`
      means the file name anywhere);
   2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for

@@ -82,3 +82,13 @@ def _applies(entry: Entry, path: str, text: str) -> bool:
     if trigger.kind is TriggerKind.CONTENT_REGEX:
         return content_matches(trigger.pattern, text)
     return False
+
+
+def capture_words(text: str, keywords: Iterable[str]) -> list[str]:
+    """The capture keywords that appear in `text` as whole words, ignoring case."""
+    text = text.replace("\u2019", "'")  # typographic apostrophe (right single quote)
+    found = []
+    for word in keywords:
+        if re.search(rf"(?<![\w']){re.escape(word.lower())}(?![\w'])", text.lower()):
+            found.append(word)
+    return found

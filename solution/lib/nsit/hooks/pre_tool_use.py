@@ -5,7 +5,8 @@ path and its text (what is on disk, plus the new text being written) and finds t
 paths, path trigger, content regex or content trigger match. Each rule is shown once per session,
 as additionalContext just before the tool runs, and counted in the local stats.
 
-Bash commands are matched in a later step (failures/02).
+For Bash, it only notes when Claude runs `mem` (see capture.py); matching commands against rules
+comes in a later step (failures/02).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 from nsit.core import match, texts
 from nsit.core.model import Kind
 from nsit.core.select import CHARS_PER_TOKEN
-from nsit.hooks import common
+from nsit.hooks import capture, common
 from nsit.io import clock, session, stats
 from nsit.io.store import MEMORY_DIR
 
@@ -31,7 +32,12 @@ NEW_TEXT_FIELDS = ("content", "new_string", "new_source")
 def handle(ctx: HookContext) -> dict[str, Any]:
     tool = ctx.payload.get("tool_name")
     tool_input = ctx.payload.get("tool_input")
-    if tool not in FILE_TOOLS or not isinstance(tool_input, dict):
+    if not isinstance(tool_input, dict):
+        return {}
+    if tool == "Bash" and isinstance(tool_input.get("command"), str):
+        capture.mem_ran(ctx, tool_input["command"])
+        return {}
+    if tool not in FILE_TOOLS:
         return {}
     raw_path = tool_input.get("file_path") or tool_input.get("notebook_path")
     path = match.relative(raw_path, ctx.root) if isinstance(raw_path, str) else None
