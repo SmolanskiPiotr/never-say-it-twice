@@ -1,0 +1,6 @@
+# Libraries vendored into solution/vendor/ by scripts/vendor.sh. Never edit vendor/ by hand.
+# Each pin is the pure-Python wheel (py3-none-any) only: no compiled code ships with the plugin.
+# Upgrade: change the version and hash here, run scripts/vendor.sh, run pip-audit, commit.
+# tomli is only used on Python < 3.11 (3.11+ has tomllib built in). MIT licence.
+tomli==2.5.0 \
+    --hash=sha256:32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b

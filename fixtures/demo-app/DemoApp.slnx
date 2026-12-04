@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Bookshelf.Api/Bookshelf.Api.csproj" />
+  <Project Path="tests/Bookshelf.Checks/Bookshelf.Checks.csproj" />
+</Solution>

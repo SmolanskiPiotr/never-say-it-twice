@@ -71,8 +71,10 @@ Every event gets `session_id`, `transcript_path`, `cwd`, `hook_event_name`, and 
 8. **The session-start budget fits:** ~1,500 tokens is far under the 10,000-character cap.
 9. **Timeouts:** set small explicit `timeout` values (seconds) per hook. A timed-out PreToolUse fails open by itself, which matches the policy. The time-out itself isn't announced, so the internal deadline must hit first and print the `systemMessage`.
 
-## To verify in a real session
+## Checked with the probe plugin (2026-12-04, Claude Code 2.1.332)
 
-- A Bash command exiting non-zero fires **PostToolUseFailure** (not PostToolUse), and `error` starts with `Exit code N`.
-- `systemMessage` from a PreToolUse/PostToolUse hook is visible in the normal (non-verbose) transcript.
-- Bare `/mem` resolves to the plugin skill under `./try-plugin`.
+The probe is `tests/probe/` (see its README). It ran headless with `claude -p` and the same settings as `./try-plugin` (`--setting-sources project,local`, `--plugin-dir`).
+
+- **Confirmed: a Bash command exiting non-zero fires PostToolUseFailure, not PostToolUse.** `error` is `Exit code N`, followed by a newline and the command's stderr when there is any (`false` gave just `Exit code 1`; `ls /missing` gave `Exit code 2\nls: cannot access …`). `is_interrupt` is `false`. A command that succeeds fires PostToolUse, with `tool_response` = `{stdout, stderr, interrupted, isImage, noOutputExpected}`.
+- **Confirmed: `systemMessage` reaches the user.** It's emitted as a user-facing event: `{"type": "system", "subtype": "informational", "level": "notice", "content": "PreToolUse:Bash says: <message>"}`. Claude Code puts `<event>:<tool> says:` in front. It isn't in Claude's context. **Seen interactively too:** each message is a dim, indented line under the tool call ("Ran 1 shell command · 1 failed"). It's visible without verbose mode, but quiet, so our messages must be short and start with the plugin's name.
+- **Confirmed: bare `/mem` reaches the plugin skill**, and arguments arrive in `$ARGUMENTS` (`/mem doctor` gives `args=[doctor]`). The namespaced form `/nsit-probe:mem status` works too, interactively as well. Arguments arrive exactly as typed (`Doctor` stays `Doctor`), so `mem` should match subcommands without regard to case.

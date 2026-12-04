@@ -25,8 +25,8 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
    **Done 2026-12-04:** results and their effect on the design are in [claude-code-facts.md](claude-code-facts.md). Three items there still need trying in a real session.
 3. **Write `docs/architecture.md` before any code.** Components (pure core, hook and CLI adapters, prompt layer), data flow, and a failure-mode table: what breaks, how it's noticed, what the user sees. Known trouble spots: hook latency, `tomli_w` reformatting whole files (we need our own canonical writer), concurrent writes (lock plus atomic rename), and fail-open with a visible message.
 
-   **Drafted 2026-12-04:** [architecture.md](architecture.md), waiting for review.
-4. **Plan the steps:** stacked `<feature>/<NN>-<step>` branches, a `--no-ff` merge to `main` at the end of each feature. Get something worth scoring onto `main` early.
+   **Done 2026-12-04:** [architecture.md](architecture.md), reviewed and agreed.
+4. **Drafted 2026-12-04:** [plan.md](plan.md), waiting for review. **Plan the steps:** stacked `<feature>/<NN>-<step>` branches, a `--no-ff` merge to `main` at the end of each feature. Get something worth scoring onto `main` early.
 5. One of the first steps is **a small fixture project** (no client code) for scenario tests and the demo video.
 
 ## How the person works (preferences stated in the chat)
