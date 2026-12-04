@@ -47,13 +47,11 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     text = file_text(ctx.root / path, tool_input, ctx.settings.matching.max_scan_bytes)
     candidates = [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
     matched = match.for_file(candidates, path, text)
-    if ctx.state_dir is not None and matched:
-        already = session.load(ctx.state_dir, ctx.session_id).get(session.SHOWN) or []
-        matched = [e for e in matched if e.id not in already]
-        lock_s = ctx.settings.state.lock_timeout_s
-        ids = [e.id for e in matched]
-        session.add_all(ctx.state_dir, ctx.session_id, session.SHOWN, ids, lock_s)
-        stats.record(ctx.state_dir, ids, stats.SHOWN, clock.now_utc(), lock_s)
+    current = ctx.session
+    if current is not None and matched:
+        fresh = current.add(session.SHOWN, [e.id for e in matched])
+        matched = [e for e in matched if e.id in fresh]
+        stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
     if not matched:
         return {}
     limit = ctx.settings.session_start.max_tokens * CHARS_PER_TOKEN

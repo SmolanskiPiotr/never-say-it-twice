@@ -11,7 +11,7 @@ import contextlib
 import json
 import re
 from pathlib import Path
-from typing import Any, Iterable
+from typing import Any, Iterable, Iterator
 
 from nsit.io.files import atomic_write, locked, read_text
 
@@ -20,6 +20,7 @@ SHOWN = "shown"  # session key: entry ids already put in front of Claude this se
 CAPTURE = "capture"  # session key: this turn's prompt may state a rule; the Stop sweep asks
 ERROR_LOG = "errors.log"
 ERRORS_SEEN = "errors.seen"  # how many error-log lines SessionStart has already reported
+REPORTED = "reported_errors"  # session key: kinds of hook failure the person was already told of
 SECONDS_PER_DAY = 86400
 UNSAFE_ID_CHARS = re.compile(r"[^A-Za-z0-9_-]")
 
@@ -29,44 +30,53 @@ def session_path(state_dir: Path, session_id: str) -> Path:
     return state_dir / f"session-{safe}.json"
 
 
-def load(state_dir: Path, session_id: str) -> dict[str, Any]:
-    text = read_text(session_path(state_dir, session_id))
-    try:
-        data = json.loads(text) if text else {}
-    except ValueError:
-        return {}  # a damaged session file only means things may be shown twice
-    return data if isinstance(data, dict) else {}
+class Session:
+    """One Claude Code session's file. Every change is one locked read-change-write."""
 
+    def __init__(self, state_dir: Path, session_id: str, lock_timeout_s: float) -> None:
+        self.state_dir = state_dir
+        self.path = session_path(state_dir, session_id)
+        self.lock_timeout_s = lock_timeout_s
 
-def update(state_dir: Path, session_id: str, key: str, item: str, lock_timeout_s: float) -> bool:
-    """Add `item` to the list at `key`. False if it was already there (so: already done)."""
-    with locked(state_dir / LOCK_NAME, lock_timeout_s):
-        data = load(state_dir, session_id)
-        items = data.get(key)
-        items = items if isinstance(items, list) else []
-        if item in items:
-            return False
-        data[key] = [*items, item]
-        atomic_write(session_path(state_dir, session_id), json.dumps(data, indent=1) + "\n")
-        return True
+    def load(self) -> dict[str, Any]:
+        text = read_text(self.path)
+        try:
+            data = json.loads(text) if text else {}
+        except ValueError:
+            return {}  # a damaged session file only means things may be shown twice
+        return data if isinstance(data, dict) else {}
+
+    def add(self, key: str, items: Iterable[str]) -> list[str]:
+        """Add the items to the list at `key`; returns the ones that weren't there yet."""
+        with self._edit() as data:
+            current = data.get(key)
+            current = current if isinstance(current, list) else []
+            new = [i for i in dict.fromkeys(items) if i not in current]
+            data[key] = current + new
+        return new
+
+    def put(self, key: str, value: Any) -> None:
+        with self._edit() as data:
+            data[key] = value
+
+    def take(self, key: str) -> Any:
+        """Remove `key` and return what it held (None if it wasn't there), in one locked step."""
+        with self._edit() as data:
+            return data.pop(key, None)
+
+    @contextlib.contextmanager
+    def _edit(self) -> Iterator[dict[str, Any]]:
+        with locked(self.state_dir / LOCK_NAME, self.lock_timeout_s):
+            data = self.load()
+            yield data
+            # Always written, even unchanged: the file's age is what remove_old goes by.
+            atomic_write(self.path, json.dumps(data, indent=1) + "\n")
 
 
 def log_error(state_dir: Path, line: str, lock_timeout_s: float) -> None:
     with locked(state_dir / LOCK_NAME, lock_timeout_s):
         path = state_dir / ERROR_LOG
         atomic_write(path, read_text(path) + line.rstrip("\n") + "\n")
-
-
-def add_all(
-    state_dir: Path, session_id: str, key: str, items: Iterable[str], lock_timeout_s: float
-) -> None:
-    """Add every item to the list at `key` (once each)."""
-    with locked(state_dir / LOCK_NAME, lock_timeout_s):
-        data = load(state_dir, session_id)
-        current = data.get(key)
-        current = current if isinstance(current, list) else []
-        data[key] = current + [i for i in items if i not in current]
-        atomic_write(session_path(state_dir, session_id), json.dumps(data, indent=1) + "\n")
 
 
 def new_error_lines(state_dir: Path, lock_timeout_s: float) -> list[str]:
@@ -91,21 +101,3 @@ def remove_old(state_dir: Path, max_age_days: int, now: float) -> int:
                 path.unlink()
                 removed += 1
     return removed
-
-
-def put(state_dir: Path, session_id: str, key: str, value: Any, lock_timeout_s: float) -> None:
-    with locked(state_dir / LOCK_NAME, lock_timeout_s):
-        data = load(state_dir, session_id)
-        data[key] = value
-        atomic_write(session_path(state_dir, session_id), json.dumps(data, indent=1) + "\n")
-
-
-def take(state_dir: Path, session_id: str, key: str, lock_timeout_s: float) -> Any:
-    """Remove `key` and return what it held (None if it wasn't there), in one locked step."""
-    with locked(state_dir / LOCK_NAME, lock_timeout_s):
-        data = load(state_dir, session_id)
-        if key not in data:
-            return None
-        value = data.pop(key)
-        atomic_write(session_path(state_dir, session_id), json.dumps(data, indent=1) + "\n")
-        return value

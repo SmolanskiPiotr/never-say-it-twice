@@ -48,13 +48,12 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     if settings_problems:
         messages.append(texts.settings_problems_short(len(settings_problems)))
     if ctx.state_dir is not None:
-        lock_s = ctx.settings.state.lock_timeout_s
-        failures = session.new_error_lines(ctx.state_dir, lock_s)
+        failures = session.new_error_lines(ctx.state_dir, ctx.settings.state.lock_timeout_s)
         if failures:
             messages.append(texts.failures_since_last_time(len(failures), ctx.state_dir))
         session.remove_old(ctx.state_dir, ctx.settings.state.session_retention_days, time.time())
-        shown = [e.id for e in entries if e.kind is Kind.PRINCIPLE]
-        session.add_all(ctx.state_dir, ctx.session_id, session.SHOWN, shown, lock_s)
+    if ctx.session is not None:
+        ctx.session.add(session.SHOWN, [e.id for e in entries if e.kind is Kind.PRINCIPLE])
 
     answer: dict[str, Any] = {}
     text = digest(entries, notices, ctx.settings)

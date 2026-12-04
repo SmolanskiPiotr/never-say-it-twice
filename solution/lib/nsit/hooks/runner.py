@@ -50,6 +50,13 @@ class HookContext:
     state_dir: Path | None
     session_id: str
 
+    @property
+    def session(self) -> session.Session | None:
+        """This session's state, or None when there is no state folder."""
+        if self.state_dir is None:
+            return None
+        return session.Session(self.state_dir, self.session_id, self.settings.state.lock_timeout_s)
+
 
 def run(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     event: str = args.event
@@ -108,14 +115,12 @@ def _failed(event: str, exc: BaseException, ctx: HookContext | None) -> dict[str
     message = str(exc).replace("\n", " ")
     if Scanner().scan_text(message, "message"):  # never log what might be a secret
         message = "(withheld: it may hold a secret)"
-    if ctx is None or ctx.state_dir is None:
+    current = ctx.session if ctx is not None else None
+    if current is None:
         return {"systemMessage": texts.hook_failed(event, kind)}
-    lock_s = ctx.settings.state.lock_timeout_s
     first_time = True
     with contextlib.suppress(OSError, LockTimeout):
         line = f"{clock.now_utc():%Y-%m-%dT%H:%M:%SZ} {event} {kind}: {message}"
-        session.log_error(ctx.state_dir, line, lock_s)
-        first_time = session.update(
-            ctx.state_dir, ctx.session_id, "reported_errors", f"{event}:{kind}", lock_s
-        )
+        session.log_error(current.state_dir, line, current.lock_timeout_s)
+        first_time = bool(current.add(session.REPORTED, [f"{event}:{kind}"]))
     return {"systemMessage": texts.hook_failed(event, kind)} if first_time else {}

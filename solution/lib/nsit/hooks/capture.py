@@ -26,14 +26,12 @@ MEM_COMMAND = re.compile(r"(?:^|[;&|(]\s*)mem\b")
 
 def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
     prompt = ctx.payload.get("prompt")
-    if not isinstance(prompt, str) or ctx.state_dir is None:
+    if not isinstance(prompt, str) or ctx.session is None:
         return {}
     words = match.capture_words(prompt, ctx.settings.capture.keywords)
     if not words:
         return {}
-    session.put(
-        ctx.state_dir, ctx.session_id, session.CAPTURE, words, ctx.settings.state.lock_timeout_s
-    )
+    ctx.session.put(session.CAPTURE, words)
     return {
         "hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit",
@@ -43,11 +41,9 @@ def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
 
 
 def stop(ctx: HookContext) -> dict[str, Any]:
-    if ctx.payload.get("stop_hook_active") or ctx.state_dir is None:
+    if ctx.payload.get("stop_hook_active") or ctx.session is None:
         return {}
-    words = session.take(
-        ctx.state_dir, ctx.session_id, session.CAPTURE, ctx.settings.state.lock_timeout_s
-    )
+    words = ctx.session.take(session.CAPTURE)
     if not words:
         return {}
     return {"decision": "block", "reason": texts.capture_sweep(words)}
@@ -55,7 +51,5 @@ def stop(ctx: HookContext) -> dict[str, Any]:
 
 def mem_ran(ctx: HookContext, command: str) -> None:
     """Clear the flag when Claude runs `mem` itself: the memory has been dealt with."""
-    if ctx.state_dir is not None and MEM_COMMAND.search(command):
-        session.take(
-            ctx.state_dir, ctx.session_id, session.CAPTURE, ctx.settings.state.lock_timeout_s
-        )
+    if ctx.session is not None and MEM_COMMAND.search(command):
+        ctx.session.take(session.CAPTURE)

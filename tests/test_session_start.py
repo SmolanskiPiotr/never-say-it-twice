@@ -201,7 +201,7 @@ def test_hook_failures_since_last_time_are_reported_once(repo: Path, tmp_path: P
 def test_principles_are_recorded_as_shown(repo: Path, tmp_path: Path) -> None:
     write(repo, PRINCIPLE, TASK)
     start(repo)
-    data = session.load(state_dir(tmp_path), "3f1c-session")
+    data = session.Session(state_dir(tmp_path), "3f1c-session", 1).load()
     assert data[session.SHOWN] == ["utc-everywhere"]
 
 
