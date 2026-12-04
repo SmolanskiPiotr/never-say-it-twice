@@ -23,7 +23,7 @@ def frontmatter(text: str) -> dict[str, str]:
     return fields
 
 
-@pytest.mark.parametrize("name", ["mem", "principles", "gotchas"])
+@pytest.mark.parametrize("name", ["mem", "principles", "gotchas", "mem-haiku"])
 def test_each_skill_is_well_formed(name: str) -> None:
     text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
     fields = frontmatter(text)
@@ -32,7 +32,7 @@ def test_each_skill_is_well_formed(name: str) -> None:
     assert fields["allowed-tools"] == "Bash(mem:*)"
 
 
-@pytest.mark.parametrize("name", ["principles", "gotchas"])
+@pytest.mark.parametrize("name", ["principles", "gotchas", "mem-haiku"])
 def test_the_listing_skills_are_for_people_only(name: str) -> None:
     fields = frontmatter((SKILLS / name / "SKILL.md").read_text(encoding="utf-8"))
     assert fields["disable-model-invocation"] == "true"

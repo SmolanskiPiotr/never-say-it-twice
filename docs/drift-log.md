@@ -87,3 +87,10 @@ Template:
 - Why: the person chose reporting and fixing together over partial recovery, and asked for the louder notice and the git checks ("Do all three"). Dropping union was my recommendation; the person went to bed before choosing, and told me to run headless unless a major decision came up. I judged it reversible and took it (recorded here so it can be revisited).
 - Possible impact: two branches that each add a rule to the same kind file now conflict, and the person resolves it (usually "keep both"). Repos set up by an older `mem init` keep merging with union until `mem init` runs again; `doctor` says so. The "mixed rule" check only looks at files unchanged since the merge, within the last `doctor.merges_checked` merges.
 - Rules checked: "no secrets kept": `doctor` scans rule files and check scripts line by line and never prints a value. "No silent behaviour": an unreadable file is now named, not counted as one entry. "No background processes": `doctor` runs only when asked, with git timeouts.
+
+## extras/01-haiku and extras/02-history — 2026-12-05 00:40 UTC
+- Planned: the `/mem-haiku` skill; `mem history <id>` wrapping `git log -L` over the entry's block.
+- Done as planned, plus, for history: the line range is taken from the rule file as the last commit has it (uncommitted edits would shift the lines), so a rule not committed yet has no history and `mem` says so. Every output line is scanned and hard secret findings are withheld, since a secret removed from a rule file can still be in its history; the person is told to treat it as leaked. New setting `git.history_shown` (20 commits). `/mem history <id>` in the skill tells the story instead of pasting the diff.
+- Why: built headless while the person slept, as they asked; `mem history` prints old versions of rule files, which the write-time secret gate never saw if they were edited by hand.
+- Possible impact: `git log -L` follows lines within one file, so a rule moved to another kind file starts a new history there.
+- Rules checked: "no secrets kept": history output is filtered, never stored. "No network calls": git only, with the usual timeout.

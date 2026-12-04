@@ -6,8 +6,10 @@ import argparse
 from pathlib import Path
 
 from nsit.commands import EXIT_OK, EXIT_REFUSED, Streams, open_context, open_memory
-from nsit.core import texts
+from nsit.core import blocks, texts
 from nsit.core.model import Entry, Kind, Strength
+from nsit.core.secrets import Scanner, hard
+from nsit.io import git
 from nsit.io.store import MEMORY_DIR
 
 
@@ -49,6 +51,38 @@ def show(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
                 io.out.write(f"# {where}\n{text.rstrip()}\n")
                 return EXIT_OK
     io.err.write(texts.not_found(args.id))
+    return EXIT_REFUSED
+
+
+def history(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
+    """One rule's git history: every commit that changed its lines, with the change. Lines that
+    look like a secret (one removed from the file may still be in history) are withheld."""
+    ctx, code = open_memory(cwd, io)
+    if ctx is None:
+        return code
+    kinds = [Kind(args.kind)] if args.kind else list(Kind)
+    timeout = ctx.settings.git.timeout_s
+    for kind in kinds:
+        path = f"{MEMORY_DIR}/{kind.file_name}"
+        committed = git.file_at(ctx.root, "HEAD", path, timeout)
+        rule_file, _ = blocks.split(committed or "", kind.file_name)
+        found = blocks.find(rule_file, args.id) if rule_file else []
+        if len(found) != 1:
+            continue
+        lines = blocks.entry_lines(rule_file, found[0]) if rule_file else (0, 0)
+        log = git.line_history(ctx.root, path, lines, ctx.settings.git.history_shown, timeout)
+        if log is None:
+            io.err.write(texts.history_unavailable(args.id))
+            return EXIT_REFUSED
+        scanner = Scanner(ctx.settings.secrets.extra_patterns)
+        shown = log.splitlines()
+        kept = [line for line in shown if not hard(scanner.scan_text(line, "history"))]
+        io.out.write(texts.history(args.id, path, ctx.settings.git.history_shown))
+        io.out.write("".join(f"{line}\n" for line in kept))
+        if len(kept) < len(shown):
+            io.out.write(texts.history_withheld(len(shown) - len(kept)))
+        return EXIT_OK
+    io.err.write(texts.history_not_committed(args.id))
     return EXIT_REFUSED
 
 

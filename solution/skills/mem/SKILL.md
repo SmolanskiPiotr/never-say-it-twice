@@ -1,7 +1,7 @@
 ---
 name: mem
 description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
-argument-hint: "[status | doctor | list | show <id> | init | forget <id>]"
+argument-hint: "[status | doctor | list | show <id> | history <id> | init | forget <id>]"
 allowed-tools: Bash(mem:*)
 ---
 
@@ -17,6 +17,9 @@ Arguments: `$ARGUMENTS`
 
 - No arguments, or `status`: run `mem status` and summarise it in a few lines.
 - `doctor`: run `mem doctor` and follow "Checking the memory" below.
+- `history <id>`: run `mem history <id>` and tell the story in a few lines, newest first: when it
+  changed, who changed it, what the rule said before and why it changed (the `why` and
+  `rejected` lines say). Don't paste the diff.
 - `list`, `show <id>`, `init`, `forget <id>`: run `mem <arguments>` (ask before `init` or `forget`;
   they change files).
 - Anything else: say which subcommands exist, and run `mem status`.
