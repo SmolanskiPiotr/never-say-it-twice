@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""mem: the one entry point of the never-say-it-twice plugin.
+
+Claude runs it as `mem` (bin/ is on the Bash tool's PATH); hooks run it as
+"${CLAUDE_PLUGIN_ROOT}/bin/mem" hook <event>. See docs/architecture.md.
+
+Keep this file to syntax any Python 3 can parse, so that an old interpreter
+gets the clear message below instead of a SyntaxError.
+"""
+
+import os
+import sys
+
+MIN_PYTHON = (3, 8)
+EXIT_INTERNAL = 3
+
+if sys.version_info < MIN_PYTHON:
+    sys.stderr.write(
+        "never-say-it-twice needs Python "
+        + ".".join(str(n) for n in MIN_PYTHON)
+        + " or newer; this is "
+        + ".".join(str(n) for n in sys.version_info[:2])
+        + ".\n"
+    )
+    sys.exit(EXIT_INTERNAL)
+
+_root = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+sys.path[:0] = [os.path.join(_root, "lib"), os.path.join(_root, "vendor")]
+
+from nsit.cli import main  # noqa: E402  (the path must be set first)
+
+sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# scripts/dev-check: the gates every step must pass (docs/plan.md).
+#   scripts/dev-check          lint, format, types, tests on the system Python
+#   scripts/dev-check --py38   the tests again on Python 3.8, the oldest we support (needs: uv python install 3.8)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Explicit paths: ruff would otherwise also look at Markdown, and the work log must never be rewritten.
+code=(solution/lib solution/bin/mem tests)
+echo "== ruff check";  ruff check "${code[@]}"
+echo "== ruff format"; ruff format --check "${code[@]}"
+echo "== mypy";        mypy "${code[@]}"
+echo "== pytest";      pytest
+
+if [ "${1:-}" = "--py38" ]; then
+  echo "== pytest on Python 3.8"
+  uv run --no-project --python 3.8 --with pytest -- python -m pytest
+fi
+echo "All gates passed."
