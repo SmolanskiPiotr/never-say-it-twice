@@ -11,7 +11,7 @@ Decisions and open questions from brainstorming. Not a plan.
 - **CLAUDE.md:** a pointer to the memory, not a place to store it. The plugin owns a small managed block there and never touches text a person wrote. The context itself is loaded by hooks.
 - **Provenance:** `said_by` (who stated the rule) and `recorded_by` (who accepted it in their session), both from `git config user.name`, never an email address.
 - **Format:** TOML. Vendor `tomli` (read, only on Python < 3.11) and `tomli_w` (write) so it runs on Python 3.8+ with nothing to install.
-- **Layout:** one file per kind in `.memory/` (`principles.toml`, `gotchas.toml`, …), each a list of `[[entry]]` blocks. Chosen because a human reviews 1–2 changed files instead of many new ones, and adding a kind means adding a file. Known costs: two branches appending to the same file conflict at the end (consider `merge=union` plus a duplicate-id check after merging), and one rule's history needs `git log -L` or a `history <id>` command.
+- **Layout:** one file per kind in `.memory/` (`principles.toml`, `gotchas.toml`, …), each a list of `[[entry]]` blocks. Chosen because a human reviews 1–2 changed files instead of many new ones, and adding a kind means adding a file. Known costs: two branches appending to the same file conflict at the end (decided 2026-12-04: `merge=union` on the kind files plus a duplicate-id check after merging; see [architecture.md](architecture.md)), and one rule's history needs `git log -L` or a `history <id>` command.
 - **Writing order:** new entries always go at the end of their file.
 - **Ids:** stable, never line numbers; superseding, anchors and history all refer to them. A `history <id>` command wraps `git log -L`.
 - **Expired entries:** removed from the file, no archive; git keeps the history.
@@ -112,7 +112,7 @@ Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude 
 - After a failed Bash command, the `PostToolUseFailure` hook records the command (`tool_input.command`) and the filtered end of its `error` text (first line `Exit code N`) as a candidate.
 - If a similar command (same tool and subcommand) then succeeds in the same session, the two are paired: "X failed with …, Y worked".
 - At Stop, Claude turns each pair into a Gotcha or Tooling proposal, with a `command_regex` trigger on the failing form.
-- The same wrong command broken across sessions raises `stats.times_broken`; after N times, Claude offers to make it `block`.
+- The same wrong command broken across sessions raises `stats.times_broken` (a failed check, or the command run again after the rule was already shown that session; agreed 2026-12-04); after N times, Claude offers to make it `block`.
 
 ### 8. Dev environment
 Development moves to a Fedora machine once planning is done. No WSL.
@@ -146,7 +146,7 @@ Development moves to a Fedora machine once planning is done. No WSL.
 
 Two developers can hold strong, opposite opinions about a Principle ("the Constitution"). The memory has to cope with:
 
-- the same entry edited on two branches (a git conflict, which is fine: it should show up),
+- the same entry edited on two branches (with `merge=union` this is a duplicate id, not a git conflict; SessionStart and `doctor` flag it, showing both authors),
 - two *different* entries that contradict each other (no git conflict, so nothing flags it),
 - one person quietly superseding another person's rule.
 

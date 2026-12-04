@@ -18,6 +18,8 @@ Yes/no checks drawn from [hackathon-brief.md](hackathon-brief.md). Go through th
 - [ ] Works under `./try-plugin` (only the plugin; no user settings, no auto memory).
 - [ ] Editing `CLAUDE.md` is allowed; it only touches its own managed block.
 - [ ] What it keeps says **why**, **where it came from**, and **where it applies** (that's how it's scored).
+- [ ] If `solution/` changed, `version` in `solution/.claude-plugin/plugin.json` is raised (otherwise installed copies never update).
+- [ ] `pip-audit -r solution/vendor/requirements.txt` reports no known vulnerabilities, and `vendor/` matches what `scripts/vendor.sh` produces.
 
 ## Still in scope?
 - [ ] The work serves one of the six jobs, or a planned extension. Nothing built just because it was interesting.
