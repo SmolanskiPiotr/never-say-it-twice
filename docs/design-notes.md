@@ -56,7 +56,7 @@ The plugin core knows no language. It only knows **paths, text, commands and exi
 
 ### 1. Secrets
 - **Store where a secret lives, never its value:** "`STRIPE_KEY` is read from `.env`" is fine; the key itself never is.
-- **One gate for all writes:** every write to anything that persists (entries, `source` quotes, `rejected` notes, the candidate queue, checkpoints) goes through `mem`, which scans for secrets in **two tiers** (agreed 2026-12-04, after a password written in prose, `It is "adam111"`, got past every pattern):
+- **One gate for all writes:** every write to anything that persists (entries, `source` quotes, `rejected` notes, failure records, checkpoints) goes through `mem`, which scans for secrets in **two tiers** (agreed 2026-12-04, after a password written in prose, `It is "adam111"`, got past every pattern):
   - **Hard:** known key formats (`sk-…`, `ghp_…`, `AKIA…`, private-key blocks, URLs with credentials, bearer tokens) and long random-looking strings. These are near-certain, so a match **refuses the write**, with no way round it.
   - **Soft:** a trigger, not a verdict: secret words (password, pwd, passphrase, PIN, token, secret, credential, API key, …) and `NAME=value` where the name looks secret. Whether the text really holds a secret is a question of meaning, which no regex can settle. So `mem` stops, naming the field and the word but never the text, and **the session's own Claude reviews that field**. If it holds a secret, Claude treats it like a hard match (below). If not, Claude re-runs the write with `--secret-reviewed "<why this is not a secret>"`. That flag answers soft findings only; it never lets a hard one through.
   - Before both tiers, the `mem` skill tells Claude never to propose storing a secret at all.
@@ -90,14 +90,14 @@ Every stored timestamp, in git or local, is UTC and says so in its name: `*_utc`
 - **No magic numbers in code.** All limits live in `.memory/settings.toml` (in git, shared by the team). It is configuration, not a kind of memory. The plugin ships defaults; the file only overrides them, and `/mem init` writes it with every default listed and commented. Covers: per-kind budgets, the session-start token limit, the number of breaks before offering a block, the staleness threshold for rules never shown, the soft-capture keywords, and **extra** secret patterns (it can add patterns, never remove built-in ones).
 - **Budgets (defaults):** principles ≤ 10; other kinds ≤ 40 each (soft). When a kind is full, a new entry has to merge with or retire an existing one.
 - **Duplicate check on every add:** `mem add` finds similar entries (same scope plus word overlap) and answers "similar to `X`". Claude must then supersede it or say why the new one is different.
-- **What SessionStart loads:** principles in full, plus one index line (id + ~60 chars) per task-scoped entry, within about 1,500 tokens. Path- and content-scoped entries never load at start; hooks bring them in when they match.
+- **What SessionStart loads:** principles in full, plus one index line (id + ~60 chars) per task-scoped entry, per entry tied to no place, and per **command rule** (a `command_regex` trigger), within about 1,500 tokens. Command rules are indexed (agreed 2026-12-04) because PreToolUse context arrives with a command already on its way: to avoid a known-bad command, Claude must know the rule before choosing one. Path- and content-scoped entries never load at start; hooks bring them in when they match.
 
 ### 5. Local state, outside the repo
 Stored in `$XDG_STATE_HOME/<plugin>/<repo-id>/` (default `~/.local/state/…`), **not** in a git-ignored folder inside the repo. A repo could force-commit a pre-filled trust list, so the trust list must live where no clone can reach it.
 Not `${CLAUDE_PLUGIN_DATA}` (confirmed 2026-12-04): Claude Code doesn't put that variable in the environment of the Bash commands Claude runs, so `mem` couldn't find its state there without being told. XDG works the same from hooks and from Claude, on Linux and macOS (falling back to `~/.local/state`).
 - `trust.json`: check path → approved sha256
 - `stats.json`: per id: times shown, last shown, times broken
-- `candidates.jsonl`: proposals waiting (secret-filtered)
+- failure records, kept in the session file until the Stop sweep of their turn (secret-filtered; no separate `candidates.jsonl`, see section 7)
 - `checkpoint-<branch>.toml`
 
 ### 6. Commands
@@ -117,8 +117,9 @@ Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude 
 
 ### 7. Learning from failures
 - After a failed Bash command, the `PostToolUseFailure` hook records the command (`tool_input.command`) and the filtered end of its `error` text (first line `Exit code N`) as a candidate.
-- If a similar command (same tool and subcommand) then succeeds in the same session, the two are paired: "X failed with …, Y worked".
-- At Stop, Claude turns each pair into a Gotcha or Tooling proposal, with a `command_regex` trigger on the failing form.
+- **Claude judges what fixed it, not a rule (agreed 2026-12-04, replacing "same tool and subcommand" pairing).** The `PostToolUse` hook notes each Bash command that succeeds after the failure in the same turn (the same `prompt_id`), up to a limit from settings. A word rule would miss the fixes that matter: `./build.sh` after `dotnet build`, `python -m pytest` after `pytest`. Which command, if any, was the fix is a question of meaning, so it goes to Claude.
+- At Stop, Claude gets each failure with what ran after it, decides what (if anything) fixed it, and turns that into a Gotcha or Tooling proposal, with a `command_regex` trigger on the failing form.
+- Records live in the session file, each command and output line through the secret scanner first (any finding drops that text). PreCompact prints plain-text compaction instructions naming the waiting failures; the records themselves aren't touched by compaction.
 - The same wrong command broken across sessions raises `stats.times_broken` (a failed check, or the command run again after the rule was already shown that session; agreed 2026-12-04); after N times, Claude offers to make it `block`.
 
 ### 8. Dev environment

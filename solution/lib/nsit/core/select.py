@@ -1,16 +1,18 @@
 """What to show, and when (docs/design-notes.md, "Keeping it lean"). Pure: data in, text out.
 
 At session start Claude gets a short digest: every principle in full, and one index line for each
-rule that applies to a *task* (or to no particular place), so Claude can pull the full rule with
-`mem show <id>` when the task fits. Rules scoped to paths, file contents or commands are not in the
-digest: hooks bring them in at the moment Claude touches those files or commands.
+rule that applies to a *task*, to no particular place, or to a *command*, so Claude can pull the
+full rule with `mem show <id>` when it fits. Command rules are indexed because a hook can only
+bring them up once a command is already on its way: Claude has to know them before choosing one
+(agreed 2026-12-04). Rules scoped to paths or file contents are not in the digest: PreToolUse
+brings them in at the moment Claude touches those files.
 """
 
 from __future__ import annotations
 
 from typing import Iterable, Sequence
 
-from nsit.core.model import Entry, Kind
+from nsit.core.model import Entry, Kind, TriggerKind
 from nsit.core.settings import Settings
 
 # A rough, conservative token estimate. A constant of the method, not a user limit: English text
@@ -24,18 +26,24 @@ HEADER = (
 )
 PRINCIPLES = "\nPrinciples (always apply):\n"
 INDEX = (
-    "\nRules for particular tasks. When a task fits one, read it in full first with "
-    "`mem show <id>`:\n"
+    "\nRules for particular tasks and commands. When one fits what you are about to do, read it "
+    "in full first with `mem show <id>`:\n"
 )
 NOTICES = "\nNotices:\n"
 
 
 def in_digest(entry: Entry) -> bool:
-    """Index entries: task-scoped ones, and non-principles that apply to no particular place."""
+    """Index entries: task and command rules, and other non-principles tied to no place."""
     if entry.kind is Kind.PRINCIPLE:
         return False
     unplaced = entry.scope.is_empty and entry.trigger is None
-    return entry.scope.task is not None or unplaced
+    return entry.scope.task is not None or unplaced or _command(entry) is not None
+
+
+def _command(entry: Entry) -> str | None:
+    """The entry's command regex, if it has one."""
+    trigger = entry.trigger
+    return trigger.pattern if trigger and trigger.kind is TriggerKind.COMMAND_REGEX else None
 
 
 def principle_line(entry: Entry) -> str:
@@ -46,6 +54,8 @@ def principle_line(entry: Entry) -> str:
 def index_line(entry: Entry, text_chars: int) -> str:
     text = entry.text if len(entry.text) <= text_chars else entry.text[: text_chars - 1] + "…"
     when = f" (when {entry.scope.task})" if entry.scope.task else ""
+    if _command(entry) is not None:
+        when += f" (for commands matching `{_command(entry)}`)"
     return f"- [{entry.id}] {entry.kind.value}: {text}{when}\n"
 
 

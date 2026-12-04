@@ -33,3 +33,17 @@ Template:
 - Why: the capture scenario showed Claude scoping a whole-repository decision to `src/**`, which kept it out of the session-start index, so a new session couldn't recall it. The person pointed out the fault was the scoping, not the digest, and that "project" is ambiguous in .NET and Rust. The digest design is unchanged: an unscoped decision was already indexed, and Claude fetches the full rule with `mem show`.
 - Possible impact: whole-repository decisions now take one index line each at session start (bounded by the decision budget and the token limit). Claude may ask one extra question when "this project" is unclear, in the same message as its proposal.
 - Rules checked: "what it keeps says why, where it came from and where it applies": strengthened (the scope now matches what was said). "No secrets kept", "no network or model calls": unchanged.
+
+## failures/01-capture — 2026-12-04 18:30 UTC
+- Planned: PostToolUse pairs a pending failure with a later success of "the same tool and subcommand".
+- Done instead: no pairing rule. PostToolUse notes every Bash command that succeeds after a failure in the same turn (`prompt_id`), up to `failures.commands_after`; at Stop (failures/02) Claude judges which, if any, was the fix. PreCompact prints plain text, not JSON.
+- Why: the rule misses the fixture's own fix (`./build.sh` after `dotnet build`) and the architecture's example (`python -m pytest` after `pytest`). The person chose "Claude judges". PreCompact's handling of JSON stdout is undocumented, and plain text is the documented route.
+- Possible impact: the Stop sweep (failures/02) carries a few more lines per failure. More successful commands are stored locally, each through the secret scanner (any finding drops it). New settings: `failures.line_max_chars`, `command_max_chars`, `commands_after`, `max_pending`.
+- Rules checked: "No secrets kept": every stored command and output line is scanned, soft findings count as hard. "No network or model calls": none added; the judging is the session's own Claude. "No background processes": unchanged.
+
+## failures/02-propose-and-recall — 2026-12-04 19:00 UTC
+- Planned: command rules come up only through PreToolUse when a matching Bash command is about to run; triggered entries stay out of the session-start digest.
+- Done instead: command rules (a `command_regex` trigger) also get an index line at session start, naming the pattern. PreToolUse still shows the full rule once per session when a matching command runs. The Stop sweep for capture and for failures became one handler, so a turn is blocked at most once.
+- Why: PreToolUse context arrives alongside a command already on its way and can't stop it, so a learned "plain `dotnet build` fails, use `./build.sh`" would still fail once every session, missing the step's definition of done. Denying the first try was the alternative; the person chose the index, since only a deliberate `block` rule should block.
+- Possible impact: one index line per command rule at session start, within the token budget. The skill now says how-to-build rules are `tooling` with a command trigger, not unscoped decisions.
+- Rules checked: "What it keeps says why, where from, where it applies": yes (`source = "failure"`, the trigger is the where). "No secrets kept": the sweep shows only records already filtered at capture. "Failures shown, nothing blocks silently": unchanged; nothing is denied.

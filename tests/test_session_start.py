@@ -97,7 +97,9 @@ BY_PATH = make(Kind.CONVENTION, "migrations-append-only", scope={"paths": ["migr
 BY_COMMAND = make(Kind.GOTCHA, "build-script", trigger={"command_regex": "^dotnet build"})
 
 
-def test_principles_in_full_tasks_indexed_placed_rules_left_to_hooks(repo: Path) -> None:
+def test_principles_in_full_tasks_and_commands_indexed_path_rules_left_to_hooks(
+    repo: Path,
+) -> None:
     write(repo, PRINCIPLE, TASK, UNPLACED, BY_PATH, BY_COMMAND)
     text = context_of(start(repo))
     principle = "Rule utc-everywhere. Why: Reason for utc-everywhere. (Ann, 2026-12-04)"
@@ -107,7 +109,11 @@ def test_principles_in_full_tasks_indexed_placed_rules_left_to_hooks(repo: Path)
     )
     assert "- [use-minimal-api] decision: Rule use-minimal-api." in text
     assert "migrations-append-only" not in text  # brought in by PreToolUse on migrations/
-    assert "build-script" not in text  # brought in by PreToolUse on `dotnet build`
+    # Indexed: PreToolUse can only bring it up once `dotnet build` is already on its way.
+    assert (
+        "- [build-script] gotcha: Rule build-script. (for commands matching `^dotnet build`)"
+        in text
+    )
     assert "mem show <id>" in text
 
 
@@ -115,8 +121,8 @@ def test_an_empty_memory_adds_nothing(repo: Path) -> None:
     assert start(repo) == {}
 
 
-def test_only_placed_rules_add_nothing(repo: Path) -> None:
-    write(repo, BY_PATH, BY_COMMAND)
+def test_only_path_rules_add_nothing(repo: Path) -> None:
+    write(repo, BY_PATH)
     assert start(repo) == {}
 
 
@@ -125,8 +131,8 @@ def test_in_digest() -> None:
         False,  # principles have their own section
         True,
         True,
-        False,
-        False,
+        False,  # brought in by PreToolUse on the file
+        True,  # command rules are indexed
     ]
 
 

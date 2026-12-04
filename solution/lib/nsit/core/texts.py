@@ -8,7 +8,7 @@ that may be a secret: they name fields and kinds only.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Problem
@@ -186,8 +186,17 @@ def rule_line(entry: Entry) -> str:
 
 def rules_for_file(path: str, entries: Sequence[Entry], limit: int) -> str:
     """The rules for one file, cut to `limit` characters with a pointer to the rest."""
+    return _rules(f"agreed rules for {path}", entries, limit)
+
+
+def rules_for_command(entries: Sequence[Entry], limit: int) -> str:
+    """The rules for the command about to run, before it runs."""
+    return _rules("agreed rules for this command, before it runs", entries, limit)
+
+
+def _rules(header: str, entries: Sequence[Entry], limit: int) -> str:
     text = (
-        f"{PREFIX}: agreed rules for {path}. Follow them; if one seems wrong or out of date, "
+        f"{PREFIX}: {header}. Follow them; if one seems wrong or out of date, "
         "ask the person rather than ignoring it.\n"
     )
     for shown, entry in enumerate(entries):
@@ -229,3 +238,34 @@ def replaced(path: str) -> str:
 
 def forgotten(entry_id: str, path: str) -> str:
     return f"{PREFIX}: removed {entry_id} from {path}. git keeps its history.\n"
+
+
+def compaction_note(commands: Sequence[str]) -> str:
+    """PreCompact: plain text that becomes part of the compaction instructions."""
+    listed = "; ".join(f"`{c}`" for c in commands)
+    return (
+        f"{PREFIX}: {len(commands)} failed command(s) this session are waiting to be reviewed "
+        f"for the project memory: {listed}. In the summary, keep what you learned about why each "
+        "failed and what worked instead."
+    )
+
+
+def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> str:
+    """Stop: the turn's failed commands and what worked after them, for Claude to judge."""
+    text = f"{PREFIX}: before you finish: these commands failed this turn.\n"
+    for r in records:
+        code = r.get("exit_code")
+        text += f"- `{r.get('command')}`" + (f" (exit {code})" if code is not None else "")
+        output = list(r.get("output") or [])[-output_lines:]
+        if output:
+            text += ", ending: " + " / ".join(output)
+        text += "\n  then these ran successfully: " + ", ".join(f"`{c}`" for c in r["after"])
+        text += "\n"
+    return text + (
+        "If one of those fixed a failure in a way a later session would need to know (the "
+        "right way to build or test here, a missing step, an environment quirk), propose a "
+        '`tooling` or `gotcha` entry with the mem skill, with `source = "failure"` and a '
+        "`command_regex` trigger matching the failing command, and wait for their yes. A test "
+        "that failed until you fixed the code is ordinary work, not a lesson. If nothing is "
+        "worth keeping, just finish; don't mention this check."
+    )

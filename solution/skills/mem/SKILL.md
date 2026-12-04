@@ -55,7 +55,7 @@ Arguments: `$ARGUMENTS`
 - `source`: a short quote of what was said, or `failure`, or `commit <sha>`.
 - Don't write `recorded_by` or `when_utc`: `mem` fills them in.
 - **Where it applies.** First ask whether the rule is about the *whole repository*: its stack,
-  its architecture, how it is built ("we use minimal APIs, not controllers"). If it is, record it
+  its architecture, its patterns ("we use minimal APIs, not controllers"). If it is, record it
   as a `decision` (or a `principle`, if it is one of the few rules that must always be in view)
   with no `[scope]` and no `[trigger]`. The rule is then listed at every session start, so it can
   be recalled without touching a file.
@@ -73,7 +73,11 @@ Arguments: `$ARGUMENTS`
      means the file name anywhere);
   2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for
      rules about *what code is* rather than where it lives;
-  3. `[trigger]` `command_regex = '^dotnet build$'`: for rules about commands;
+  3. `[trigger]` `command_regex = '^dotnet build\s*$'`: for rules about a command (how to build,
+     test or run something here). It is listed at every session start, so you know it before
+     you choose a command, and it comes up again if a matching command is about to run. It is
+     matched against the whole command and against each command of a chain, so `^` anchors to
+     the start of each one (`cd src && dotnet build` matches `^dotnet build`);
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
 - **When it ends** (`[expires]`, one of): `date_after = 2026-12-20T00:00:00Z`,
@@ -95,6 +99,20 @@ source = "never touch 0001 again"
 paths = ["migrations/**"]
 EOF
 ```
+
+### Learning from a failure
+
+At the end of a turn you may be shown commands that failed and what ran successfully after them.
+Judge them yourself: was one of the later commands the fix, and would a later session make the
+same mistake? A wrong way to build or test, a missing step or an environment quirk is worth
+keeping; a test that failed until you fixed the code is not. If one is worth keeping, propose it
+like any other rule:
+
+- kind `tooling` (the right way to build, test or run) or `gotcha` (a trap and its way out);
+- `text` says what fails and what works instead; `why` says why the failing form fails;
+- `source = "failure"`; `said_by` is the person you're talking to (they accept it);
+- a `[trigger]` with a `command_regex` that matches the **failing** form and not the fix, e.g.
+  `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`.
 
 To change a rule: `mem replace` with the whole new entry (same id). To remove one, after the
 person agrees: `mem forget <id>`.

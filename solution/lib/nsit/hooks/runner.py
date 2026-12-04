@@ -5,7 +5,8 @@
    use the plugin pays only Python's start-up.
 3. Run the event's handler under an internal deadline (shorter than the timeout in hooks.json),
    with stdout captured, so stray output can never corrupt the answer.
-4. Print exactly one JSON object.
+4. Print exactly one JSON object. PreCompact is the exception: its stdout is read as plain-text
+   compaction instructions, so it prints the handler's instructions, or nothing.
 
 Fail open, loudly: any failure (an exception, the deadline, bad input) still exits 0, so work is
 never blocked by a broken hook. The person sees one short `systemMessage` per kind of failure per
@@ -29,12 +30,13 @@ from nsit.commands import EXIT_OK, Streams, load_settings
 from nsit.core import texts
 from nsit.core.secrets import Scanner
 from nsit.core.settings import Settings
-from nsit.hooks import events
+from nsit.hooks import events, failures
 from nsit.io import clock, git, session, state
 from nsit.io.files import LockTimeout
 from nsit.io.store import MEMORY_DIR
 
 UNKNOWN_SESSION = "unknown"
+PLAIN_TEXT_EVENTS = frozenset({"pre-compact"})  # stdout is instructions, not JSON
 
 
 class DeadlineExceeded(Exception):
@@ -65,15 +67,22 @@ def run(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
         payload = _payload(io.stdin)
         ctx = _context(event, payload, cwd)
         if ctx is None:
-            io.out.write("{}\n")
+            io.out.write(_render(event, {}))
             return EXIT_OK
         deadline_ms: int = getattr(ctx.settings.deadlines, event.replace("-", "_") + "_ms")
         with _deadline(deadline_ms / 1000), contextlib.redirect_stdout(stringio.StringIO()):
             result = events.HANDLERS[event](ctx)
-        io.out.write(json.dumps(result) + "\n")
+        io.out.write(_render(event, result))
     except BaseException as exc:  # noqa: BLE001  (the one broad except: fail open, loudly)
-        io.out.write(json.dumps(_failed(event, exc, ctx)) + "\n")
+        io.out.write(_render(event, _failed(event, exc, ctx)))
     return EXIT_OK
+
+
+def _render(event: str, answer: Mapping[str, Any]) -> str:
+    if event in PLAIN_TEXT_EVENTS:  # a failure's systemMessage would be discarded here anyway
+        text = answer.get(failures.INSTRUCTIONS)
+        return f"{text}\n" if isinstance(text, str) and text else ""
+    return json.dumps(answer) + "\n"
 
 
 def _payload(text: str) -> Mapping[str, Any]:

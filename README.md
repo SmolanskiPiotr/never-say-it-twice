@@ -52,7 +52,7 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 | `.memory/checks/` (in git) | check scripts, only for rules that need one; you're told before one is written | `mem`, after you accept |
 | `CLAUDE.md` (in git) | one small block between marker comments, pointing to `.memory/`; nothing outside the markers is touched | `/mem init` |
 | `.gitattributes` (in git) | one marked block: `merge=union` for the rule files | `/mem init` |
-| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list, usage stats, waiting proposals, session state, an error log | the hooks and `mem` |
+| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list, usage stats, waiting proposals, session state (including failed commands, the end of their output and the commands that ran after them, every line checked for secrets first), an error log | the hooks and `mem` |
 
 The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts.
 

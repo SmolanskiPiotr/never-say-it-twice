@@ -17,7 +17,7 @@ import pytest
 from nsit import cli
 from nsit.core.settings import Settings
 from nsit.hooks import events
-from nsit.hooks.runner import HookContext
+from nsit.hooks.runner import PLAIN_TEXT_EVENTS, HookContext
 
 ROOT = Path(__file__).resolve().parents[1]
 MEM = ROOT / "solution" / "bin" / "mem"
@@ -74,12 +74,20 @@ def handler(monkeypatch: pytest.MonkeyPatch, event: str, fn: Any) -> None:
 # --- the normal path ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("event", sorted(events.EVENTS))
+@pytest.mark.parametrize("event", sorted(set(events.EVENTS) - PLAIN_TEXT_EVENTS))
 def test_every_event_answers_one_json_object(repo: Path, event: str) -> None:
     run = hook(repo, event)
     assert run.code == cli.EXIT_OK
     assert run.answer == {}
     assert run.err == ""
+
+
+@pytest.mark.parametrize("event", sorted(PLAIN_TEXT_EVENTS))
+def test_plain_text_events_print_nothing_when_there_is_nothing_to_say(
+    repo: Path, event: str
+) -> None:
+    run = hook(repo, event)
+    assert (run.code, run.out, run.err) == (cli.EXIT_OK, "", "")
 
 
 def test_without_memory_the_answer_is_empty(tmp_path: Path) -> None:

@@ -2,9 +2,8 @@
 
 - UserPromptSubmit: a cheap keyword filter on the person's message ("never", "always",
   "because", ...). On a hit, Claude gets a one-line nudge, and the turn is flagged.
-- Stop: if the turn is flagged, Claude is asked once, before finishing, whether a rule was stated
-  that is worth proposing. `stop_hook_active` (Claude Code's own loop guard) and taking the flag
-  make sure this happens at most once per turn.
+- Stop (stop.py): if the turn is flagged, Claude is asked once, before finishing, whether a rule
+  was stated that is worth proposing.
 - Running `mem` during the turn clears the flag: Claude has already dealt with the memory.
 
 The person's words are never stored: the flag holds only which keywords matched.
@@ -40,16 +39,7 @@ def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
     }
 
 
-def stop(ctx: HookContext) -> dict[str, Any]:
-    if ctx.payload.get("stop_hook_active") or ctx.session is None:
-        return {}
-    words = ctx.session.take(session.CAPTURE)
-    if not words:
-        return {}
-    return {"decision": "block", "reason": texts.capture_sweep(words)}
-
-
-def mem_ran(ctx: HookContext, command: str) -> None:
+def mem_ran(ctx: HookContext) -> None:
     """Clear the flag when Claude runs `mem` itself: the memory has been dealt with."""
-    if ctx.session is not None and MEM_COMMAND.search(command):
+    if ctx.session is not None:
         ctx.session.take(session.CAPTURE)

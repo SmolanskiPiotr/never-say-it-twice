@@ -1,0 +1,20 @@
+{
+  "session_id": "e5604a85-5dc5-40d3-8432-f595a14be23b",
+  "transcript_path": "[removed]",
+  "cwd": "[set by the test]",
+  "prompt_id": "3dee01b7-663b-46b3-825f-e2062f17a55e",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUseFailure",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "dotnet build",
+    "description": "Run plain dotnet build"
+  },
+  "tool_use_id": "toolu_01LvCnM1c4pBiaseamPjLWJz",
+  "error": "Exit code 1\nMSBUILD : error MSB1011: Specify which project or solution file to use because this folder contains more than one project or solution file.",
+  "is_interrupt": false,
+  "duration_ms": 266
+}
