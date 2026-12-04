@@ -11,13 +11,14 @@ import contextlib
 import json
 import re
 from pathlib import Path
-from typing import Any, Iterable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 from nsit.io.files import atomic_write, locked, read_text
 
 LOCK_NAME = ".lock"
 SHOWN = "shown"  # session key: entry ids already put in front of Claude this session
 CAPTURE = "capture"  # session key: this turn's prompt may state a rule; the Stop sweep asks
+FAILURES = "failures"  # session key: failed commands and what ran after them (core/failures.py)
 ERROR_LOG = "errors.log"
 ERRORS_SEEN = "errors.seen"  # how many error-log lines SessionStart has already reported
 REPORTED = "reported_errors"  # session key: kinds of hook failure the person was already told of
@@ -58,6 +59,12 @@ class Session:
     def put(self, key: str, value: Any) -> None:
         with self._edit() as data:
             data[key] = value
+
+    def change(self, key: str, how: Callable[[Any], Any]) -> Any:
+        """Replace the value at `key` (None if missing) with `how(value)`; returns the new one."""
+        with self._edit() as data:
+            data[key] = how(data.get(key))
+            return data[key]
 
     def take(self, key: str) -> Any:
         """Remove `key` and return what it held (None if it wasn't there), in one locked step."""

@@ -83,3 +83,8 @@ The probe is `tests/probe/` (see its README). It ran headless with `claude -p` a
 
 - **Claude Code's Bash safety check refuses a heredoc with an inline TOML table that holds a quote.** `mem add` with `trigger = { command_regex = '^dotnet build' }` in the heredoc was refused before running: "Contains brace with quote character (expansion obfuscation)". The same data written as a table header (`[trigger]` and then `command_regex = '^dotnet build'` on the next line) went through. `mem` accepts both forms. The `mem` skill (recall/04) must tell Claude to write `scope`, `trigger` and `expires` as `[table]` headers, and `rejected` as `[[rejected]]`, never as inline tables.
 - **Headless runs need the Skill tool allowed.** With `claude -p --allowedTools "Bash(mem:*)"` only, Claude reported "the mem skill failed to launch" and called `mem` without the skill's guidance (it added an unknown `name` field). With `--allowedTools Skill "Bash(mem:*)" …` it loaded the skill and wrote a clean entry. Scenario tests must allow `Skill`. In interactive sessions the person is asked to allow it as usual.
+
+## Found while building failures/01 (2026-12-04, Claude Code 2.1.332)
+
+- **Tool hook payloads carry `prompt_id`**, the same for every hook in one turn (seen on PostToolUseFailure and PostToolUse). We use it to tell which successful commands came after a failure in the same turn. Recorded payloads: `tests/payloads/`.
+- **PreCompact and JSON on stdout: undocumented.** The hooks page says exit-0 stdout becomes instructions for the compaction summary, and that PreCompact's `systemMessage` and `continue` are discarded, but not whether a JSON object is parsed or used as text. So for PreCompact our wrapper prints plain text, or nothing at all.

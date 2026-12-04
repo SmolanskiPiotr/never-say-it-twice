@@ -98,7 +98,13 @@ class Capture:
 
 @dataclass(frozen=True)
 class Failures:
-    output_lines: int = 20
+    """What is kept of a failed command (core/failures.py)."""
+
+    output_lines: int = 20  # the last lines of its output
+    line_max_chars: int = 300  # each output line is cut to this
+    command_max_chars: int = 300
+    commands_after: int = 5  # successful commands noted after it in the same turn
+    max_pending: int = 5  # failures waiting for the Stop sweep; the oldest go first
 
 
 @dataclass(frozen=True)

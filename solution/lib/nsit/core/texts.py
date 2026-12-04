@@ -229,3 +229,13 @@ def replaced(path: str) -> str:
 
 def forgotten(entry_id: str, path: str) -> str:
     return f"{PREFIX}: removed {entry_id} from {path}. git keeps its history.\n"
+
+
+def compaction_note(commands: Sequence[str]) -> str:
+    """PreCompact: plain text that becomes part of the compaction instructions."""
+    listed = "; ".join(f"`{c}`" for c in commands)
+    return (
+        f"{PREFIX}: {len(commands)} failed command(s) this session are waiting to be reviewed "
+        f"for the project memory: {listed}. In the summary, keep what you learned about why each "
+        "failed and what worked instead."
+    )

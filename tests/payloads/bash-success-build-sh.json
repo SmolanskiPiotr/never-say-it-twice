@@ -1,0 +1,25 @@
+{
+  "session_id": "e5604a85-5dc5-40d3-8432-f595a14be23b",
+  "transcript_path": "[removed]",
+  "cwd": "[set by the test]",
+  "prompt_id": "3dee01b7-663b-46b3-825f-e2062f17a55e",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "./build.sh",
+    "description": "Run build.sh to fix the build"
+  },
+  "tool_response": {
+    "stdout": "Build succeeded.\n    0 Warning(s)\n    0 Error(s)\n\nTime Elapsed 00:00:02.13",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "tool_use_id": "toolu_017S3nEJwiuGuuswSHbN45TH",
+  "duration_ms": 2320
+}

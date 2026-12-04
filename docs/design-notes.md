@@ -117,8 +117,9 @@ Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude 
 
 ### 7. Learning from failures
 - After a failed Bash command, the `PostToolUseFailure` hook records the command (`tool_input.command`) and the filtered end of its `error` text (first line `Exit code N`) as a candidate.
-- If a similar command (same tool and subcommand) then succeeds in the same session, the two are paired: "X failed with …, Y worked".
-- At Stop, Claude turns each pair into a Gotcha or Tooling proposal, with a `command_regex` trigger on the failing form.
+- **Claude judges what fixed it, not a rule (agreed 2026-12-04, replacing "same tool and subcommand" pairing).** The `PostToolUse` hook notes each Bash command that succeeds after the failure in the same turn (the same `prompt_id`), up to a limit from settings. A word rule would miss the fixes that matter: `./build.sh` after `dotnet build`, `python -m pytest` after `pytest`. Which command, if any, was the fix is a question of meaning, so it goes to Claude.
+- At Stop, Claude gets each failure with what ran after it, decides what (if anything) fixed it, and turns that into a Gotcha or Tooling proposal, with a `command_regex` trigger on the failing form.
+- Records live in the session file, each command and output line through the secret scanner first (any finding drops that text). PreCompact prints plain-text compaction instructions naming the waiting failures; the records themselves aren't touched by compaction.
 - The same wrong command broken across sessions raises `stats.times_broken` (a failed check, or the command run again after the rule was already shown that session; agreed 2026-12-04); after N times, Claude offers to make it `block`.
 
 ### 8. Dev environment

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Dict
 
-from nsit.hooks import capture, pre_tool_use, session_start
+from nsit.hooks import capture, failures, pre_tool_use, session_start
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -36,4 +36,7 @@ HANDLERS: dict[str, Handler] = {
     "pre-tool-use": pre_tool_use.handle,
     "user-prompt-submit": capture.user_prompt_submit,
     "stop": capture.stop,
+    "post-tool-use": failures.post_tool_use,
+    "post-tool-use-failure": failures.post_tool_use_failure,
+    "pre-compact": failures.pre_compact,
 }

@@ -33,3 +33,10 @@ Template:
 - Why: the capture scenario showed Claude scoping a whole-repository decision to `src/**`, which kept it out of the session-start index, so a new session couldn't recall it. The person pointed out the fault was the scoping, not the digest, and that "project" is ambiguous in .NET and Rust. The digest design is unchanged: an unscoped decision was already indexed, and Claude fetches the full rule with `mem show`.
 - Possible impact: whole-repository decisions now take one index line each at session start (bounded by the decision budget and the token limit). Claude may ask one extra question when "this project" is unclear, in the same message as its proposal.
 - Rules checked: "what it keeps says why, where it came from and where it applies": strengthened (the scope now matches what was said). "No secrets kept", "no network or model calls": unchanged.
+
+## failures/01-capture — 2026-12-04 18:30 UTC
+- Planned: PostToolUse pairs a pending failure with a later success of "the same tool and subcommand".
+- Done instead: no pairing rule. PostToolUse notes every Bash command that succeeds after a failure in the same turn (`prompt_id`), up to `failures.commands_after`; at Stop (failures/02) Claude judges which, if any, was the fix. PreCompact prints plain text, not JSON.
+- Why: the rule misses the fixture's own fix (`./build.sh` after `dotnet build`) and the architecture's example (`python -m pytest` after `pytest`). The person chose "Claude judges". PreCompact's handling of JSON stdout is undocumented, and plain text is the documented route.
+- Possible impact: the Stop sweep (failures/02) carries a few more lines per failure. More successful commands are stored locally, each through the secret scanner (any finding drops it). New settings: `failures.line_max_chars`, `command_max_chars`, `commands_after`, `max_pending`.
+- Rules checked: "No secrets kept": every stored command and output line is scanned, soft findings count as hard. "No network or model calls": none added; the judging is the session's own Claude. "No background processes": unchanged.

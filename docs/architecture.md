@@ -90,10 +90,10 @@ Every hook module goes through the same wrapper:
 | SessionStart | `startup\|resume\|clear\|compact` | store, state, git | Validates; finds expired and stale entries, untrusted checks, errors logged since last time; loads this branch's checkpoint; clears old session files | `additionalContext`: the digest (principles, index, notices). `systemMessage` only when something needs the person (errors, secret found in `.memory/`). |
 | UserPromptSubmit | none | settings | Cheap keyword filter for "never / always / from now on / because …"; sets a capture flag for this turn | `additionalContext` nudge to consider a durable rule, only on a hit |
 | PreToolUse | `Read\|Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | store, stats | Extracts the path(s) or command; matches path, content (Edit/Write: the file's text plus the new text) and command triggers | `deny` + reason for a `block` rule; else `additionalContext` with matched entries not yet shown this session |
-| PostToolUse | `Edit\|Write\|MultiEdit\|Bash` | store, trust | Edits: runs **trusted** checks for matching `check` rules. Bash success: pairs with a pending failure of the same tool and subcommand. | `decision: "block"` + check output (filtered) when a check fails; `systemMessage` for an untrusted check, with a link |
+| PostToolUse | `Edit\|Write\|MultiEdit\|Bash` | store, trust | Edits: runs **trusted** checks for matching `check` rules. Bash success: noted after this turn's failures (same `prompt_id`), for Claude to judge at Stop. | `decision: "block"` + check output (filtered) when a check fails; `systemMessage` for an untrusted check, with a link |
 | PostToolUseFailure | `Bash` | settings | Records the command and the filtered, truncated end of `error` as a candidate; counts `times_broken` when it matches a `command_regex` trigger | usually nothing; a nudge when `times_broken` reaches the block-offer threshold |
 | Stop | none | state | If this turn has a capture flag or a paired failure, and `stop_hook_active` is false, blocks once | `decision: "block"` + "propose entries for …" |
-| PreCompact | none | state | Lists pending candidates | stdout: compaction instructions to keep them |
+| PreCompact | none | state | Lists waiting failures | plain-text stdout (not JSON): compaction instructions to keep what was learned; nothing when none wait |
 
 There's **no SessionEnd hook**: it can't reach anyone and has 1.5 s.
 
@@ -116,7 +116,7 @@ Called by Claude (bare `mem`, on PATH through `bin/`), by the skills and by the 
 
 **A rule in its place.** `conventions.toml` has `scope.paths = ["migrations/**"]`. Claude reads `migrations/0042.sql`; PreToolUse matches and adds the entry as context once this session. Edits under `src/` don't see it.
 
-**A failure learned.** `pytest` fails with "No module named app"; PostToolUseFailure records it. Claude then runs `python -m pytest`, which succeeds, and PostToolUse pairs the two. At Stop, Claude is asked to propose a `tooling` entry with `command_regex = "^pytest\\b"`. Next session, PreToolUse on `pytest …` brings it back. After N breaks, Claude offers to make it `block`.
+**A failure learned.** `pytest` fails with "No module named app"; PostToolUseFailure records it. Claude then runs `python -m pytest`, which succeeds, and PostToolUse notes it after the failure. At Stop, Claude sees both, judges that the second fixed the first, and is asked to propose a `tooling` entry with `command_regex = "^pytest\\b"`. Next session, PreToolUse on `pytest …` brings it back. After N breaks, Claude offers to make it `block`.
 
 **A rule ends.** A constraint has `expires = { branch_merged = "redesign" }`. At SessionStart `git.py` reports `redesign` merged. The entry isn't loaded, and the digest says "expired: propose removal". Claude proposes, the person accepts, and `mem forget` removes the block.
 
