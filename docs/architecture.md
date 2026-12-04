@@ -29,6 +29,7 @@ solution/
       tomlread.py             tomllib (3.11+) or vendored tomli
       tomlwrite.py            our canonical writer (see Store)
       secrets.py              the secret scanner
+      history.py              what mem replace keeps: rejected positions and flips
       match.py                path_glob, content_regex, command_regex
       expiry.py               predicates over facts supplied by the caller (git, files, now_utc)
       select.py               what to show: session-start digest, per-call matches, budgets
@@ -60,6 +61,7 @@ Local state lives in `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo
 - **tomlread:** parses. Unknown fields are kept so they survive a rewrite.
 - **tomlwrite:** emits one `[[entry]]` block in canonical form: a fixed key order, one key per line, inline tables for `scope`/`trigger`/`expires`, arrays of inline tables for `rejected`, and timestamps as `YYYY-MM-DDTHH:MM:SSZ`. Rendering a parsed block gives back the same bytes.
 - **secrets:** two tiers. Hard: built-in patterns, extra patterns from settings, and a random-string rule that skips SHAs, UUIDs and identifiers. Soft: secret words and secret-looking `NAME=value`, sent to Claude for review. It returns *which field*, *what kind* and the tier, never the matched value.
+- **history:** what `mem replace` stores. When the text changes, the old text joins `rejected` (once per position, the newest reason winning) and `flips` goes up; a position that becomes the rule again leaves the list. The store applies it to the entry it reads under the lock.
 - **match:** globs over repo-relative POSIX paths and regexes with a size cap on the text searched. It knows no programming language.
 - **expiry:** decides `date_after`, `branch_merged`, `anchor_gone` and `file_contains` from facts the adapter gathered. This keeps it pure and testable with faked git.
 - **select:** builds the session-start digest within the token budget (principles in full, one index line per task-scoped entry, notices) and picks the entries for a tool call. It skips entries already shown in this session.

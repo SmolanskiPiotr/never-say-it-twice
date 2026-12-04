@@ -121,12 +121,17 @@ def write_hand(store: Store) -> None:
 def test_replace_swaps_one_entry_and_keeps_every_other_byte(store: Store) -> None:
     write_hand(store)
     new = make("build", text="Use ./build.sh, never plain dotnet build.")
-    assert store.replace(new).ok
+    result = store.replace(new)
+    assert result.ok
+    written = store.load(Kind.TOOLING).entries[0]
+    assert result.block == render_entry(written)
     after = text_of(store)
     head = HAND_WRITTEN.partition('[[entry]]\nid = "build"')[0]
-    assert after.startswith(head + render_entry(new))  # its leading comment kept
+    assert after.startswith(head + result.block)  # its leading comment kept
     assert after.endswith(HAND_WRITTEN[HAND_WRITTEN.index("# end of build") :])  # all after it
-    assert store.load(Kind.TOOLING).entries[0] == new
+    assert written.text == new.text
+    assert [r.text for r in written.rejected] == ["Use ./build.sh."]  # the old text, kept
+    assert written.flips == 1
 
 
 def test_replace_refuses_a_missing_id(store: Store) -> None:

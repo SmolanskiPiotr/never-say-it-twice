@@ -102,7 +102,7 @@ def set_by_mem(fields: Sequence[str]) -> str:
     return (
         f"{PREFIX}: refused. {NOTHING_WRITTEN} Leave out {', '.join(fields)}: "
         "mem fills them in itself (recorded_by from git config user.name, when_utc from the "
-        "clock).\n"
+        "clock, flips counted by mem replace).\n"
     )
 
 
@@ -280,6 +280,17 @@ def added(path: str) -> str:
 
 def replaced(path: str) -> str:
     return f"{PREFIX}: replaced in {path}:\n\n"
+
+
+def rejected_look_alikes(entry_id: str, positions: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: the new rule looks like positions {entry_id} set aside before, still listed "
+        "under rejected:\n"
+        + _lines(positions)
+        + "If the new rule brings one back, tell the person, and run `mem replace` again with "
+        "that position's exact text as `text` (reword only if they ask), so it leaves the list. "
+        "If it says something different, leave it.\n"
+    )
 
 
 def forgotten(entry_id: str, path: str) -> str:

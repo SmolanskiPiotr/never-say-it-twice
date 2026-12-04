@@ -14,11 +14,12 @@ calling it. It assumes the Entry it is given has already passed validation.
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from nsit.core import blocks
+from nsit.core import blocks, history
 from nsit.core.blocks import RuleFile
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Problem
@@ -45,10 +46,13 @@ class EditResult:
     path: Path
     block: str  # the block as written ("" for a removal or a refusal)
     problems: tuple[Problem, ...] = ()
+    entry: Entry | None = None  # the entry as written (None for a removal or a refusal)
+    previous: Entry | None = None  # for a replacement, the entry it replaced
 
 
-# An edit takes the file as it is now and returns its new text, or None and the reasons why not.
-Change = Callable[[RuleFile], "tuple[str | None, list[Problem]]"]
+# An edit takes the file as it is now and returns its new text (or None and the reasons why
+# not) and the entry it wrote (None for a removal).
+Change = Callable[[RuleFile], "tuple[str | None, list[Problem], Entry | None]"]
 
 
 class Store:
@@ -89,38 +93,42 @@ class Store:
     # --- changing one entry --------------------------------------------------------------------
 
     def add(self, entry: Entry) -> EditResult:
-        block = render_entry(entry)
-
-        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem]]:
+        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem], Entry | None]:
             if blocks.find(rule_file, entry.id):
-                return None, [_problem(entry, f"already exists in {entry.kind.file_name}")]
-            return blocks.appended(rule_file, block), []
+                return None, [_problem(entry, f"already exists in {entry.kind.file_name}")], None
+            return blocks.appended(rule_file, render_entry(entry)), [], entry
 
-        return self._edit(entry.kind, change, entry.id, entry, block)
+        return self._edit(entry.kind, change, entry.id)
 
     def replace(self, entry: Entry) -> EditResult:
-        block = render_entry(entry)
+        """Replace the entry with the same id, keeping its history (core/history.py): the old
+        text joins `rejected` and `flips` goes up when the text changes. The stored entry is
+        read under the lock, so a change made meanwhile by another session isn't lost."""
 
-        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem]]:
+        replaced: list[Entry] = []
+
+        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem], Entry | None]:
             found = blocks.find(rule_file, entry.id)
             if len(found) != 1:
-                return None, [_not_one(entry.id, entry.kind, len(found))]
-            return blocks.replaced(rule_file, found[0], block), []
+                return None, [_not_one(entry.id, entry.kind, len(found))], None
+            old, _ = parse_entry(entry.kind, rule_file.blocks[found[0]].raw, self.settings)
+            replaced.extend([old] if old is not None else [])
+            new = history.superseded(old, entry) if old is not None else entry
+            return blocks.replaced(rule_file, found[0], render_entry(new)), [], new
 
-        return self._edit(entry.kind, change, entry.id, entry, block)
+        result = self._edit(entry.kind, change, entry.id)
+        return dataclasses.replace(result, previous=replaced[0]) if replaced else result
 
     def remove(self, kind: Kind, entry_id: str) -> EditResult:
-        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem]]:
+        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem], Entry | None]:
             found = blocks.find(rule_file, entry_id)
             if len(found) != 1:
-                return None, [_not_one(entry_id, kind, len(found))]
-            return blocks.removed(rule_file, found[0]), []
+                return None, [_not_one(entry_id, kind, len(found))], None
+            return blocks.removed(rule_file, found[0]), [], None
 
-        return self._edit(kind, change, entry_id, None, "")
+        return self._edit(kind, change, entry_id)
 
-    def _edit(
-        self, kind: Kind, change: Change, entry_id: str, expected: Entry | None, block: str
-    ) -> EditResult:
+    def _edit(self, kind: Kind, change: Change, entry_id: str) -> EditResult:
         path = self.path(kind)
         self.dir.mkdir(parents=True, exist_ok=True)
         with locked(self.dir / LOCK_NAME, self.settings.state.lock_timeout_s):
@@ -130,15 +138,15 @@ class Store:
             rule_file, problems = blocks.split(original, kind.file_name)
             if rule_file is None:
                 return EditResult(False, path, "", tuple(problems))
-            new_text, problems = change(rule_file)
+            new_text, problems, written = change(rule_file)
             if new_text is None:
                 return EditResult(False, path, "", tuple(problems))
             atomic_write(path, new_text)
-            problems = self._read_back(kind, path, entry_id, expected)
+            problems = self._read_back(kind, path, entry_id, written)
             if problems:
                 _restore(path, original, existed)
                 return EditResult(False, path, "", tuple(problems))
-        return EditResult(True, path, block)
+        return EditResult(True, path, render_entry(written) if written else "", entry=written)
 
     def _read_back(
         self, kind: Kind, path: Path, entry_id: str, expected: Entry | None

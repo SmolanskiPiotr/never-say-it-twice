@@ -120,8 +120,25 @@ like any other rule:
 - a `[trigger]` with a `command_regex` that matches the **failing** form and not the fix, e.g.
   `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`.
 
-To change a rule: `mem replace` with the whole new entry (same id). To remove one, after the
-person agrees: `mem forget <id>`.
+To remove a rule, after the person agrees: `mem forget <id>`.
+
+### Changing a rule
+
+An id names a topic, so a changed rule keeps its id: `mem replace <<'EOF'` with the whole new
+entry (the id is in the entry; no id or kind argument).
+
+- **First read it** with `mem show <id>`. Its `rejected` list holds positions set aside before. If
+  the new rule is one of them, tell the person it was set aside before (when, by whom, why), and
+  ask before bringing it back. A high `flips` count means the topic keeps changing; say so.
+- **`mem` keeps the history itself.** When the text changes, the old text joins `rejected`,
+  with the new rule's `why` as the reason, and `flips` goes up. A position that becomes the rule
+  again leaves the list, but only when the text is the same, so **bring a position back with
+  its exact text** (reword only if the person asks). If the person gave a different reason for
+  dropping the old rule, add a `[[rejected]]` table for the old text with that `why`.
+- If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
+  same thing. If it does, tell the person and run `mem replace` again with that exact text.
+- Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
+  table, `when_utc` and `by` are filled in too when left out.
 
 ## Expired and stale rules
 
