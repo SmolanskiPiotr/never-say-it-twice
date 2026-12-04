@@ -1,0 +1,119 @@
+---
+name: mem
+description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
+argument-hint: "[status | list | show <id> | init | forget <id>]"
+allowed-tools: Bash(mem:*)
+---
+
+# Project memory
+
+This repo keeps agreed rules in `.memory/`, one TOML file per kind. Hooks bring each rule up at the
+right moment, so you rarely read the files. You change them only through the `mem` command, and
+**only after the person has said yes** to the exact entry.
+
+## When invoked as /mem
+
+Arguments: `$ARGUMENTS`
+
+- No arguments, or `status`: run `mem status` and summarise it in a few lines.
+- `list`, `show <id>`, `init`, `forget <id>`: run `mem <arguments>` (ask before `init` or `forget`;
+  they change files).
+- Anything else: say which subcommands exist, and run `mem status`.
+
+## Recording a rule
+
+1. **Is it worth keeping?** Keep what a later session would otherwise get wrong: a decision and
+   its reason, a convention, a gotcha, a tooling quirk, a temporary constraint. Don't keep what
+   the code or the git history already says, or one-off instructions for this task.
+2. **Never store a secret.** Not a password, key, token or PIN, not even if the person asks. Store
+   where it lives instead ("the API key is read from `.env`"), and say why.
+3. **Check for an existing rule** with `mem list`. If one covers the same topic, propose to
+   *replace* it (same id) instead of adding a second one.
+4. **Propose it in the chat**, in plain words: the kind, the rule, why, who said it, where it
+   applies and, if temporary, when it ends. Wait for a clear yes. Change what they ask.
+5. **Record it** with a heredoc (below). Then show the person the block that `mem` printed, and
+   the file it went to.
+
+### The kinds
+
+| Kind | For | Must have |
+|---|---|---|
+| `principle` | a rule for the whole repository, always shown (at most 10) | no scope |
+| `decision` | a choice made, and why | `why`; list the alternatives turned down in `[[rejected]]` |
+| `convention` | how things are done somewhere | a scope |
+| `gotcha` | a trap: what goes wrong and what works | a scope or a trigger |
+| `tooling` | how to build, test or run something | usually a `command_regex` trigger |
+| `constraint` | a temporary rule | `[expires]` |
+
+### Writing the entry
+
+- `id`: the *topic* in lowercase-hyphen words (`migrations-append-only`). Replacing a rule keeps
+  its id.
+- `text`: the rule itself, up to 200 characters. `why`: the reason, up to 300.
+- `said_by`: who stated it. If it was the person you're talking to, use the name from
+  `git config user.name`; if they quoted a teammate, use the teammate's name. Never an email.
+- `source`: a short quote of what was said, or `failure`, or `commit <sha>`.
+- Don't write `recorded_by` or `when_utc`: `mem` fills them in.
+- **Where it applies.** First ask whether the rule is about the *whole repository*: its stack,
+  its architecture, how it is built ("we use minimal APIs, not controllers"). If it is, record it
+  as a `decision` (or a `principle`, if it is one of the few rules that must always be in view)
+  with no `[scope]` and no `[trigger]`. The rule is then listed at every session start, so it can
+  be recalled without touching a file.
+  - If the rule names one part of the repository (a .NET project, a Rust crate, a package),
+    scope it to that part's folder, after checking that the folder exists:
+    `paths = ["src/Bookshelf.Api/**"]`.
+  - An unnamed "this project" is ambiguous: it can mean the repository or one of its parts. When
+    you can't tell which the person meant, ask in the same message as your proposal.
+  - Scope a rule only when the rule itself names particular files, code, commands or a part of
+    the repository. The file you happened to be editing when it was said is not its scope; never
+    guess a folder.
+
+  For a scoped rule, pick the first of these that fits, from cheapest to richest:
+  1. `[scope]` `paths = ["migrations/**"]`: globs (`*` in one folder, `**` across folders; no `/`
+     means the file name anywhere);
+  2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for
+     rules about *what code is* rather than where it lives;
+  3. `[trigger]` `command_regex = '^dotnet build$'`: for rules about commands;
+  4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
+     decide when the task fits.
+- **When it ends** (`[expires]`, one of): `date_after = 2026-12-20T00:00:00Z`,
+  `branch_merged = "redesign"`, `anchor_gone = "CataloguePage.Render"`, or `[expires.file_contains]`
+  with `path` and `text`.
+
+Write tables as **headers**, never as inline `{ ... }` tables: Claude Code refuses a heredoc
+holding an inline table with a quote in it.
+
+```bash
+mem add --kind convention <<'EOF'
+id = "migrations-append-only"
+text = "Never edit a migration that is already merged; add a new numbered file instead."
+why = "Deployed databases have already run the old ones; edits never reach them."
+said_by = "Ann"
+source = "never touch 0001 again"
+
+[scope]
+paths = ["migrations/**"]
+EOF
+```
+
+To change a rule: `mem replace` with the whole new entry (same id). To remove one, after the
+person agrees: `mem forget <id>`.
+
+## When mem refuses
+
+`mem` exits non-zero and says why. Tell the person in a sentence; never retry silently.
+
+- **"refused … look like secrets"**: nothing was written. Tell the person which field looked like
+  what, **without repeating the value**, and offer to rephrase without it.
+- **"stopped … mention secret words"**: read each named field for its meaning.
+  - If it holds a secret (a password, key, token, PIN or such value, even in plain words like
+    `it is "adam111"`): don't write it. Tell the person which field, never repeat the value, and
+    offer to record where the secret lives instead.
+  - If it only mentions one (where it's kept, a column or variable name): run the same command
+    again with `--secret-reviewed "<why this is not a secret>"`.
+- **"similar to existing entries"**: propose replacing the existing rule. Only if it's truly
+  different, run again with `--different-because "<how>"`.
+- **"is full"**: propose merging it into an existing rule (`mem replace`) or retiring one
+  (`mem forget`), and let the person choose.
+- **"now holds N of M"**: tell the person the kind is nearly full.
+- **"git config user.name is not set"**: ask the person to set it; don't set it yourself.

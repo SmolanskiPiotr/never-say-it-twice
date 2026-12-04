@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from nsit.io import git, state
+from nsit.io import git, session, state
 
 TIMEOUT = 5
 
@@ -79,3 +79,14 @@ def test_state_home_falls_back_to_local_state(xdg: str, tmp_path: Path) -> None:
 def test_repo_ids_differ_between_repos(tmp_path: Path) -> None:
     assert state.repo_id(tmp_path / "a") != state.repo_id(tmp_path / "b")
     assert len(state.repo_id(tmp_path)) == state.REPO_ID_CHARS
+
+
+def test_a_session_adds_puts_and_takes(tmp_path: Path) -> None:
+    s = session.Session(tmp_path, "s/1", TIMEOUT)
+    assert s.add("shown", ["a", "b", "a"]) == ["a", "b"]
+    assert s.add("shown", ["b", "c"]) == ["c"]  # only the new ones come back
+    s.put("capture", ["never"])
+    assert s.take("capture") == ["never"]
+    assert s.take("capture") is None
+    assert s.load() == {"shown": ["a", "b", "c"]}
+    assert s.path.name == "session-s_1.json"  # unsafe characters never reach the file name

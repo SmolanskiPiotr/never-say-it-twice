@@ -145,6 +145,80 @@ def init_report(actions: Sequence[tuple[str, str]]) -> str:
     return f"{PREFIX}: mem init\n" + "".join(f"  {path}: {what}\n" for path, what in actions)
 
 
+def hook_failed(event: str, kind: str) -> str:
+    return (
+        f"{PREFIX}: the {event} hook failed ({kind}); memory was skipped for this call. "
+        "Your work is not blocked. See /mem doctor."
+    )
+
+
+def entries_with_errors(count: int) -> str:
+    return f"{count} stored entries have errors and are not used; `mem status` lists them."
+
+
+def secret_in_store(where: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: these stored rules look like they hold a secret, so they were not loaded: "
+        + "; ".join(where)
+        + ". Remove the value from the file, and change the secret: it is in git history."
+    )
+
+
+def settings_problems_short(count: int) -> str:
+    return (
+        f"{PREFIX}: .memory/settings.toml has {count} problem(s); defaults are used for those. "
+        "Run `mem status` to see them."
+    )
+
+
+def failures_since_last_time(count: int, state_dir: Path) -> str:
+    return (
+        f"{PREFIX}: {count} hook failure(s) since the last session; memory was skipped for "
+        f"those calls. Details: {state_dir / 'errors.log'}"
+    )
+
+
+def rule_line(entry: Entry) -> str:
+    when = entry.when_utc.strftime("%Y-%m-%d")
+    strength = "" if entry.strength.value == "remind" else f" [{entry.strength.value}]"
+    return f"- [{entry.id}]{strength} {entry.text} Why: {entry.why} ({entry.said_by}, {when})\n"
+
+
+def rules_for_file(path: str, entries: Sequence[Entry], limit: int) -> str:
+    """The rules for one file, cut to `limit` characters with a pointer to the rest."""
+    text = (
+        f"{PREFIX}: agreed rules for {path}. Follow them; if one seems wrong or out of date, "
+        "ask the person rather than ignoring it.\n"
+    )
+    for shown, entry in enumerate(entries):
+        line = rule_line(entry)
+        more = f"- …and {len(entries) - shown} more: run `mem list` to see them.\n"
+        if len(text) + len(line) + len(more) > limit:
+            return text + more
+        text += line
+    return text
+
+
+def capture_nudge(words: Sequence[str]) -> str:
+    quoted = ", ".join(f'"{w}"' for w in words)
+    return (
+        f"{PREFIX}: the person's message says {quoted}, so it may state a rule worth keeping "
+        "(a decision and its reason, a convention, a gotcha, a temporary constraint). If it "
+        "does, propose it with the mem skill and wait for their yes. If not, ignore this."
+    )
+
+
+def capture_sweep(words: Sequence[str]) -> str:
+    quoted = ", ".join(f'"{w}"' for w in words)
+    return (
+        f"{PREFIX}: before you finish: the person's message this turn said {quoted}. Did they "
+        "state a rule a later session should know (a decision and why, a convention, a "
+        "gotcha, a temporary constraint)? If yes and you haven't proposed it, propose it now "
+        "with the mem skill and wait for their yes. If you already did, or there is none, "
+        "just finish; don't mention this check."
+    )
+
+
 def added(path: str) -> str:
     return f"{PREFIX}: added to {path}:\n\n"
 
