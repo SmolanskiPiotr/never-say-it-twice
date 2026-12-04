@@ -327,3 +327,69 @@ def test_bin_mem_add_with_a_heredoc(repo: Path) -> None:
     )
     assert result.returncode == cli.EXIT_OK, result.stderr
     assert result.stdout.partition("\n\n")[2] == file_text(repo)
+
+
+# --- anchors are checked after a write ---------------------------------------------------------
+
+CONSTRAINT = """\
+id = "leave-render-alone"
+text = "Don't touch the catalogue page's render method until the redesign replaces it."
+why = "The redesign rewrites it; changes now would be thrown away."
+said_by = "Ann"
+source = "leave it until the redesign"
+anchors = ["class CataloguePage"]
+
+[expires]
+anchor_gone = "{anchor}"
+"""
+
+
+def tracked(repo: Path, name: str, text: str) -> None:
+    (repo / name).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", name], check=True)
+
+
+def test_anchors_found_in_tracked_files_give_no_warning(repo: Path) -> None:
+    tracked(repo, "CataloguePage.cs", "class CataloguePage { void Render() {} }\n")
+    run = mem(repo, "add", "--kind", "constraint", stdin=CONSTRAINT.format(anchor="void Render("))
+    assert run.code == 0
+    assert "check its anchors" not in run.out
+
+
+def test_an_anchor_gone_text_not_found_warns_that_the_rule_would_end(repo: Path) -> None:
+    tracked(repo, "CataloguePage.cs", "class CataloguePage { void Render() {} }\n")
+    stdin = CONSTRAINT.format(anchor="CataloguePage.Render")
+    run = mem(repo, "add", "--kind", "constraint", stdin=stdin)
+    assert run.code == 0  # a warning, not a refusal
+    assert "leave-render-alone" in file_text(repo, Kind.CONSTRAINT)
+    assert '`anchor_gone = "CataloguePage.Render"`' in run.out
+    assert "would end at once" in run.out
+    assert "mem replace" in run.out
+
+
+def test_an_anchor_not_found_warns_that_it_will_show_as_stale(repo: Path) -> None:
+    tracked(repo, "Other.cs", "void Render() {}\n")
+    run = mem(repo, "add", "--kind", "constraint", stdin=CONSTRAINT.format(anchor="void Render("))
+    assert run.code == 0
+    assert 'anchor "class CataloguePage"' in run.out
+    assert "will show as stale" in run.out
+    assert "would end at once" not in run.out
+
+
+def test_an_anchor_in_an_untracked_file_does_not_count(repo: Path) -> None:
+    (repo / "CataloguePage.cs").write_text("class CataloguePage { void Render() {} }\n")
+    run = mem(repo, "add", "--kind", "constraint", stdin=CONSTRAINT.format(anchor="void Render("))
+    assert "would end at once" in run.out
+
+
+def test_replace_checks_anchors_too(repo: Path) -> None:
+    tracked(repo, "CataloguePage.cs", "class CataloguePage { void Render() {} }\n")
+    assert (
+        mem(
+            repo, "add", "--kind", "constraint", stdin=CONSTRAINT.format(anchor="void Render(")
+        ).code
+        == 0
+    )
+    run = mem(repo, "replace", stdin=CONSTRAINT.format(anchor="void Draw("))
+    assert run.code == 0
+    assert '`anchor_gone = "void Draw("`' in run.out

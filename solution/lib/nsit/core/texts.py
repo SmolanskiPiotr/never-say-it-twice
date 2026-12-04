@@ -81,6 +81,23 @@ def near_full(kind: Kind, count: int, budget: int) -> str:
     )
 
 
+def anchors_not_found(ending: Sequence[str], stale: Sequence[str]) -> str:
+    """After a write: anchor texts that no tracked file holds."""
+    lines = [
+        f'`anchor_gone = "{a}"`: no tracked file holds this text, so the rule would end at once'
+        for a in ending
+    ] + [f'anchor "{a}": no tracked file holds this text, so it will show as stale' for a in stale]
+    return (
+        f"{PREFIX}: written, but check its anchors. An anchor is text that appears literally in "
+        "the code (`void Render(`), not a symbol path (`CataloguePage.Render`). If one is wrong, "
+        "fix it with `mem replace`:\n" + _lines(lines)
+    )
+
+
+def anchors_unchecked() -> str:
+    return f"{PREFIX}: written. Its anchors couldn't be checked: git didn't answer.\n"
+
+
 def set_by_mem(fields: Sequence[str]) -> str:
     return (
         f"{PREFIX}: refused. {NOTHING_WRITTEN} Leave out {', '.join(fields)}: "

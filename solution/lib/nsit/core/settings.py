@@ -73,6 +73,7 @@ class Similar:
 @dataclass(frozen=True)
 class Git:
     timeout_s: int = 3
+    merge_commits_scanned: int = 500  # for branches deleted after merging (core/expiry.py)
 
 
 @dataclass(frozen=True)

@@ -80,9 +80,14 @@ Arguments: `$ARGUMENTS`
      the start of each one (`cd src && dotnet build` matches `^dotnet build`);
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
-- **When it ends** (`[expires]`, one of): `date_after = 2026-12-20T00:00:00Z`,
-  `branch_merged = "redesign"`, `anchor_gone = "CataloguePage.Render"`, or `[expires.file_contains]`
-  with `path` and `text`.
+- **When it ends** (`[expires]`, one of):
+  - `date_after = 2026-12-20T00:00:00Z`;
+  - `branch_merged = "redesign"`: when that branch is merged into the main line;
+  - `anchor_gone = "void Render("`: when no tracked file holds that text any more. Use text that
+    appears literally in the code, never a symbol path like `CataloguePage.Render`;
+    `mem` warns after writing if no tracked file holds it: tell the person and fix it with
+    `mem replace`;
+  - `[expires.file_contains]` with `path` and `text`: when that file comes to hold that text.
 
 Write tables as **headers**, never as inline `{ ... }` tables: Claude Code refuses a heredoc
 holding an inline table with a quote in it.
