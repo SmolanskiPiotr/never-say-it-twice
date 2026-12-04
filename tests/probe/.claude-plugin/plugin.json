@@ -1,0 +1,5 @@
+{
+  "name": "nsit-probe",
+  "version": "0.0.1",
+  "description": "Throwaway probe: logs hook payloads and shows a systemMessage, to check Claude Code behaviour the design relies on. Not part of the plugin."
+}
