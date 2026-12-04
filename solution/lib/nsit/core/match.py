@@ -17,7 +17,7 @@ import re
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
-from nsit.core.model import Entry
+from nsit.core.model import Entry, Strength
 
 
 def relative(file_path: str, root: Path) -> str | None:
@@ -76,6 +76,20 @@ def _applies(entry: Entry, path: str, text: str) -> bool:
     return any(glob_matches(g, path) for g in entry.path_globs()) or any(
         content_matches(c, text) for c in entry.content_patterns()
     )
+
+
+def blocks_for_file(entries: Iterable[Entry], path: str, new_text: str) -> list[Entry]:
+    """Block rules that refuse writing `new_text` to `path`: by path, or by the new text only (a
+    rule against writing X mustn't stop every edit of a file that already holds X)."""
+    return [
+        e
+        for e in entries
+        if e.strength is Strength.BLOCK
+        and (
+            any(glob_matches(g, path) for g in e.path_globs())
+            or any(content_matches(c, new_text) for c in e.content_patterns())
+        )
+    ]
 
 
 # Where one command of a chain ends: &&, ||, ;, |, & or a new line (quotes are not parsed).

@@ -315,3 +315,28 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         "that failed until you fixed the code is ordinary work, not a lesson. If nothing is "
         "worth keeping, just finish; don't mention this check."
     )
+
+
+def blocked(entries: Sequence[Entry]) -> str:
+    """The reason Claude gets when a block rule refuses a tool call."""
+    rules = "".join(rule_line(e) for e in entries)
+    return (
+        f"{PREFIX}: refused by an agreed rule set to block. Don't look for another way round it. "
+        "If the rule seems wrong for this case, ask the person; only they can lower it "
+        "(`mem replace` with another strength).\n" + rules
+    )
+
+
+def blocked_notice(ids: Sequence[str]) -> str:
+    """What the person sees when a block rule refuses a tool call."""
+    return f"{PREFIX}: blocked this call (rule {', '.join(ids)})."
+
+
+def block_offer(entry: Entry, times: int) -> str:
+    """Claude is asked to offer a block for a rule that keeps being broken."""
+    return (
+        f"{PREFIX}: [{entry.id}] has now been broken {times} times across sessions on this "
+        "machine. After this, offer the person to make it a hard block: `mem replace` with the "
+        'same entry and `strength = "block"`, so that a matching call is refused instead of '
+        "reminded. Only on their yes."
+    )

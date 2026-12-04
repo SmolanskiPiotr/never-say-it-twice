@@ -20,7 +20,7 @@ from nsit.commands import load_settings
 from nsit.core import expiry, texts
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Severity
-from nsit.core.select import digest
+from nsit.core.select import digest, in_digest
 from nsit.hooks import common
 from nsit.io import clock, expiry_facts, session
 
@@ -38,6 +38,8 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     if ctx.session is not None:
         ctx.session.add(session.SHOWN, [e.id for e in entries if e.kind is Kind.PRINCIPLE])
         ctx.session.put(session.EXPIRED, [common.key(e) for e in ended])
+        indexed = [e.id for e in entries if in_digest(e) and e.command_pattern() is not None]
+        ctx.session.put(session.INDEXED, indexed)
 
     answer: dict[str, Any] = {}
     text = digest(entries, _notices(loaded, entries, ended, facts), ctx.settings)

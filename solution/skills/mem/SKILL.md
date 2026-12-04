@@ -130,6 +130,14 @@ is no longer applied; propose removing it, and run `mem forget <id>` only on the
 **stale**: an anchor, path or content pattern matches nothing tracked any more; when you work near
 it, propose updating it with `mem replace` or removing it.
 
+## Rules that keep being broken, and blocks
+
+A rule normally reminds. If you are told a rule "has now been broken N times", offer the person
+to make it a hard block: `mem replace` with the same entry plus `strength = "block"`, only on
+their yes. A block refuses a matching command, or an edit of a matching file or one writing a
+matching pattern, before it runs. When a call is refused that way, don't look for another way
+round it: tell the person which rule stopped it, and ask whether it should change.
+
 ## When mem refuses
 
 `mem` exits non-zero and says why. Tell the person in a sentence; never retry silently.
