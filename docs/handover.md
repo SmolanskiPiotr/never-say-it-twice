@@ -2,6 +2,8 @@
 
 Where the work stands, for the next session (on the Fedora machine). Read this, then [design-notes.md](design-notes.md).
 
+Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
+
 ## Status (2026-12-04, UTC)
 
 - Brainstorming is **done**. Every agreed decision is in [design-notes.md](design-notes.md). Only "rule collisions between people" is deliberately left open.

@@ -4,6 +4,15 @@ A hackathon entry: a Claude Code plugin, built in `solution/`. `./try-plugin <fo
 
 Where the work stands and what comes next: `docs/handover.md`. Agreed design decisions: `docs/design-notes.md`. Read both before starting work.
 
+## How to work here
+
+1. **Research before fixing.** If something fails and you're not at least 80% sure why, research first: read the whole error, the docs and the relevant source, and reproduce it in the smallest case. No trial-and-error loops. Even when you are sure, stop and research after two failed fixes.
+2. **One task, no sprawl.** Each planned task has a definition of done; stop there. If you see a cheap chance to do more, ask. Anything else you notice goes in a follow-ups list at the end of the task.
+3. **Ask for the one-click thing.** If the person can do something with one click or one simple command (install a tool, sign in, push, change a setting, try something in a real Claude session), ask them and give the exact command. Don't write code to do it instead.
+4. **Drift digest.** You may leave the task plan for a good reason, but check `docs/rules-checklist.md` first. At the end of the task, say what was done differently, why, and the possible impact, and add it to the end of `docs/drift-log.md`.
+5. **Rules check before every merge to `main`.** Go through `docs/rules-checklist.md` (the full brief is in `docs/hackathon-brief.md`), read the feature's entries in `docs/drift-log.md`, run `./check`, and try the plugin on the fixture project. Put the result in the merge commit message.
+6. **Maintenance before every merge to `main`.** Look for scar tissue: piled-up workarounds, layered quick fixes, duplicated code, dead code, growing complexity, and growing counts of `TODO`/`HACK`/`noqa`/`type: ignore`/broad `except`. Tools help (pylint duplicate-code, `vulture`, ruff complexity); reading decides. A worthwhile refactor becomes its own step branch before the merge, never mixed into a feature commit.
+
 <work-log>
 <!-- DO NOT EDIT -->
 Keep a work log in `.worklog/` as you go. It is part of the hand-in.
