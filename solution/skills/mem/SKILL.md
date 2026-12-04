@@ -130,6 +130,32 @@ is no longer applied; propose removing it, and run `mem forget <id>` only on the
 **stale**: an anchor, path or content pattern matches nothing tracked any more; when you work near
 it, propose updating it with `mem replace` or removing it.
 
+## Rules that need a check script
+
+Some rules are about *what code is* and a reminder isn't enough ("every Node subclass frees its
+children in _ExitTree"). Such a rule can get `strength = "check"` and a check script:
+
+- **Say so plainly in the proposal**: "this rule needs a check script to be enforced". Nothing is
+  written before the person's yes.
+- The script is plain Python at `.memory/checks/<id>.py`. It gets the edited file's
+  repo-relative path as its only argument, runs from the repo root, prints what is wrong and
+  exits non-zero when the rule is broken, and exits 0 otherwise. Keep it small and readable.
+- The entry has `strength = "check"` and `check = ".memory/checks/<id>.py"`, plus the paths or
+  content pattern that say which edits it runs after.
+- After writing, give the person the link to the script. **A script runs only after the person
+  has approved it on their machine**: they read it, then run the command the notice shows, in
+  their own terminal. **Never run `mem trust` yourself**; it is refused. The same applies when
+  you change a script: it stops running until approved again.
+- When a check fails after your edit, fix the code, not the check.
+
+## Rules that keep being broken, and blocks
+
+A rule normally reminds. If you are told a rule "has now been broken N times", offer the person
+to make it a hard block: `mem replace` with the same entry plus `strength = "block"`, only on
+their yes. A block refuses a matching command, or an edit of a matching file or one writing a
+matching pattern, before it runs. When a call is refused that way, don't look for another way
+round it: tell the person which rule stopped it, and ask whether it should change.
+
 ## When mem refuses
 
 `mem` exits non-zero and says why. Tell the person in a sentence; never retry silently.

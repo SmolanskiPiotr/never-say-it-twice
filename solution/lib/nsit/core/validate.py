@@ -316,9 +316,26 @@ def _kind_rules(entry: Entry, r: _Reader) -> None:
         r.warn("rejected", "a decision is clearer with the alternatives it rejected")
 
 
+CHECKS_DIR = ".memory/checks"
+
+
+def is_check_path(path: str) -> bool:
+    """A check is a .py file inside .memory/checks/, named repo-relative, never leaving it."""
+    parts = path.split("/")
+    return (
+        path.startswith(f"{CHECKS_DIR}/")
+        and path.endswith(".py")
+        and ".." not in parts
+        and "" not in parts
+        and "\\" not in path
+    )
+
+
 def _strength_rules(entry: Entry, r: _Reader) -> None:
     if entry.strength is Strength.CHECK and entry.check is None:
-        r.error("check", "strength = check needs a check command")
+        r.error("check", "strength = check needs a check script")
+    if entry.check is not None and not is_check_path(entry.check):
+        r.error("check", f"must be a Python script in {CHECKS_DIR}/, like {CHECKS_DIR}/<id>.py")
     if entry.check is not None and entry.strength is not Strength.CHECK:
         r.warn("check", "has a check command, but strength is not check, so it never runs")
     can_match = entry.trigger is not None or entry.scope.paths or entry.scope.content

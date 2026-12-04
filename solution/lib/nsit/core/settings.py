@@ -51,7 +51,8 @@ class Deadlines:
     session_start_ms: int = 4000
     user_prompt_submit_ms: int = 500
     pre_tool_use_ms: int = 800
-    post_tool_use_ms: int = 800
+    # PostToolUse runs check scripts: above checks.timeout_s, below the 30 s in hooks.json.
+    post_tool_use_ms: int = 25000
     post_tool_use_failure_ms: int = 500
     stop_ms: int = 1000
     pre_compact_ms: int = 1000

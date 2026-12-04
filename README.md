@@ -35,7 +35,7 @@ In Claude Code:
 | `/mem` | status: rules per kind and budget, stale or expired rules, waiting proposals, unapproved checks |
 | `/mem doctor` | validates the files, finds duplicates after a merge, orphaned checks, stale triggers, secrets; proposes fixes |
 | `/mem init` | sets up `.memory/` in this repo |
-| `/mem history <id>`, `/mem forget <id>`, `/mem trust <check>` | one rule's git history; remove a rule; approve a check script |
+| `/mem history <id>`, `/mem forget <id>` | one rule's git history; remove a rule |
 | `/principles`, `/gotchas` | read-only lists |
 | `/mem-haiku` | a haiku from your rules (just for fun) |
 
@@ -49,19 +49,19 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 |---|---|---|
 | `.memory/*.toml` (in git) | the rules, one file per kind | `mem`, only after you accept a proposal in the chat |
 | `.memory/settings.toml` (in git) | limits and keywords, overriding built-in defaults | `/mem init`, then you |
-| `.memory/checks/` (in git) | check scripts, only for rules that need one; you're told before one is written | `mem`, after you accept |
+| `.memory/checks/` (in git) | check scripts (`<id>.py`), only for rules that need one; you're told before one is written | Claude, after you accept |
 | `CLAUDE.md` (in git) | one small block between marker comments, pointing to `.memory/`; nothing outside the markers is touched | `/mem init` |
 | `.gitattributes` (in git) | one marked block: `merge=union` for the rule files | `/mem init` |
 | `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list, usage stats, waiting proposals, session state (including failed commands, the end of their output and the commands that ran after them, every line checked for secrets first), an error log | the hooks and `mem` |
 
-The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts.
+The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Claude can't approve one: the plugin refuses its `mem trust` and its writes into the state folder.
 
 ## Safety and privacy
 
 - **No network calls and no model calls.** The plugin's scripts never connect anywhere. All the thinking is done by your own Claude session.
 - **No secrets are kept.** Every write is scanned in two tiers. Known key formats and long random strings **refuse the write**, with no redacting and no override. Words like "password" or "token", or `NAME=value` with a secret-looking name, stop the write until Claude has read that field for its meaning. A password written in plain words, like `it is "adam111"`, is caught there, because no pattern can catch it. Claude tells you which field looked like what, never repeating the value.
 - **No background processes.** Every hook runs, finishes and exits, with a time limit.
-- **Fails open, loudly.** If a hook breaks or runs out of time, your work isn't blocked: memory is skipped for that call and you see a one-line `never-say-it-twice: …` notice. Only a rule you made a block can stop a tool call.
+- **Fails open, loudly.** If a hook breaks or runs out of time, your work isn't blocked: memory is skipped for that call and you see a one-line `never-say-it-twice: …` notice. Only a rule you made a block, or the guard on approving check scripts, can stop a tool call.
 
 ## Repository layout
 

@@ -20,9 +20,10 @@ from nsit.commands import load_settings
 from nsit.core import expiry, texts
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Severity
-from nsit.core.select import digest
+from nsit.core.select import digest, in_digest
 from nsit.hooks import common
-from nsit.io import clock, expiry_facts, session
+from nsit.io import clock, expiry_facts, session, trust
+from nsit.trust_command import command_for
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -38,12 +39,14 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     if ctx.session is not None:
         ctx.session.add(session.SHOWN, [e.id for e in entries if e.kind is Kind.PRINCIPLE])
         ctx.session.put(session.EXPIRED, [common.key(e) for e in ended])
+        indexed = [e.id for e in entries if in_digest(e) and e.command_pattern() is not None]
+        ctx.session.put(session.INDEXED, indexed)
 
     answer: dict[str, Any] = {}
     text = digest(entries, _notices(loaded, entries, ended, facts), ctx.settings)
     if text:
         answer["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": text}
-    messages = _messages(ctx, loaded)
+    messages = _messages(ctx, loaded, entries)
     if messages:
         answer["systemMessage"] = "\n".join(messages)
     return answer
@@ -69,8 +72,9 @@ def _notices(
     return notices
 
 
-def _messages(ctx: HookContext, loaded: common.Loaded) -> list[str]:
-    """For the person: stored secrets, unusable settings, hook failures since last time."""
+def _messages(ctx: HookContext, loaded: common.Loaded, entries: list[Entry]) -> list[str]:
+    """For the person: stored secrets, unusable settings, checks waiting for approval, and hook
+    failures since last time."""
     messages = []
     if loaded.secrets:
         messages.append(texts.secret_in_store(sorted(loaded.secrets.values())))
@@ -78,6 +82,14 @@ def _messages(ctx: HookContext, loaded: common.Loaded) -> list[str]:
     if settings_problems:
         messages.append(texts.settings_problems_short(len(settings_problems)))
     if ctx.state_dir is not None:
+        waiting = [
+            (c, s.value)
+            for c in sorted({e.check for e in entries if e.check})
+            if (s := trust.state_of(ctx.root, ctx.state_dir, c)) is not trust.State.TRUSTED
+        ]
+        if waiting:
+            commands = [command_for(c) for c, _ in waiting]
+            messages.append(texts.checks_need_approval(waiting, commands))
         failures = session.new_error_lines(ctx.state_dir, ctx.settings.state.lock_timeout_s)
         if failures:
             messages.append(texts.failures_since_last_time(len(failures), ctx.state_dir))

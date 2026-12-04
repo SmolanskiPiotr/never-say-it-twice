@@ -267,12 +267,28 @@ def test_a_date_expiry_must_be_utc() -> None:
     assert parse(Kind.CONSTRAINT, base(scope={"paths": ["x"]}, expires=expires))[0] is None
 
 
-def test_strength_check_needs_a_command() -> None:
+def test_strength_check_needs_a_check_script() -> None:
     entry, problems = parse(Kind.TOOLING, base(strength="check"))
     assert entry is None
-    assert "check: strength = check needs a check command" in errors(problems)
-    entry, _ = parse(Kind.TOOLING, base(strength="check", check="./run-tests.sh"))
+    assert "check: strength = check needs a check script" in errors(problems)
+    entry, _ = parse(Kind.TOOLING, base(strength="check", check=".memory/checks/frees.py"))
     assert entry is not None
+
+
+@pytest.mark.parametrize(
+    "check",
+    [
+        "./run-tests.sh",  # a shell command: the trust list couldn't cover what it runs
+        ".memory/checks/../../evil.py",
+        ".memory/checks/frees.sh",
+        "/opt/frees.py",
+        ".memory/checks//frees.py",
+    ],
+)
+def test_a_check_is_a_python_script_in_memory_checks(check: str) -> None:
+    entry, problems = parse(Kind.TOOLING, base(strength="check", check=check))
+    assert entry is None
+    assert any(".memory/checks/<id>.py" in e for e in errors(problems))
 
 
 def test_a_block_needs_something_to_match() -> None:

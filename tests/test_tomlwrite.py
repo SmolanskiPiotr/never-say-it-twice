@@ -39,7 +39,7 @@ scope = { paths = ["src/Bookshelf.Api/CataloguePage.cs", "src/**/*.cshtml"], con
 anchors = ["CataloguePage.Render"]
 trigger = { path_glob = "src/Bookshelf.Api/CataloguePage.cs" }
 strength = "check"
-check = "./run-tests.sh"
+check = ".memory/checks/catalogue-hands-off.py"
 expires = { branch_merged = "redesign" }
 flips = 2
 rejected = [

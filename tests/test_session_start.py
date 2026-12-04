@@ -180,7 +180,7 @@ def test_a_smaller_budget_shows_fewer_index_lines() -> None:
 
 def test_a_stored_secret_is_left_out_and_reported(repo: Path) -> None:
     secret = "gh" + "p_" + "".join(string.ascii_letters[i % 52] for i in range(36))
-    leaky = make(Kind.TOOLING, "deploy-token", check=f"deploy --token {secret}", strength="check")
+    leaky = make(Kind.TOOLING, "deploy-token", source=f"deploy --token {secret}")
     write(repo, PRINCIPLE, leaky)
     answer = start(repo)
     assert "deploy-token" not in context_of(answer)
