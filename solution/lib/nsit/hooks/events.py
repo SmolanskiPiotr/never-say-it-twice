@@ -1,0 +1,31 @@
+"""One handler per hook event. Each takes the HookContext and returns the JSON answer as a dict.
+
+They do nothing yet: the recall feature fills them in step by step (docs/plan.md). Until then,
+every hook answers `{}`, which Claude Code reads as "nothing to add".
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, Callable, Dict
+
+if TYPE_CHECKING:
+    from nsit.hooks.runner import HookContext
+
+# `mem hook <event>` name -> the Claude Code event it answers.
+EVENTS = {
+    "session-start": "SessionStart",
+    "user-prompt-submit": "UserPromptSubmit",
+    "pre-tool-use": "PreToolUse",
+    "post-tool-use": "PostToolUse",
+    "post-tool-use-failure": "PostToolUseFailure",
+    "stop": "Stop",
+    "pre-compact": "PreCompact",
+}
+
+
+def nothing(ctx: HookContext) -> dict[str, Any]:
+    return {}
+
+
+Handler = Callable[["HookContext"], Dict[str, Any]]  # a runtime alias: 3.8 needs typing.Dict
+HANDLERS: dict[str, Handler] = dict.fromkeys(EVENTS, nothing)

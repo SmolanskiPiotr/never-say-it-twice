@@ -10,6 +10,7 @@ from typing import TextIO
 
 from nsit import commands, init_command, read_commands
 from nsit.core.model import Kind
+from nsit.hooks import events, runner
 
 EXIT_OK = commands.EXIT_OK
 EXIT_REFUSED = commands.EXIT_REFUSED
@@ -60,6 +61,9 @@ def build_parser() -> argparse.ArgumentParser:
     show.add_argument("id")
     sub.add_parser("init", help="set this repo up: .memory/, CLAUDE.md block, .gitattributes")
 
+    hook = sub.add_parser("hook", help="run by Claude Code's hooks, not by people")
+    hook.add_argument("event", choices=sorted(events.EVENTS))
+
     forget = sub.add_parser("forget", help="remove an entry")
     forget.add_argument("id")
     forget.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
@@ -82,8 +86,9 @@ COMMANDS = {
     "list": read_commands.list_entries,
     "show": read_commands.show,
     "init": init_command.init,
+    "hook": runner.run,
 }
-READS_STDIN = frozenset({"add", "replace"})
+READS_STDIN = frozenset({"add", "replace", "hook"})
 
 
 def main(

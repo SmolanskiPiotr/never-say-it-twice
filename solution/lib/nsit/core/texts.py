@@ -145,6 +145,13 @@ def init_report(actions: Sequence[tuple[str, str]]) -> str:
     return f"{PREFIX}: mem init\n" + "".join(f"  {path}: {what}\n" for path, what in actions)
 
 
+def hook_failed(event: str, kind: str) -> str:
+    return (
+        f"{PREFIX}: the {event} hook failed ({kind}); memory was skipped for this call. "
+        "Your work is not blocked. See /mem doctor."
+    )
+
+
 def added(path: str) -> str:
     return f"{PREFIX}: added to {path}:\n\n"
 
