@@ -152,6 +152,32 @@ def hook_failed(event: str, kind: str) -> str:
     )
 
 
+def entries_with_errors(count: int) -> str:
+    return f"{count} stored entries have errors and are not used; `mem status` lists them."
+
+
+def secret_in_store(where: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: these stored rules look like they hold a secret, so they were not loaded: "
+        + "; ".join(where)
+        + ". Remove the value from the file, and change the secret: it is in git history."
+    )
+
+
+def settings_problems_short(count: int) -> str:
+    return (
+        f"{PREFIX}: .memory/settings.toml has {count} problem(s); defaults are used for those. "
+        "Run `mem status` to see them."
+    )
+
+
+def failures_since_last_time(count: int, state_dir: Path) -> str:
+    return (
+        f"{PREFIX}: {count} hook failure(s) since the last session; memory was skipped for "
+        f"those calls. Details: {state_dir / 'errors.log'}"
+    )
+
+
 def added(path: str) -> str:
     return f"{PREFIX}: added to {path}:\n\n"
 

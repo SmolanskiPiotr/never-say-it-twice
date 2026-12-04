@@ -1,12 +1,14 @@
 """One handler per hook event. Each takes the HookContext and returns the JSON answer as a dict.
 
-They do nothing yet: the recall feature fills them in step by step (docs/plan.md). Until then,
-every hook answers `{}`, which Claude Code reads as "nothing to add".
+The recall feature fills them in step by step (docs/plan.md). An event without its own handler yet
+answers `{}`, which Claude Code reads as "nothing to add".
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Dict
+
+from nsit.hooks import session_start
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -28,4 +30,7 @@ def nothing(ctx: HookContext) -> dict[str, Any]:
 
 
 Handler = Callable[["HookContext"], Dict[str, Any]]  # a runtime alias: 3.8 needs typing.Dict
-HANDLERS: dict[str, Handler] = dict.fromkeys(EVENTS, nothing)
+HANDLERS: dict[str, Handler] = {
+    **dict.fromkeys(EVENTS, nothing),
+    "session-start": session_start.handle,
+}
