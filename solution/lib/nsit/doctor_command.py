@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
-from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, load_settings, open_context
+from nsit.commands import EXIT_OK, Context, Streams, load_settings, open_memory
 from nsit.core import blocks, expiry, texts
 from nsit.core.model import Entry
 from nsit.core.secrets import Scanner, hard
@@ -46,12 +46,9 @@ class Finding:
 
 
 def run(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
-    ctx = open_context(cwd, io.err)
+    ctx, code = open_memory(cwd, io)
     if ctx is None:
-        return EXIT_REFUSED
-    if not ctx.store.dir.is_dir():
-        io.out.write(texts.not_set_up())
-        return EXIT_OK
+        return code
     loaded = ctx.store.load_all()
     entries = [e for kf in loaded for e in kf.entries]
     timeout = ctx.settings.git.timeout_s

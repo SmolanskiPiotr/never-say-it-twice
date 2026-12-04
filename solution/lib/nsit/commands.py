@@ -59,6 +59,18 @@ def open_context(cwd: Path, err: TextIO) -> Context | None:
     return Context(root, settings, Store(root, settings), user)
 
 
+def open_memory(cwd: Path, io: Streams) -> tuple[Context | None, int]:
+    """For the commands that read the whole memory: the context, or None and the exit code
+    (refused outside a repo; OK, with how to set it up, where there's no .memory/ yet)."""
+    ctx = open_context(cwd, io.err)
+    if ctx is None:
+        return None, EXIT_REFUSED
+    if not ctx.store.dir.is_dir():
+        io.out.write(texts.not_set_up())
+        return None, EXIT_OK
+    return ctx, EXIT_OK
+
+
 def load_settings(root: Path) -> tuple[Settings, list[Problem]]:
     path = root / MEMORY_DIR / settings_module.SETTINGS_FILE
     text = read_text(path)
