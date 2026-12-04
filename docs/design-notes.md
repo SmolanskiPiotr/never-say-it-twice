@@ -24,7 +24,7 @@ Two stages: a **hard** trigger (deterministic, scripts in hooks, no model) and a
 
 - **Hard: what is touched.** File paths in tool calls (Read/Edit/Write) are the main signal, more reliable than names in the prompt, because "that function" names no file but Claude still opens it. Also Bash commands, error text from failed commands, and expiry conditions (anchor gone, branch merged, date passed). Brings back scoped entries; blocks on a `block` rule match.
 - **Soft, retrieval:** task-scoped entries ("when writing migrations") can't be matched by a path. Claude sees a compact index (one line per entry) and pulls the full entry when the task fits.
-- **Soft, capture:** a cheap keyword filter on the prompt ("never", "always", "from now on", "because", …) nudges Claude to check for a durable rule. A wrap-up sweep at PreCompact/SessionEnd catches decisions that used no keyword.
+- **Soft, capture:** a cheap keyword filter on the prompt ("never", "always", "from now on", "because", …) nudges Claude to check for a durable rule. A wrap-up sweep at **Stop** catches decisions that used no keyword (agreed 2026-12-04, after the docs check). The Stop hook blocks once with a short "check for rules worth keeping" reason, only when the turn had a capture signal, and `stop_hook_active` guards against loops. Neither SessionEnd nor PreCompact can do it: SessionEnd can't reach Claude or the user and has 1.5 s in all, and PreCompact only steers the summary. PreCompact may still tell the summary to keep pending candidates. See [claude-code-facts.md](claude-code-facts.md).
 
 ### Fuzzy scopes (draft)
 
@@ -87,6 +87,7 @@ Every stored timestamp, in git or local, is UTC and says so in its name: `*_utc`
 
 ### 5. Local state, outside the repo
 Stored in `$XDG_STATE_HOME/<plugin>/<repo-id>/` (default `~/.local/state/…`), **not** in a git-ignored folder inside the repo. A repo could force-commit a pre-filled trust list, so the trust list must live where no clone can reach it.
+Not `${CLAUDE_PLUGIN_DATA}` (confirmed 2026-12-04): Claude Code doesn't put that variable in the environment of the Bash commands Claude runs, so `mem` couldn't find its state there without being told. XDG works the same from hooks and from Claude, on Linux and macOS (falling back to `~/.local/state`).
 - `trust.json`: check path → approved sha256
 - `stats.json`: per id: times shown, last shown, times broken
 - `candidates.jsonl`: proposals waiting (secret-filtered)
@@ -103,10 +104,12 @@ Shortcuts for the user (agreed 2026-12-04), all read-only:
 - `/gotchas`: lists the Gotchas, grouped by scope.
 - `/mem-haiku` (they asked for `/memHaiku`; command names are file names, so kebab-case is safer): Claude writes a haiku from the stored rules. Pure fun, no extra model call (it's the session's own Claude), and a tie-breaker extension to show in the video.
 
-Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude all call.
+Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude all call. `bin/` is on the Bash tool's PATH while the plugin is enabled, so Claude runs `mem` bare; hooks call `"${CLAUDE_PLUGIN_ROOT}/bin/mem"`.
+
+**All of these are skills** (agreed 2026-12-04), in `skills/<name>/SKILL.md`, not `commands/` files: Claude Code has merged commands into skills. A skill answers to its bare name (`/mem`) unless something else uses it, and always to `/never-say-it-twice:mem`. The read-only shortcuts set `disable-model-invocation: true`. Subcommands are just arguments: `/mem doctor` is `/mem` with `$ARGUMENTS = "doctor"`.
 
 ### 7. Learning from failures
-- After a failed Bash command, the hook records the command and the filtered end of its error output as a candidate.
+- After a failed Bash command, the `PostToolUseFailure` hook records the command (`tool_input.command`) and the filtered end of its `error` text (first line `Exit code N`) as a candidate.
 - If a similar command (same tool and subcommand) then succeeds in the same session, the two are paired: "X failed with …, Y worked".
 - At Stop, Claude turns each pair into a Gotcha or Tooling proposal, with a `command_regex` trigger on the failing form.
 - The same wrong command broken across sessions raises `stats.times_broken`; after N times, Claude offers to make it `block`.
@@ -117,7 +120,9 @@ Development moves to a Fedora machine once planning is done. No WSL.
 ## Failure policy (decided 2026-12-04)
 
 - **Architecture is written down before any code**, as `docs/architecture.md`, with a failure-mode section: for each part, what can go wrong, how it's detected and what the user sees.
-- **Fail open, but loudly.** A broken hook never blocks work; only a deliberate `block` rule does. Every failure is **reported to the user**: a short visible message from the hook (what failed, that memory was skipped for this call, "see `/mem doctor`"), shown once per session per kind of error, plus a line in a local error log in the state folder.
+- **Fail open, but loudly.** A broken hook never blocks work; only a deliberate `block` rule does. Every failure is **reported to the user**: a short visible message from the hook (what failed, that memory was skipped for this call, "see `/mem doctor`"), shown once per session per kind of error, plus a line in a local error log in the state folder. The message is the hook's `systemMessage`. PreCompact and SessionEnd discard it, so their errors go only to the log, and the next SessionStart reports them (agreed 2026-12-04).
+- **Our own deadline fires first.** A timed-out hook is cancelled quietly and its output dropped, so each hook's internal deadline is shorter than its configured `timeout`, and it exits with the visible message itself.
+- **Writes are locked.** Matching hooks run in parallel, and PostToolUse fires at the same time for parallel tool calls, so every write takes a lock and uses an atomic rename.
 - **No background processes.** No daemons, watchers or async hooks. Every hook runs synchronously, does its work and exits. Each hook has a timeout set in the plugin's hook config and a shorter internal deadline. The README says this.
 
 ## Work style (agreed 2026-12-04)
