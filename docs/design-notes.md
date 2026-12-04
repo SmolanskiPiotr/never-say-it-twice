@@ -56,7 +56,7 @@ The plugin core knows no language. It only knows **paths, text, commands and exi
 
 ### 1. Secrets
 - **Store where a secret lives, never its value:** "`STRIPE_KEY` is read from `.env`" is fine; the key itself never is.
-- **One gate for all writes:** every write to anything that persists (entries, `source` quotes, `rejected` notes, the candidate queue, checkpoints) goes through `mem`, which scans for secrets in **two tiers** (agreed 2026-12-04, after a password written in prose, `It is "adam111"`, got past every pattern):
+- **One gate for all writes:** every write to anything that persists (entries, `source` quotes, `rejected` notes, failure records, checkpoints) goes through `mem`, which scans for secrets in **two tiers** (agreed 2026-12-04, after a password written in prose, `It is "adam111"`, got past every pattern):
   - **Hard:** known key formats (`sk-…`, `ghp_…`, `AKIA…`, private-key blocks, URLs with credentials, bearer tokens) and long random-looking strings. These are near-certain, so a match **refuses the write**, with no way round it.
   - **Soft:** a trigger, not a verdict: secret words (password, pwd, passphrase, PIN, token, secret, credential, API key, …) and `NAME=value` where the name looks secret. Whether the text really holds a secret is a question of meaning, which no regex can settle. So `mem` stops, naming the field and the word but never the text, and **the session's own Claude reviews that field**. If it holds a secret, Claude treats it like a hard match (below). If not, Claude re-runs the write with `--secret-reviewed "<why this is not a secret>"`. That flag answers soft findings only; it never lets a hard one through.
   - Before both tiers, the `mem` skill tells Claude never to propose storing a secret at all.
@@ -97,7 +97,7 @@ Stored in `$XDG_STATE_HOME/<plugin>/<repo-id>/` (default `~/.local/state/…`), 
 Not `${CLAUDE_PLUGIN_DATA}` (confirmed 2026-12-04): Claude Code doesn't put that variable in the environment of the Bash commands Claude runs, so `mem` couldn't find its state there without being told. XDG works the same from hooks and from Claude, on Linux and macOS (falling back to `~/.local/state`).
 - `trust.json`: check path → approved sha256
 - `stats.json`: per id: times shown, last shown, times broken
-- `candidates.jsonl`: proposals waiting (secret-filtered)
+- failure records, kept in the session file until the Stop sweep of their turn (secret-filtered; no separate `candidates.jsonl`, see section 7)
 - `checkpoint-<branch>.toml`
 
 ### 6. Commands
