@@ -20,7 +20,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Iterable, Mapping
 
-from nsit.core.model import Entry, Expiry, ExpiryKind
+from nsit.core.model import Entry, Expiry, ExpiryKind, TriggerKind
 
 
 class State(str, Enum):
@@ -36,6 +36,8 @@ class Needs:
     branches: frozenset[str] = frozenset()
     anchors: frozenset[str] = frozenset()  # anchor_gone texts and the entries' own `anchors`
     files: frozenset[tuple[str, str]] = frozenset()  # (path, text) for file_contains
+    globs: frozenset[str] = frozenset()  # path scopes and path_glob triggers, for staleness
+    contents: frozenset[str] = frozenset()  # content scopes and content_regex triggers
 
 
 @dataclass(frozen=True)
@@ -46,14 +48,25 @@ class Facts:
     merged: Mapping[str, bool] = field(default_factory=dict)  # branch -> merged into main line
     present: Mapping[str, bool] = field(default_factory=dict)  # anchor -> in a tracked file
     contains: Mapping[tuple[str, str], bool] = field(default_factory=dict)  # (path, text) -> held
+    globs_matched: Mapping[str, bool] = field(default_factory=dict)  # glob -> any tracked file
+    contents_matched: Mapping[str, bool] = field(default_factory=dict)  # regex -> any file's text
 
 
 def needs(entries: Iterable[Entry]) -> Needs:
     branches: set[str] = set()
     anchors: set[str] = set()
     files: set[tuple[str, str]] = set()
+    globs: set[str] = set()
+    contents: set[str] = set()
     for entry in entries:
         anchors.update(entry.anchors)
+        globs.update(entry.scope.paths)
+        if entry.scope.content is not None:
+            contents.add(entry.scope.content)
+        if entry.trigger is not None and entry.trigger.kind is TriggerKind.PATH_GLOB:
+            globs.add(entry.trigger.pattern)
+        if entry.trigger is not None and entry.trigger.kind is TriggerKind.CONTENT_REGEX:
+            contents.add(entry.trigger.pattern)
         expires = entry.expires
         if expires is None:
             continue
@@ -63,7 +76,13 @@ def needs(entries: Iterable[Entry]) -> Needs:
             anchors.add(str(expires.value))
         elif expires.kind is ExpiryKind.FILE_CONTAINS and expires.path:
             files.add((expires.path, str(expires.value)))
-    return Needs(frozenset(branches), frozenset(anchors), frozenset(files))
+    return Needs(
+        frozenset(branches),
+        frozenset(anchors),
+        frozenset(files),
+        frozenset(globs),
+        frozenset(contents),
+    )
 
 
 def verdict(entry: Entry, facts: Facts) -> State:
@@ -97,3 +116,26 @@ def named_in_merge(branch: str, subjects: Iterable[str]) -> bool:
     """
     pattern = re.compile(rf"(?:^|[\s'\"/]){re.escape(branch)}(?:$|[\s'\":])")
     return any(pattern.search(s) for s in subjects)
+
+
+@dataclass(frozen=True)
+class Stale:
+    """Something an entry points at that matches nothing in the repo any more."""
+
+    what: str  # "anchor", "paths" or "content"
+    value: str
+
+
+def stale(entry: Entry, facts: Facts) -> list[Stale]:
+    """What the entry points at that the facts say is gone. Unknown is never stale."""
+    globs = [*entry.scope.paths]
+    contents = [entry.scope.content] if entry.scope.content is not None else []
+    if entry.trigger is not None and entry.trigger.kind is TriggerKind.PATH_GLOB:
+        globs.append(entry.trigger.pattern)
+    if entry.trigger is not None and entry.trigger.kind is TriggerKind.CONTENT_REGEX:
+        contents.append(entry.trigger.pattern)
+    return (
+        [Stale("anchor", a) for a in entry.anchors if facts.present.get(a) is False]
+        + [Stale("paths", g) for g in globs if facts.globs_matched.get(g) is False]
+        + [Stale("content", c) for c in contents if facts.contents_matched.get(c) is False]
+    )

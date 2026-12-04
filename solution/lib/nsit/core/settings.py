@@ -73,7 +73,7 @@ class Similar:
 @dataclass(frozen=True)
 class Git:
     timeout_s: int = 3
-    merge_commits_scanned: int = 500  # for branches deleted after merging (core/expiry.py)
+    history_scanned: int = 500  # main-line commits looked through to decide branch_merged
 
 
 @dataclass(frozen=True)
@@ -117,6 +117,7 @@ class Enforce:
 @dataclass(frozen=True)
 class Stale:
     unshown_sessions: int = 30
+    max_files_scanned: int = 2000  # tracked files read to see if a content regex still matches
 
 
 @dataclass(frozen=True)

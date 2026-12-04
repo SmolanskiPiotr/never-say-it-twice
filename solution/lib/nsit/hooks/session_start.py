@@ -5,6 +5,9 @@
 - The person gets (as a systemMessage) only what needs them: an entry that looks like it holds a
   secret (it is left out of the digest), settings that couldn't be used, and hook failures since
   the last session start.
+- Entries whose end condition is met (core/expiry.py) are left out, and Claude is told to propose
+  removing them. Their keys go in the session file, so the other hooks leave them out too.
+- Entries whose anchors, paths or content patterns match nothing tracked are flagged as stale.
 - Old session files are cleaned up.
 """
 
@@ -14,36 +17,63 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from nsit.commands import load_settings
-from nsit.core import texts
-from nsit.core.model import Kind
+from nsit.core import expiry, texts
+from nsit.core.model import Entry, Kind
 from nsit.core.problems import Severity
 from nsit.core.select import digest
 from nsit.hooks import common
-from nsit.io import session
+from nsit.io import clock, expiry_facts, session
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
 
 
 def handle(ctx: HookContext) -> dict[str, Any]:
-    loaded = common.load(ctx)
-    entries, secret_ids = loaded.entries, loaded.secrets
-
-    notices = []
-    broken = len(
-        {
-            (kf.kind, p.where)
-            for kf in loaded.kind_files
-            for p in kf.problems
-            if p.severity is Severity.ERROR
-        }
+    loaded = common.load(ctx, include_expired=True)
+    facts = expiry_facts.gather(
+        ctx.root, expiry.needs(loaded.entries), clock.now_utc(), ctx.settings
     )
-    if broken:
-        notices.append(texts.entries_with_errors(broken))
+    ended = [e for e in loaded.entries if expiry.verdict(e, facts) is expiry.State.EXPIRED]
+    entries = [e for e in loaded.entries if e not in ended]
+    if ctx.session is not None:
+        ctx.session.add(session.SHOWN, [e.id for e in entries if e.kind is Kind.PRINCIPLE])
+        ctx.session.put(session.EXPIRED, [common.key(e) for e in ended])
 
+    answer: dict[str, Any] = {}
+    text = digest(entries, _notices(loaded, entries, ended, facts), ctx.settings)
+    if text:
+        answer["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": text}
+    messages = _messages(ctx, loaded)
+    if messages:
+        answer["systemMessage"] = "\n".join(messages)
+    return answer
+
+
+def _notices(
+    loaded: common.Loaded, entries: list[Entry], ended: list[Entry], facts: expiry.Facts
+) -> list[str]:
+    """For Claude: expired and stale entries, and entries with errors."""
+    notices = [texts.expired(e) for e in ended]
+    for entry in entries:
+        gone = expiry.stale(entry, facts)
+        if gone:
+            notices.append(texts.stale(entry, gone))
+    broken = {
+        (kf.kind, p.where)
+        for kf in loaded.kind_files
+        for p in kf.problems
+        if p.severity is Severity.ERROR
+    }
+    if broken:
+        notices.append(texts.entries_with_errors(len(broken)))
+    return notices
+
+
+def _messages(ctx: HookContext, loaded: common.Loaded) -> list[str]:
+    """For the person: stored secrets, unusable settings, hook failures since last time."""
     messages = []
-    if secret_ids:
-        messages.append(texts.secret_in_store(sorted(secret_ids.values())))
+    if loaded.secrets:
+        messages.append(texts.secret_in_store(sorted(loaded.secrets.values())))
     _, settings_problems = load_settings(ctx.root)
     if settings_problems:
         messages.append(texts.settings_problems_short(len(settings_problems)))
@@ -52,13 +82,4 @@ def handle(ctx: HookContext) -> dict[str, Any]:
         if failures:
             messages.append(texts.failures_since_last_time(len(failures), ctx.state_dir))
         session.remove_old(ctx.state_dir, ctx.settings.state.session_retention_days, time.time())
-    if ctx.session is not None:
-        ctx.session.add(session.SHOWN, [e.id for e in entries if e.kind is Kind.PRINCIPLE])
-
-    answer: dict[str, Any] = {}
-    text = digest(entries, notices, ctx.settings)
-    if text:
-        answer["hookSpecificOutput"] = {"hookEventName": "SessionStart", "additionalContext": text}
-    if messages:
-        answer["systemMessage"] = "\n".join(messages)
-    return answer
+    return messages

@@ -118,7 +118,7 @@ Called by Claude (bare `mem`, on PATH through `bin/`), by the skills and by the 
 
 **A failure learned.** `pytest` fails with "No module named app"; PostToolUseFailure records it. Claude then runs `python -m pytest`, which succeeds, and PostToolUse notes it after the failure. At Stop, Claude sees both, judges that the second fixed the first, and is asked to propose a `tooling` entry with `command_regex = "^pytest\\b"`. Next session, PreToolUse on `pytest …` brings it back. After N breaks, Claude offers to make it `block`.
 
-**A rule ends.** A constraint has `expires = { branch_merged = "redesign" }`. At SessionStart `git.py` reports `redesign` merged. The entry isn't loaded, and the digest says "expired: propose removal". Claude proposes, the person accepts, and `mem forget` removes the block.
+**A rule ends.** A constraint has `expires = { branch_merged = "redesign" }`. At SessionStart `io/expiry_facts.py` finds `redesign` merged into the main line. The entry is left out for the session (its key goes in the session file, so PreToolUse skips it too), and the digest says "expired: … propose removing it". Claude proposes, the person accepts, and `mem forget` removes the block.
 
 ## Failure handling
 

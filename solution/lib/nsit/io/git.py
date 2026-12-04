@@ -115,3 +115,19 @@ def tracked_texts_found(
         if alone is not None:
             answers[text] = alone
     return answers
+
+
+def tracked_files(cwd: Path, timeout_s: float) -> list[str] | None:
+    """Every tracked file, repo-relative, in POSIX form."""
+    out = run(["ls-files", "-z"], cwd, timeout_s)
+    return [f for f in out.split("\0") if f] if out is not None else None
+
+
+def first_parent_line(cwd: Path, of: str, limit: int, timeout_s: float) -> set[str] | None:
+    """The commit ids on `of`'s own line (first parents only), the latest `limit` of them."""
+    out = run(["rev-list", "--first-parent", "-n", str(limit), of], cwd, timeout_s)
+    return set(out.split()) if out is not None else None
+
+
+def commit_id(cwd: Path, ref: str, timeout_s: float) -> str | None:
+    return run(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], cwd, timeout_s)

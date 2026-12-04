@@ -169,6 +169,35 @@ def hook_failed(event: str, kind: str) -> str:
     )
 
 
+def expired(entry: Entry) -> str:
+    """A digest notice: the entry's end condition was met, so it's no longer loaded."""
+    e = entry.expires
+    if e is None:
+        return ""
+    reasons = {
+        "date_after": f"its end date ({e.value!s:.10}) has passed",
+        "branch_merged": f"branch `{e.value}` is merged into the main line",
+        "anchor_gone": f'no tracked file holds "{e.value}" any more',
+        "file_contains": f'`{e.path}` now holds "{e.value}"',
+    }
+    return (
+        f'expired: [{entry.id}] {entry.kind.value}, "{entry.text}": {reasons[e.kind.value]}. '
+        f"It is no longer applied. Propose removing it to the person; on their yes, run "
+        f"`mem forget {entry.id}`."
+    )
+
+
+def stale(entry: Entry, items: Iterable[Any]) -> str:
+    """A digest notice: what the entry points at matches nothing in the repo any more."""
+    names = {"anchor": "anchor", "paths": "path", "content": "content pattern"}
+    gone = "; ".join(f'{names[s.what]} "{s.value}"' for s in items)
+    return (
+        f"stale: [{entry.id}] {entry.kind.value}: nothing tracked matches its {gone}. Its code may "
+        "have moved or gone. When you next work near it, propose updating it (`mem replace`) or "
+        "removing it."
+    )
+
+
 def entries_with_errors(count: int) -> str:
     return f"{count} stored entries have errors and are not used; `mem status` lists them."
 

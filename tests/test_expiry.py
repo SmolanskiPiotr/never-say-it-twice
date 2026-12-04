@@ -163,6 +163,17 @@ def test_a_branch_not_merged_yet_then_merged(repo: Path) -> None:
     assert verdict(BY_BRANCH, facts(repo, BY_BRANCH)) is State.EXPIRED
 
 
+def test_a_fresh_branch_with_no_commits_of_its_own_is_not_merged(repo: Path) -> None:
+    git(repo, "branch", "redesign")  # "leave the page alone until the redesign is merged"
+    assert verdict(BY_BRANCH, facts(repo, BY_BRANCH)) is State.ACTIVE
+
+
+def test_a_fast_forward_merge_is_not_detected_so_the_rule_stays(repo: Path) -> None:
+    start_redesign(repo)
+    git(repo, "merge", "-q", "--ff-only", "redesign")
+    assert verdict(BY_BRANCH, facts(repo, BY_BRANCH)) is State.ACTIVE
+
+
 def test_a_branch_deleted_after_merging_is_found_by_its_merge_commit(repo: Path) -> None:
     start_redesign(repo)
     git(repo, "merge", "-q", "--no-ff", "--no-edit", "redesign")

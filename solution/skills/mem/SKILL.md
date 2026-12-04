@@ -82,7 +82,8 @@ Arguments: `$ARGUMENTS`
      decide when the task fits.
 - **When it ends** (`[expires]`, one of):
   - `date_after = 2026-12-20T00:00:00Z`;
-  - `branch_merged = "redesign"`: when that branch is merged into the main line;
+  - `branch_merged = "redesign"`: when that branch is merged into the main line with a merge
+    commit (a fast-forward or squash merge isn't seen; then remove the rule by hand);
   - `anchor_gone = "void Render("`: when no tracked file holds that text any more. Use text that
     appears literally in the code, never a symbol path like `CataloguePage.Render`;
     `mem` warns after writing if no tracked file holds it: tell the person and fix it with
@@ -121,6 +122,13 @@ like any other rule:
 
 To change a rule: `mem replace` with the whole new entry (same id). To remove one, after the
 person agrees: `mem forget <id>`.
+
+## Expired and stale rules
+
+At session start the memory may list notices. **expired**: the rule's end condition was met, so it
+is no longer applied; propose removing it, and run `mem forget <id>` only on the person's yes.
+**stale**: an anchor, path or content pattern matches nothing tracked any more; when you work near
+it, propose updating it with `mem replace` or removing it.
 
 ## When mem refuses
 
