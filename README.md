@@ -2,7 +2,7 @@
 
 A Claude Code plugin that gives Claude a **project memory**: it keeps what was agreed while you work, along with why, who said it and where it applies. It brings each rule back at the moment it matters, notices when a rule has stopped being true, and blocks a rule that keeps being broken.
 
-> **Status: early development (hackathon entry, deadline 9 Dec 2026).** The skeleton, tooling and test fixture are in place; the memory itself is being built feature by feature (see [docs/plan.md](docs/plan.md)). This README describes the finished design and says plainly what works today.
+> **Status: hackathon entry (deadline 9 Dec 2026).** All six jobs and the planned extensions work; see [docs/plan.md](docs/plan.md) for how it was built and [docs/drift-log.md](docs/drift-log.md) for where it differs from the plan.
 
 ## How it works
 
@@ -11,6 +11,7 @@ A Claude Code plugin that gives Claude a **project memory**: it keeps what was a
 - **Rules come back where they belong.** Hooks load the principles and a short index at session start. A rule scoped to a folder, a kind of file or a command shows up only when Claude touches that folder, file or command.
 - **Rules end.** A rule can expire when a date passes, when a branch is merged (with a merge commit; fast-forward and squash merges aren't seen), or when the code it's about is gone. Rules that point at code that has moved are flagged as stale. Expired rules are proposed for removal, never removed silently.
 - **Failures teach.** When a command fails and a different one then works, Claude proposes a gotcha, so the next session doesn't repeat the mistake.
+- **Instructions stay clean.** Changing a rule keeps its id: the old wording moves to a short `rejected` list with why it was dropped, and a `flips` count shows a topic that keeps changing. Claude says so when a rule you propose was turned down before. `/mem doctor` finds what has gone wrong in the memory and proposes a fix for each.
 - **Broken rules get blocked.** A rule that keeps being broken is offered as a hard block, which stops the tool call instead of reminding again. A rule can also point to a check script; a new or changed script never runs until you approve it on your machine.
 - **Language-agnostic.** The scripts only match paths, text, commands and exit codes. Claude turns a rule's meaning into the cheapest exact trigger when the rule is written.
 
@@ -32,16 +33,16 @@ In Claude Code:
 
 | Command | What it does |
 |---|---|
-| `/mem` | status: rules per kind and budget, stale or expired rules, waiting proposals, unapproved checks |
+| `/mem` | status: rules per kind against each kind's budget, and any problems in the files |
 | `/mem doctor` | looks over the whole memory and changes nothing: rule files a merge broke (and how to put them back from each side), rules a merge mixed, duplicate ids, unused or missing check scripts, stale anchors and patterns, secret-looking lines, settings problems; proposes a fix for each |
 | `/mem init` | sets up `.memory/` in this repo |
-| `/mem history <id>`, `/mem forget <id>` | one rule's git history; remove a rule |
+| `/mem history <id>` | one rule's story from git: each change, who made it and why, newest first |
+| `/mem forget <id>` | remove a rule (after you agree); git keeps its history |
+| `mem trust [<script>]`, in your own terminal | list check scripts and their state; approve one (only you can) |
 | `/principles`, `/gotchas` | read-only lists |
 | `/mem-haiku` | a haiku from your rules (just for fun) |
 
 Day to day you don't need any of them: say "remember that…" or "forget the billing freeze" and Claude handles it.
-
-**Works today:** none of the commands yet. `mem --version` runs.
 
 ## What it writes, and where
 
@@ -50,8 +51,11 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 | `.memory/*.toml` (in git) | the rules, one file per kind | `mem`, only after you accept a proposal in the chat |
 | `.memory/settings.toml` (in git) | limits and keywords, overriding built-in defaults | `/mem init`, then you |
 | `.memory/checks/` (in git) | check scripts (`<id>.py`), only for rules that need one; you're told before one is written | Claude, after you accept |
+| `.memory/.gitignore` (in git) | keeps the lock file and temp files out of git | `/mem init` |
 | `CLAUDE.md` (in git) | one small block between marker comments, pointing to `.memory/`; nothing outside the markers is touched | `/mem init` |
-| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list, usage stats, waiting proposals, session state (including failed commands, the end of their output and the commands that ran after them, every line checked for secrets first), an error log | the hooks and `mem` |
+| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list (`trust.json`), usage stats (`stats.json`: how often each rule was shown or broken), session files (which rules Claude was shown, whether a turn may hold a rule worth keeping, failed commands with the end of their output and the commands that ran after them, every line checked for secrets first), an error log (`errors.log`) | the hooks and `mem` |
+
+Rule files merge like any file: when two branches change the same kind file, git shows a normal conflict, and you keep both sides' rules. (An earlier version set `merge=union`; it mixed rules into broken files. `mem init` removes it, and `/mem doctor` flags it and walks through the repair.)
 
 The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Claude can't approve one: the plugin refuses its `mem trust` and its writes into the state folder.
 
