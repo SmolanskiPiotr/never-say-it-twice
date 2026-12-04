@@ -1,10 +1,13 @@
-"""Matching rules to what Claude touches: paths and file text. Knows no programming language.
+"""Matching rules to what Claude touches: paths, file text and commands. Knows no programming
+language.
 
 Globs use repo-relative POSIX paths:
 - `*` matches within one folder, `?` one character, `[abc]` a set;
 - `**` matches any number of folders (`migrations/**`, `src/**/*.cs`);
 - a pattern without a `/` matches the file name in any folder (`*.sql`), like .gitignore.
 Content regexes are searched in the file's text, line anchors (`^`, `$`) working per line.
+Command regexes are searched in the whole command and in each command of a chain, so
+`^dotnet build` also matches `cd src && dotnet build`.
 """
 
 from __future__ import annotations
@@ -82,6 +85,27 @@ def _applies(entry: Entry, path: str, text: str) -> bool:
     if trigger.kind is TriggerKind.CONTENT_REGEX:
         return content_matches(trigger.pattern, text)
     return False
+
+
+# Where one command of a chain ends: &&, ||, ;, |, & or a new line (quotes are not parsed).
+COMMAND_SEPARATORS = re.compile(r"&&|\|\||[;|&\n]")
+
+
+def command_parts(command: str) -> list[str]:
+    """The commands in a chain (`cd src && dotnet build`), each stripped, empty ones dropped."""
+    return [part.strip() for part in COMMAND_SEPARATORS.split(command) if part.strip()]
+
+
+def for_command(entries: Iterable[Entry], command: str) -> list[Entry]:
+    """The entries whose `command_regex` matches the command, or any command in its chain."""
+    texts = [command, *command_parts(command)]
+    return [
+        e
+        for e in entries
+        if e.trigger is not None
+        and e.trigger.kind is TriggerKind.COMMAND_REGEX
+        and any(re.search(e.trigger.pattern, t) for t in texts)
+    ]
 
 
 def capture_words(text: str, keywords: Iterable[str]) -> list[str]:

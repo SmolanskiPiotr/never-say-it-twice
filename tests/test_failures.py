@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from nsit import cli
-from nsit.core import failures
+from nsit.core import failures, match
 from nsit.core.secrets import Scanner
 from nsit.core.settings import Failures
 from nsit.hooks import events
@@ -229,3 +229,130 @@ def test_a_failing_pre_compact_prints_nothing_and_logs(
     assert run(repo, "pre-compact", {"session_id": "s-1"}) == ""
     [log] = list((tmp_path / "state").rglob("errors.log"))
     assert "pre-compact RuntimeError: boom" in log.read_text()
+
+
+# --- the Stop sweep ----------------------------------------------------------------------------
+
+
+def stop(repo: Path, active: bool = False) -> dict[str, Any]:
+    payload = {"session_id": FAILED["session_id"], "stop_hook_active": active}
+    answer: dict[str, Any] = json.loads(run(repo, "stop", payload))
+    return answer
+
+
+def test_a_failure_with_what_worked_after_it_is_swept_once(repo: Path, tmp_path: Path) -> None:
+    failed(repo)
+    worked(repo)
+    answer = stop(repo)
+    assert answer["decision"] == "block"
+    reason = answer["reason"]
+    assert "`dotnet build` (exit 1), ending: MSBUILD : error MSB1011" in reason
+    assert "then these ran successfully: `./build.sh`" in reason
+    assert 'source = "failure"' in reason
+    assert "command_regex" in reason
+    assert stop(repo) == {}  # taken: asked about once
+    assert records(tmp_path) == []
+
+
+def test_a_failure_nothing_fixed_is_dropped_without_asking(repo: Path, tmp_path: Path) -> None:
+    failed(repo)
+    assert stop(repo) == {}
+    assert records(tmp_path) == []
+
+
+def test_the_loop_guard_leaves_failures_for_the_next_stop(repo: Path, tmp_path: Path) -> None:
+    failed(repo)
+    worked(repo)
+    assert stop(repo, active=True) == {}
+    assert len(records(tmp_path)) == 1
+
+
+def test_a_stated_rule_and_a_failure_share_one_sweep(repo: Path) -> None:
+    prompt = {"session_id": FAILED["session_id"], "prompt": "Always build with the script."}
+    run(repo, "user-prompt-submit", prompt)
+    failed(repo)
+    worked(repo)
+    reason = stop(repo)["reason"]
+    assert '"always"' in reason
+    assert "`dotnet build`" in reason
+    assert stop(repo) == {}
+
+
+def test_the_sweep_shows_the_last_output_lines_from_settings(repo: Path) -> None:
+    (repo / ".memory" / "settings.toml").write_text("[failures]\nsweep_output_lines = 1\n")
+    failed(repo, **bash_failure("make", "Exit code 2\nfirst\nsecond\nlast"))
+    worked(repo, command="make all")
+    reason = stop(repo)["reason"]
+    assert "ending: last\n" in reason
+    assert "second" not in reason
+
+
+# --- command rules ---------------------------------------------------------------------------
+
+TOOLING = """\
+[[entry]]
+id = "build-with-script"
+text = "Plain dotnet build fails here (two solutions at the root); run ./build.sh instead."
+why = "The root holds DemoApp.slnx and Seed.slnx, so dotnet build can't pick one (MSB1011)."
+said_by = "Ann"
+recorded_by = "Ann"
+when_utc = 2026-12-04T18:00:00Z
+source = "failure"
+trigger = { command_regex = '^dotnet build\\s*$' }
+"""
+
+
+def bash(repo: Path, command: str, session_id: str = "s-1") -> dict[str, Any]:
+    payload = {
+        "session_id": session_id,
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+    }
+    answer: dict[str, Any] = json.loads(run(repo, "pre-tool-use", payload))
+    return answer
+
+
+@pytest.mark.parametrize(
+    "command", ["dotnet build", "cd src && dotnet build", "ls; dotnet build  "]
+)
+def test_a_command_rule_comes_up_before_the_command(repo: Path, command: str) -> None:
+    (repo / ".memory" / "tooling.toml").write_text(TOOLING)
+    output = bash(repo, command)["hookSpecificOutput"]
+    assert output["hookEventName"] == "PreToolUse"
+    assert "agreed rules for this command" in output["additionalContext"]
+    assert "[build-with-script]" in output["additionalContext"]
+
+
+def test_a_command_rule_comes_up_once_per_session(repo: Path) -> None:
+    (repo / ".memory" / "tooling.toml").write_text(TOOLING)
+    assert bash(repo, "dotnet build")
+    assert bash(repo, "dotnet build") == {}
+    assert bash(repo, "dotnet build", session_id="s-2")
+
+
+@pytest.mark.parametrize("command", ["dotnet build DemoApp.slnx", "./build.sh", "mem show x"])
+def test_other_commands_bring_up_nothing(repo: Path, command: str) -> None:
+    (repo / ".memory" / "tooling.toml").write_text(TOOLING)
+    assert bash(repo, command) == {}
+
+
+def test_a_command_rule_is_in_the_session_start_index(repo: Path) -> None:
+    (repo / ".memory" / "tooling.toml").write_text(TOOLING)
+    payload = {"session_id": "s-1", "hook_event_name": "SessionStart", "source": "startup"}
+    context = json.loads(run(repo, "session-start", payload))["hookSpecificOutput"]
+    assert "- [build-with-script] tooling: " in context["additionalContext"]
+    assert "(for commands matching `^dotnet build\\s*$`)" in context["additionalContext"]
+
+
+@pytest.mark.parametrize(
+    ("command", "parts"),
+    [
+        ("dotnet build", ["dotnet build"]),
+        ("cd src && dotnet build || echo no", ["cd src", "dotnet build", "echo no"]),
+        ("a; b | c & d\ne", ["a", "b", "c", "d", "e"]),
+        ("  ", []),
+    ],
+)
+def test_command_parts(command: str, parts: list[str]) -> None:
+    assert match.command_parts(command) == parts

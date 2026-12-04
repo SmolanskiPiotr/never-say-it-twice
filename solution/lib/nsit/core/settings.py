@@ -105,6 +105,7 @@ class Failures:
     command_max_chars: int = 300
     commands_after: int = 5  # successful commands noted after it in the same turn
     max_pending: int = 5  # failures waiting for the Stop sweep; the oldest go first
+    sweep_output_lines: int = 3  # output lines per failure shown to Claude at Stop
 
 
 @dataclass(frozen=True)

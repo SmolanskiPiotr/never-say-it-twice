@@ -1,0 +1,36 @@
+"""Stop: one sweep at the end of a turn, at most once (docs/design-notes.md, "Trigger model").
+
+It asks Claude, before finishing, about what this turn left that may be worth keeping:
+- a rule the person may have stated (the capture flag, see capture.py);
+- commands that failed, with what ran successfully after them (see failures.py). Only failures
+  with something after them are asked about: without a fix there is nothing to learn yet.
+Both are taken from the session file, so each is asked about once. `stop_hook_active` (Claude
+Code's own loop guard) makes sure the turn is blocked at most once.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+
+from nsit.core import texts
+from nsit.io import session
+
+if TYPE_CHECKING:
+    from nsit.hooks.runner import HookContext
+
+
+def handle(ctx: HookContext) -> dict[str, Any]:
+    current = ctx.session
+    if ctx.payload.get("stop_hook_active") or current is None:
+        return {}
+    words = current.take(session.CAPTURE)
+    records = current.take(session.FAILURES)
+    learnable = [r for r in records or [] if isinstance(r, dict) and r.get("after")]
+    parts = []
+    if words:
+        parts.append(texts.capture_sweep(words))
+    if learnable:
+        parts.append(texts.failure_sweep(learnable, ctx.settings.failures.sweep_output_lines))
+    if not parts:
+        return {}
+    return {"decision": "block", "reason": "\n\n".join(parts)}

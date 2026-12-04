@@ -5,8 +5,9 @@ path and its text (what is on disk, plus the new text being written) and finds t
 paths, path trigger, content regex or content trigger match. Each rule is shown once per session,
 as additionalContext just before the tool runs, and counted in the local stats.
 
-For Bash, it only notes when Claude runs `mem` (see capture.py); matching commands against rules
-comes in a later step (failures/02).
+For Bash, it finds the rules whose `command_regex` matches the command (or any command in its
+chain) and shows them the same way, before the command runs. Running `mem` itself also clears
+the capture flag (see capture.py) and brings up no rules.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping
 
 from nsit.core import match, texts
-from nsit.core.model import Kind
+from nsit.core.model import Entry, Kind
 from nsit.core.select import CHARS_PER_TOKEN
 from nsit.hooks import capture, common
 from nsit.io import clock, session, stats
@@ -35,8 +36,7 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     if not isinstance(tool_input, dict):
         return {}
     if tool == "Bash" and isinstance(tool_input.get("command"), str):
-        capture.mem_ran(ctx, tool_input["command"])
-        return {}
+        return _for_command(ctx, tool_input["command"])
     if tool not in FILE_TOOLS:
         return {}
     raw_path = tool_input.get("file_path") or tool_input.get("notebook_path")
@@ -46,21 +46,39 @@ def handle(ctx: HookContext) -> dict[str, Any]:
 
     text = file_text(ctx.root / path, tool_input, ctx.settings.matching.max_scan_bytes)
     candidates = [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
-    matched = match.for_file(candidates, path, text)
-    current = ctx.session
-    if current is not None and matched:
-        fresh = current.add(session.SHOWN, [e.id for e in matched])
-        matched = [e for e in matched if e.id in fresh]
-        stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
+    matched = _not_yet_shown(ctx, match.for_file(candidates, path, text))
     if not matched:
         return {}
-    limit = ctx.settings.session_start.max_tokens * CHARS_PER_TOKEN
-    return {
-        "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "additionalContext": texts.rules_for_file(path, matched, limit),
-        }
-    }
+    return _context(texts.rules_for_file(path, matched, _limit(ctx)))
+
+
+def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
+    if capture.MEM_COMMAND.search(command):
+        capture.mem_ran(ctx)
+        return {}
+    candidates = [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
+    matched = _not_yet_shown(ctx, match.for_command(candidates, command))
+    if not matched:
+        return {}
+    return _context(texts.rules_for_command(matched, _limit(ctx)))
+
+
+def _not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:
+    """The entries not shown yet this session, now marked as shown and counted in the stats."""
+    current = ctx.session
+    if current is None or not matched:
+        return matched
+    fresh = current.add(session.SHOWN, [e.id for e in matched])
+    stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
+    return [e for e in matched if e.id in fresh]
+
+
+def _limit(ctx: HookContext) -> int:
+    return ctx.settings.session_start.max_tokens * CHARS_PER_TOKEN
+
+
+def _context(text: str) -> dict[str, Any]:
+    return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}
 
 
 def file_text(path: Path, tool_input: Mapping[str, Any], max_bytes: int) -> str:
