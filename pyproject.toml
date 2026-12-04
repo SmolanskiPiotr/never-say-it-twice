@@ -30,10 +30,10 @@ max-complexity = 10
 # mypy 2.x can't target older than 3.10; 3.8 compatibility comes from ruff's target and the 3.8 test run.
 python_version = "3.10"
 strict = true
-mypy_path = "solution/lib"
+mypy_path = "solution/lib:solution/vendor"
 exclude = ["solution/vendor/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["solution/lib"]
+pythonpath = ["solution/lib", "solution/vendor"]
 addopts = "-q"
