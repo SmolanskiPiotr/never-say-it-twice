@@ -181,6 +181,27 @@ def _changed(cwd: Path, a: str, b: str, folder: str, timeout_s: float) -> set[st
     return set(out.splitlines()) if out else set()
 
 
+def line_history(
+    cwd: Path, path: str, lines: tuple[int, int], limit: int, timeout_s: float
+) -> str | None:
+    """`git log -L` over the first..last `lines` of `path` as HEAD has them: each commit that
+    changed them, newest first, with the change. git follows the lines back through every edit."""
+    first, last = lines
+    return run(
+        [
+            "log",
+            "-n",
+            str(limit),
+            f"-L{first},{last}:{path}",
+            "--format=%h %ad %an%n    %s",
+            "--date=short",
+            "--no-color",
+        ],
+        cwd,
+        timeout_s,
+    )
+
+
 def file_at(cwd: Path, commit: str, path: str, timeout_s: float) -> str | None:
     """The file's text as `commit` has it; None if it isn't there or git failed."""
     done = _call(["show", f"{commit}:{path}"], cwd, timeout_s)

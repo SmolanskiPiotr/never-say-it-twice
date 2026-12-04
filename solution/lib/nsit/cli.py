@@ -54,6 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     _gate_options(replace)
 
     sub.add_parser("status", help="counts per kind and problems (the default)")
+    history = sub.add_parser("history", help="one rule's git history, with each change")
+    history.add_argument("id")
+    history.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
     sub.add_parser("doctor", help="look over the whole memory; proposes fixes, changes nothing")
     listing = sub.add_parser("list", help="one line per entry")
     listing.add_argument("--kind", type=str.lower, choices=KINDS)
@@ -93,6 +96,7 @@ COMMANDS = {
     "hook": runner.run,
     "trust": trust_command.run,
     "doctor": doctor_command.run,
+    "history": read_commands.history,
 }
 READS_STDIN = frozenset({"add", "replace", "hook"})
 

@@ -444,6 +444,32 @@ def check_timed_out(checks: Sequence[str], seconds: int) -> str:
     )
 
 
+def history(entry_id: str, path: str, limit: int) -> str:
+    return (
+        f"{PREFIX}: history of {entry_id} in {path}, newest first (at most {limit} commits; git "
+        "follows the rule's lines back through every change):\n\n"
+    )
+
+
+def history_withheld(count: int) -> str:
+    return (
+        f"\n({count} line(s) withheld: they look like they hold a secret. If one was ever "
+        "committed, treat it as leaked.)\n"
+    )
+
+
+def history_not_committed(entry_id: str) -> str:
+    return (
+        f"{PREFIX}: {entry_id} isn't a rule in the last commit (new, renamed, or in a file that "
+        "can't be read), so git has no history for it. `mem list` shows the rules; `mem doctor` "
+        "checks the files.\n"
+    )
+
+
+def history_unavailable(entry_id: str) -> str:
+    return f"{PREFIX}: git couldn't give the history of {entry_id}.\n"
+
+
 # --- mem doctor --------------------------------------------------------------------------------
 
 

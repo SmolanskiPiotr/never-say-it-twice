@@ -75,6 +75,7 @@ class Similar:
 class Git:
     timeout_s: int = 3
     history_scanned: int = 500  # main-line commits looked through to decide branch_merged
+    history_shown: int = 20  # commits `mem history` shows for one rule, newest first
 
 
 @dataclass(frozen=True)

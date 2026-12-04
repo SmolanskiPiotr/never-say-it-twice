@@ -145,6 +145,14 @@ def removed(rule_file: RuleFile, indexes: Sequence[int]) -> str:
     return rule_file.preamble + "".join(texts)
 
 
+def entry_lines(rule_file: RuleFile, index: int) -> tuple[int, int]:
+    """The 1-based first and last line of one block's entry (no comments or blank lines)."""
+    before = rule_file.preamble + "".join(b.text for b in rule_file.blocks[:index])
+    lead, entry, _ = _parts(rule_file.blocks[index].text)
+    first = len(before.splitlines()) + len(lead.splitlines()) + 1
+    return first, first + len(entry.splitlines()) - 1
+
+
 def header_count(text: str) -> int:
     """How many `[[entry]]` header lines the text has (for a file that can't be parsed)."""
     return sum(1 for line in text.splitlines(keepends=True) if HEADER.fullmatch(line))
