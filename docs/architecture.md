@@ -59,7 +59,7 @@ Local state lives in `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo
 - **model and validate:** the schema from the design notes. `validate` returns a list of problems and never raises on bad user data. Rejection is a value, not an exception.
 - **tomlread:** parses. Unknown fields are kept so they survive a rewrite.
 - **tomlwrite:** emits one `[[entry]]` block in canonical form: a fixed key order, one key per line, inline tables for `scope`/`trigger`/`expires`, arrays of inline tables for `rejected`, and timestamps as `YYYY-MM-DDTHH:MM:SSZ`. Rendering a parsed block gives back the same bytes.
-- **secrets:** built-in patterns, extra patterns from settings, an entropy rule that skips SHAs and UUIDs. It returns *which field* and *what kind*, never the matched value.
+- **secrets:** two tiers. Hard: built-in patterns, extra patterns from settings, and a random-string rule that skips SHAs, UUIDs and identifiers. Soft: secret words and secret-looking `NAME=value`, sent to Claude for review. It returns *which field*, *what kind* and the tier, never the matched value.
 - **match:** globs over repo-relative POSIX paths and regexes with a size cap on the text searched. It knows no programming language.
 - **expiry:** decides `date_after`, `branch_merged`, `anchor_gone` and `file_contains` from facts the adapter gathered. This keeps it pure and testable with faked git.
 - **select:** builds the session-start digest within the token budget (principles in full, one index line per task-scoped entry, notices) and picks the entries for a tool call. It skips entries already shown in this session.
@@ -102,7 +102,7 @@ Called by Claude (bare `mem`, on PATH through `bin/`), by the skills and by the 
 - Read-only: `status` (default), `doctor`, `show <id>`, `list [--kind] [--scope]`, `history <id>` (wraps `git log -L` over the entry's block), `match --path/--command` (what would fire, for debugging and tests).
 - Writes, only after the person accepts in the chat: `add`, `replace <id>`, `forget <id>`, `trust <check>`, `init`, `checkpoint`.
 - Writes take the entry as **TOML on stdin** (a heredoc). That avoids shell quoting and is the same format as the file. Provenance (`recorded_by`, `when_utc`) is filled in by `mem` from `git config user.name` and the clock, never by Claude. `said_by` comes from Claude, who knows who spoke.
-- Write pipeline: parse → secret gate → validate → similar check (refuse with "similar to `X`" unless `--different-because "…"` is given) → budget check → lock → block edit → atomic rename → re-validate → print the changed block and file path.
+- Write pipeline: parse → secret gate (hard: refuse; soft: refuse until `--secret-reviewed "<why>"` is given after Claude has reviewed the field) → validate → similar check (refuse with "similar to `X`" unless `--different-because "…"` is given) → budget check → lock → block edit → atomic rename → re-validate → print the changed block and file path.
 - Exit codes: 0 ok, 1 refused (with a reason Claude relays), 2 usage error, 3 internal error.
 
 ### Prompt layer
@@ -138,7 +138,8 @@ The internal deadline raises inside the wrapper, so a slow hook is handled the s
 | An entry fails validation | validate | listed in the digest and in `doctor` | the entry is skipped, others load |
 | Duplicate ids after a merge | validate | listed in the digest and in `doctor` | both are kept and shown; `doctor` proposes a merge |
 | A secret is found in `.memory/` | SessionStart scan, `doctor` | `systemMessage`: file, entry id, kind of secret, never the value | the entry is not loaded |
-| A write would store a secret | the write gate | `mem` exits 1; Claude says which field and what kind and offers to rephrase | nothing is written |
+| A write would store a secret | the write gate, hard tier | `mem` exits 1; Claude says which field and what kind and offers to rephrase | nothing is written |
+| A field mentions a secret word | the write gate, soft tier | `mem` exits 1; Claude reviews the field's meaning: a secret is handled as above, anything else is written with `--secret-reviewed` | nothing is written until the review |
 | Two writers at once | flock | nothing; the second waits | lock timeout → exit 1 "busy, try again" |
 | A crash mid-write | temp file + `os.replace` | nothing; the old file is intact | a leftover temp file is cleaned up by the next write |
 | A check script is new or changed | hash ≠ trust list | `systemMessage` with the path and `mem trust <check>` | the check is skipped, the rule still reminds |

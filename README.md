@@ -59,7 +59,7 @@ The trust list lives outside the repo on purpose: a cloned repo can't approve it
 ## Safety and privacy
 
 - **No network calls and no model calls.** The plugin's scripts never connect anywhere. All the thinking is done by your own Claude session.
-- **No secrets are kept.** Every write is scanned for secrets (known key formats, `NAME=value` lines with secret-looking names, long random strings). A match **refuses the write**, with no redacting and no override. Claude tells you which field looked like what kind of secret, without repeating the value.
+- **No secrets are kept.** Every write is scanned in two tiers. Known key formats and long random strings **refuse the write**, with no redacting and no override. Words like "password" or "token", or `NAME=value` with a secret-looking name, stop the write until Claude has read that field for its meaning. A password written in plain words, like `it is "adam111"`, is caught there, because no pattern can catch it. Claude tells you which field looked like what, never repeating the value.
 - **No background processes.** Every hook runs, finishes and exits, with a time limit.
 - **Fails open, loudly.** If a hook breaks or runs out of time, your work isn't blocked: memory is skipped for that call and you see a one-line `never-say-it-twice: …` notice. Only a rule you made a block can stop a tool call.
 
