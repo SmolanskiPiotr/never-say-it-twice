@@ -1,0 +1,38 @@
+# Handover
+
+Where the work stands, for the next session (on the Fedora machine). Read this, then [design-notes.md](design-notes.md).
+
+## Status (2026-12-04, UTC)
+
+- Brainstorming is **done**. Every agreed decision is in [design-notes.md](design-notes.md). Only "rule collisions between people" is deliberately left open.
+- No plugin code yet. `solution/` holds only `plugin.json`. `./check` fails on purpose: the README is still the challenge brief and `solution/` is empty.
+- Deadline: **9 Dec 2026, 09:00 CET**. `main` is scored as it stands then.
+
+## Next steps, in order
+
+1. **Set up the Fedora machine:** clone the repo, install Claude Code and sign in, and check that Python 3 is installed. For development only (the plugin itself needs nothing installed): `pytest`, `mypy`, `ruff`.
+2. **Check our assumptions about Claude Code against the docs.** During brainstorming the design leaned on hook behaviour that was described from memory, not checked:
+   - which hook events exist and what each receives (UserPromptSubmit, PreToolUse, PostToolUse, a failure event after a tool call, Stop, PreCompact, SessionStart, SessionEnd);
+   - whether PreToolUse and UserPromptSubmit can add context, and how PreToolUse denies a call;
+   - how a hook shows a message to the user (needed for "fail open, but loudly");
+   - hook timeouts in a plugin's hook config, the plugin root path variable, and whether plugins get a data folder of their own;
+   - how plugin commands and skills are named (`/principles`, `/gotchas`, `/mem`, `/mem-haiku`).
+
+   Docs: https://code.claude.com/docs/en/hooks, …/plugins/overview, …/plugins/manifest-reference.
+3. **Write `docs/architecture.md` before any code.** Components (pure core, hook and CLI adapters, prompt layer), data flow, and a failure-mode table: what breaks, how it's noticed, what the user sees. Known trouble spots: hook latency, `tomli_w` reformatting whole files (we need our own canonical writer), concurrent writes (lock plus atomic rename), and fail-open with a visible message.
+4. **Plan the steps:** stacked `<feature>/<NN>-<step>` branches, a `--no-ff` merge to `main` at the end of each feature. Get something worth scoring onto `main` early.
+5. One of the first steps is **a small fixture project** (no client code) for scenario tests and the demo video.
+
+## How the person works (preferences stated in the chat)
+
+- Python, never Node. Strict typing (`mypy --strict`).
+- Every timestamp stored in UTC, with `_utc` in its name.
+- No magic numbers: limits go in `.memory/settings.toml`.
+- No silent behaviour: say plainly when a rule needs a script, and link it; tell the user when the plugin fails; no background processes.
+- No redacting: refuse the write instead.
+- Brainstorm first, then plan, then code. Architecture is written down before development.
+- Commit only when asked. No pull requests. Never rebase, squash or force-push.
+
+## Still unclear
+
+- The demo video: the hackathon page says to record it on "the kit's practice app", but the kit's README says "a project of your own", and the kit includes no app. Worth asking in the hackathon Slack.

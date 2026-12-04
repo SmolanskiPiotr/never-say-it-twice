@@ -2,6 +2,8 @@
 
 A hackathon entry: a Claude Code plugin, built in `solution/`. `./try-plugin <folder>` tries it on another project; `./check` checks the repo before hand-in.
 
+Where the work stands and what comes next: `docs/handover.md`. Agreed design decisions: `docs/design-notes.md`. Read both before starting work.
+
 <work-log>
 <!-- DO NOT EDIT -->
 Keep a work log in `.worklog/` as you go. It is part of the hand-in.
