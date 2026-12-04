@@ -114,6 +114,29 @@ Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude 
 ### 8. Dev environment
 Development moves to a Fedora machine once planning is done. No WSL.
 
+## Failure policy (decided 2026-12-04)
+
+- **Architecture is written down before any code**, as `docs/architecture.md`, with a failure-mode section: for each part, what can go wrong, how it's detected and what the user sees.
+- **Fail open, but loudly.** A broken hook never blocks work; only a deliberate `block` rule does. Every failure is **reported to the user**: a short visible message from the hook (what failed, that memory was skipped for this call, "see `/mem doctor`"), shown once per session per kind of error, plus a line in a local error log in the state folder.
+- **No background processes.** No daemons, watchers or async hooks. Every hook runs synchronously, does its work and exits. Each hook has a timeout set in the plugin's hook config and a shorter internal deadline. The README says this.
+
+## Work style (agreed 2026-12-04)
+
+- Development is split into **atomic steps**; each step is one branch, committed and pushed.
+- **Branch names:** `<feature>/<NN>-<step>` in kebab-case (e.g. `store/01-model`, `store/02-canonical-writer`). Numbering keeps the order visible. There's no integration branch named after the feature: git can't have both `store` and `store/01-model`.
+- Steps are **stacked**: each step branches from the previous step's tip. At the end of a feature, its last step is merged into `main` with `--no-ff`. No pull requests. No rebasing, squashing or force-pushing (a hackathon rule too): mistakes are fixed with a new commit.
+- `main` is what gets scored at the deadline, so every feature is merged before then and `./check` passes on `main`.
+
+## Testing (agreed 2026-12-04)
+
+| Layer | What | When |
+|---|---|---|
+| Static | `mypy --strict`, `ruff` | every step |
+| Unit (pytest) | pure core: TOML round-trip is byte-identical; diffs stay minimal; secret corpus (must refuse / must allow); matchers; expiry with faked git; settings defaults and overrides; UTC validation | every step |
+| Hook contract | run the hook as a subprocess with recorded JSON payloads; check output and exit code, a time budget, and fail-open (injected exception: exits OK and shows a message) | every step |
+| Integration | a real temporary git repo for `branch_merged`, `anchor_gone`, renames, merges that produce duplicate ids | every step |
+| Scenarios | headless `claude -p` with the plugin on a small fixture project, one scripted scenario per scored job, assertions on `.memory/` | at the end of each feature (costs tokens) |
+
 ## Open: rule collisions between people
 
 Two developers can hold strong, opposite opinions about a Principle ("the Constitution"). The memory has to cope with:
