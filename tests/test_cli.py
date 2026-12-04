@@ -24,9 +24,10 @@ def test_missing_version_is_an_error(tmp_path: Path) -> None:
         cli.plugin_version(manifest)
 
 
-def test_no_arguments_is_a_usage_error(capsys: pytest.CaptureFixture[str]) -> None:
-    assert cli.main([]) == cli.EXIT_USAGE
-    assert "usage: mem" in capsys.readouterr().out
+def test_no_arguments_means_status(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # Outside a git repo, status is refused with a reason rather than a usage message.
+    assert cli.main([], cwd=tmp_path) == cli.EXIT_REFUSED
+    assert "not inside a git repository" in capsys.readouterr().err
 
 
 def test_bin_mem_runs_as_a_script() -> None:

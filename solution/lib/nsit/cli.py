@@ -4,16 +4,22 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+from typing import TextIO
 
-EXIT_OK = 0
-EXIT_REFUSED = 1
-EXIT_USAGE = 2
+from nsit import commands, init_command, read_commands
+from nsit.core.model import Kind
+
+EXIT_OK = commands.EXIT_OK
+EXIT_REFUSED = commands.EXIT_REFUSED
+EXIT_USAGE = commands.EXIT_USAGE
 EXIT_INTERNAL = 3
 
 # solution/lib/nsit/cli.py -> solution/
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 MANIFEST = PLUGIN_ROOT / ".claude-plugin" / "plugin.json"
+KINDS = [kind.value for kind in Kind]
 
 
 def plugin_version(manifest: Path = MANIFEST) -> str:
@@ -31,14 +37,72 @@ def build_parser() -> argparse.ArgumentParser:
         description="never-say-it-twice: a project memory for Claude Code.",
     )
     parser.add_argument("--version", action="store_true", help="print the plugin version")
+    sub = parser.add_subparsers(dest="command")
+
+    add = sub.add_parser("add", help="add an entry (TOML on stdin)")
+    add.add_argument("--kind", required=True, type=str.lower, choices=KINDS)
+    _gate_options(add)
+    add.add_argument(
+        "--different-because",
+        metavar="HOW",
+        help="add even though similar entries exist, saying how this one differs",
+    )
+
+    replace = sub.add_parser("replace", help="replace an entry with the same id (TOML on stdin)")
+    replace.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
+    _gate_options(replace)
+
+    sub.add_parser("status", help="counts per kind and problems (the default)")
+    listing = sub.add_parser("list", help="one line per entry")
+    listing.add_argument("--kind", type=str.lower, choices=KINDS)
+    listing.add_argument("--full", action="store_true", help="also why, who and when")
+    show = sub.add_parser("show", help="one entry exactly as stored")
+    show.add_argument("id")
+    sub.add_parser("init", help="set this repo up: .memory/, CLAUDE.md block, .gitattributes")
+
+    forget = sub.add_parser("forget", help="remove an entry")
+    forget.add_argument("id")
+    forget.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
     return parser
 
 
-def main(argv: list[str]) -> int:
+def _gate_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--secret-reviewed",
+        metavar="WHY",
+        help="after reading fields that mention secret words: why they hold no secret",
+    )
+
+
+COMMANDS = {
+    "add": commands.add,
+    "replace": commands.replace,
+    "forget": commands.forget,
+    "status": read_commands.status,
+    "list": read_commands.list_entries,
+    "show": read_commands.show,
+    "init": init_command.init,
+}
+READS_STDIN = frozenset({"add", "replace"})
+
+
+def main(
+    argv: list[str],
+    stdin: TextIO | None = None,
+    out: TextIO | None = None,
+    err: TextIO | None = None,
+    cwd: Path | None = None,
+) -> int:
+    out = out or sys.stdout
+    err = err or sys.stderr
+    if argv and argv[0].lower() in COMMANDS:
+        argv = [argv[0].lower(), *argv[1:]]  # "/mem Add" arrives as typed
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.version:
-        print(f"never-say-it-twice {plugin_version()}")
+        out.write(f"never-say-it-twice {plugin_version()}\n")
         return EXIT_OK
-    parser.print_usage()
-    return EXIT_USAGE
+    command = args.command or "status"  # plain `mem` (and `/mem`) shows the status
+    stdin_text = (stdin or sys.stdin).read() if command in READS_STDIN else ""
+    streams = commands.Streams(stdin_text, out, err)
+    return COMMANDS[command](args, streams, cwd or Path.cwd())

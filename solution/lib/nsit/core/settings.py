@@ -1,0 +1,191 @@
+"""Settings: built-in defaults, overridden by `.memory/settings.toml`.
+
+Every limit the plugin uses lives here; there are no magic numbers elsewhere. The file can only
+override values that exist. Each value keeps its default's type, and every number must be at
+least 1. Lists replace the default, except `secrets.extra_patterns`, which only ever adds to the
+built-in patterns.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+
+from nsit.core.problems import Problem
+
+
+@dataclass(frozen=True)
+class Limits:
+    id_max_chars: int = 60
+    text_max_chars: int = 200
+    why_max_chars: int = 300
+    source_max_chars: int = 200
+    name_max_chars: int = 80
+
+
+@dataclass(frozen=True)
+class Budgets:
+    """How many entries each kind may hold. Principles are always loaded, so they get few."""
+
+    principle: int = 10
+    decision: int = 40
+    convention: int = 40
+    gotcha: int = 40
+    tooling: int = 40
+    constraint: int = 40
+    # After an add, say how full the kind is once it holds at least this share of its budget.
+    near_full_percent: int = 80
+
+
+@dataclass(frozen=True)
+class SessionStart:
+    max_tokens: int = 1500
+    index_line_chars: int = 60
+
+
+@dataclass(frozen=True)
+class Deadlines:
+    """Internal deadline per hook, in milliseconds. Shorter than the timeouts in hooks.json."""
+
+    session_start_ms: int = 4000
+    user_prompt_submit_ms: int = 500
+    pre_tool_use_ms: int = 800
+    post_tool_use_ms: int = 800
+    post_tool_use_failure_ms: int = 500
+    stop_ms: int = 1000
+    pre_compact_ms: int = 1000
+
+
+@dataclass(frozen=True)
+class Checks:
+    timeout_s: int = 20
+
+
+@dataclass(frozen=True)
+class Similar:
+    """When a new entry counts as similar to an existing one in the same place."""
+
+    min_shared_words: int = 2
+    min_overlap_percent: int = 60  # of the shorter text's meaningful words
+
+
+@dataclass(frozen=True)
+class Git:
+    timeout_s: int = 3
+
+
+@dataclass(frozen=True)
+class Matching:
+    max_scan_bytes: int = 262144
+
+
+@dataclass(frozen=True)
+class Capture:
+    keywords: tuple[str, ...] = (
+        "never",
+        "always",
+        "from now on",
+        "don't",
+        "do not",
+        "because",
+        "remember",
+        "until",
+        "instead of",
+        "make sure",
+    )
+
+
+@dataclass(frozen=True)
+class Failures:
+    output_lines: int = 20
+
+
+@dataclass(frozen=True)
+class Enforce:
+    breaks_before_block_offer: int = 3
+
+
+@dataclass(frozen=True)
+class Stale:
+    unshown_sessions: int = 30
+
+
+@dataclass(frozen=True)
+class State:
+    session_retention_days: int = 7
+    lock_timeout_s: int = 5
+
+
+@dataclass(frozen=True)
+class Secrets:
+    extra_patterns: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Settings:
+    limits: Limits = field(default_factory=Limits)
+    budgets: Budgets = field(default_factory=Budgets)
+    session_start: SessionStart = field(default_factory=SessionStart)
+    deadlines: Deadlines = field(default_factory=Deadlines)
+    checks: Checks = field(default_factory=Checks)
+    git: Git = field(default_factory=Git)
+    similar: Similar = field(default_factory=Similar)
+    matching: Matching = field(default_factory=Matching)
+    capture: Capture = field(default_factory=Capture)
+    failures: Failures = field(default_factory=Failures)
+    enforce: Enforce = field(default_factory=Enforce)
+    stale: Stale = field(default_factory=Stale)
+    state: State = field(default_factory=State)
+    secrets: Secrets = field(default_factory=Secrets)
+
+
+SETTINGS_FILE = "settings.toml"
+
+
+def load(raw: Mapping[str, Any]) -> tuple[Settings, list[Problem]]:
+    """Merge parsed settings.toml over the defaults. Bad values are reported and ignored."""
+    problems: list[Problem] = []
+    merged = _merge(Settings(), raw, "", problems)
+    return merged, problems
+
+
+def _merge(default: Any, raw: Mapping[str, Any], path: str, problems: list[Problem]) -> Any:
+    known = {f.name: f for f in dataclasses.fields(default)}
+    changes: dict[str, Any] = {}
+    for key, value in raw.items():
+        where = f"{path}{key}"
+        if key not in known:
+            problems.append(_problem(where, "unknown setting"))
+            continue
+        current = getattr(default, key)
+        if dataclasses.is_dataclass(current):
+            if isinstance(value, dict):
+                changes[key] = _merge(current, value, f"{where}.", problems)
+            else:
+                problems.append(_problem(where, "must be a table"))
+            continue
+        accepted = _accept(current, value, where, problems)
+        if accepted is not None:
+            changes[key] = accepted
+    return dataclasses.replace(default, **changes)
+
+
+def _accept(current: object, value: object, where: str, problems: list[Problem]) -> object | None:
+    if isinstance(current, int):
+        # bool is an int in Python; a setting that is a number must not accept true/false.
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
+            return value
+        problems.append(_problem(where, "must be a whole number of at least 1"))
+        return None
+    if isinstance(current, tuple):
+        if isinstance(value, list) and all(isinstance(v, str) and v for v in value):
+            return tuple(value)
+        problems.append(_problem(where, "must be a list of non-empty strings"))
+        return None
+    problems.append(_problem(where, "cannot be set"))
+    return None
+
+
+def _problem(where: str, message: str) -> Problem:
+    return Problem(where=SETTINGS_FILE, field=where, message=message)

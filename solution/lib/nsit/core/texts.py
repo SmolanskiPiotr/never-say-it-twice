@@ -1,0 +1,157 @@
+"""Every sentence the plugin shows to Claude or to the person, in one place to review.
+
+Messages from `mem` are read by Claude, who acts on them and tells the person what happened, so
+they say plainly what was (not) written and what to do next. None of them ever includes a value
+that may be a secret: they name fields and kinds only.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Iterable, Sequence
+
+from nsit.core.model import Entry, Kind
+from nsit.core.problems import Problem
+from nsit.core.secrets import Finding
+
+PREFIX = "never-say-it-twice"
+NOTHING_WRITTEN = "Nothing was written."
+
+
+def _lines(items: Iterable[object]) -> str:
+    return "".join(f"  - {item}\n" for item in items)
+
+
+def secret_hard(findings: Sequence[Finding]) -> str:
+    return (
+        f"{PREFIX}: refused. {NOTHING_WRITTEN} These fields look like secrets:\n"
+        + _lines(findings)
+        + "Tell the person which field looked like what kind of secret, without repeating it. "
+        "Offer to rephrase without the value: say where the secret is kept instead "
+        '(for example "read from .env").\n'
+    )
+
+
+def secret_soft(findings: Sequence[Finding]) -> str:
+    return (
+        f"{PREFIX}: stopped. {NOTHING_WRITTEN} These fields mention secret words:\n"
+        + _lines(findings)
+        + "Read each field for its meaning.\n"
+        "- If it holds a secret (a password, key, token, PIN or any such value): don't write "
+        "it. Tell the person which field, never repeat the value, and offer to rephrase.\n"
+        "- If it only mentions one (where a secret is kept, a column or variable name): run "
+        'the same command again with --secret-reviewed "<why this is not a secret>".\n'
+    )
+
+
+def secret_reviewed(reason: str) -> str:
+    return f"{PREFIX}: secret words reviewed by Claude: {reason}\n"
+
+
+def invalid(problems: Sequence[Problem]) -> str:
+    return f"{PREFIX}: refused, the entry has problems. {NOTHING_WRITTEN}\n" + _lines(problems)
+
+
+def warnings(problems: Sequence[Problem]) -> str:
+    return f"{PREFIX}: written, with warnings:\n" + _lines(problems)
+
+
+def similar(entries: Sequence[Entry]) -> str:
+    listed = [f"{e.id} ({e.kind.file_name}): {e.text}" for e in entries]
+    return (
+        f"{PREFIX}: refused, similar to existing entries. {NOTHING_WRITTEN}\n"
+        + _lines(listed)
+        + "If the new rule replaces one of these, use `mem replace` with its id. If it is "
+        'really different, run the same command again with --different-because "<how>".\n'
+    )
+
+
+def budget_full(kind: Kind, count: int, budget: int) -> str:
+    return (
+        f"{PREFIX}: refused, {kind.file_name} is full ({count} of {budget}). "
+        f"{NOTHING_WRITTEN} Merge the new rule into an existing one (`mem replace`), or "
+        "retire one (`mem forget <id>`) first. The budget is in .memory/settings.toml.\n"
+    )
+
+
+def near_full(kind: Kind, count: int, budget: int) -> str:
+    return (
+        f"{PREFIX}: {kind.file_name} now holds {count} of {budget}. Tell the person: when it "
+        "is full, a new rule has to replace or retire an existing one.\n"
+    )
+
+
+def set_by_mem(fields: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: refused. {NOTHING_WRITTEN} Leave out {', '.join(fields)}: "
+        "mem fills them in itself (recorded_by from git config user.name, when_utc from the "
+        "clock).\n"
+    )
+
+
+def no_git_user() -> str:
+    return (
+        f"{PREFIX}: refused. {NOTHING_WRITTEN} git config user.name is not set, so the entry "
+        'can\'t record who accepted it. Ask the person to run: git config user.name "Their Name"\n'
+    )
+
+
+def not_in_repo(cwd: Path) -> str:
+    return f"{PREFIX}: refused. {NOTHING_WRITTEN} {cwd} is not inside a git repository.\n"
+
+
+def busy() -> str:
+    return f"{PREFIX}: busy: another session is writing to .memory/. {NOTHING_WRITTEN} Try again.\n"
+
+
+def bad_input(reason: str) -> str:
+    return f"{PREFIX}: {reason}\n"
+
+
+def not_found(entry_id: str) -> str:
+    return f"{PREFIX}: refused. {NOTHING_WRITTEN} No entry has the id {entry_id}.\n"
+
+
+def ambiguous(entry_id: str, kinds: Sequence[Kind]) -> str:
+    files = ", ".join(k.file_name for k in kinds)
+    return (
+        f"{PREFIX}: refused. {NOTHING_WRITTEN} The id {entry_id} is in more than one file "
+        f"({files}); say which with --kind.\n"
+    )
+
+
+def settings_problems(problems: Sequence[Problem]) -> str:
+    return f"{PREFIX}: .memory/settings.toml has problems; defaults are used for these:\n" + (
+        _lines(problems)
+    )
+
+
+def not_set_up() -> str:
+    return f"{PREFIX}: this repo has no .memory/ yet. To set it up, run: mem init\n"
+
+
+def status(where: str, rows: Sequence[tuple[str, int, int]], problems: Sequence[Problem]) -> str:
+    width = max(len(name) for name, _, _ in rows)
+    table = "".join(f"  {name:<{width}}  {count} of {budget}\n" for name, count, budget in rows)
+    text = f"{PREFIX}: memory in {where}\n{table}"
+    if problems:
+        text += "Problems (entries with errors are not used):\n" + _lines(problems)
+    else:
+        text += "No problems found.\n"
+    return text
+
+
+def init_report(actions: Sequence[tuple[str, str]]) -> str:
+    return f"{PREFIX}: mem init\n" + "".join(f"  {path}: {what}\n" for path, what in actions)
+
+
+def added(path: str) -> str:
+    return f"{PREFIX}: added to {path}:\n\n"
+
+
+def replaced(path: str) -> str:
+    return f"{PREFIX}: replaced in {path}:\n\n"
+
+
+def forgotten(entry_id: str, path: str) -> str:
+    return f"{PREFIX}: removed {entry_id} from {path}. git keeps its history.\n"

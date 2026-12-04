@@ -1,0 +1,175 @@
+"""The rule files in `.memory/`: reading them, and changing one entry at a time.
+
+Every change follows the same steps (docs/architecture.md, "Store"):
+1. take the lock on `.memory/.lock`;
+2. re-read the file *under the lock*, so another session's write is never lost;
+3. edit one block of text (core/blocks.py), leaving every other byte as it was;
+4. write the new text atomically;
+5. read it back and check it. If the file doesn't split, or the entry doesn't read back exactly
+   as intended, the original bytes are put back and the change is refused.
+
+This module doesn't scan for secrets or check similarity and budgets: `mem` does that before
+calling it. It assumes the Entry it is given has already passed validation.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from nsit.core import blocks
+from nsit.core.blocks import RuleFile
+from nsit.core.model import Entry, Kind
+from nsit.core.problems import Problem
+from nsit.core.settings import Settings
+from nsit.core.tomlwrite import render_entry
+from nsit.core.validate import check_kind, parse_entry
+from nsit.io.files import atomic_write, locked, read_text, remove_stale_temps
+
+MEMORY_DIR = ".memory"
+LOCK_NAME = ".lock"
+
+
+@dataclass(frozen=True)
+class KindFile:
+    kind: Kind
+    path: Path
+    entries: tuple[Entry, ...]  # the usable entries; ones with errors are left out
+    problems: tuple[Problem, ...]
+
+
+@dataclass(frozen=True)
+class EditResult:
+    ok: bool
+    path: Path
+    block: str  # the block as written ("" for a removal or a refusal)
+    problems: tuple[Problem, ...] = ()
+
+
+# An edit takes the file as it is now and returns its new text, or None and the reasons why not.
+Change = Callable[[RuleFile], "tuple[str | None, list[Problem]]"]
+
+
+class Store:
+    def __init__(self, repo_root: Path, settings: Settings) -> None:
+        self.dir = repo_root / MEMORY_DIR
+        self.settings = settings
+
+    def path(self, kind: Kind) -> Path:
+        return self.dir / kind.file_name
+
+    # --- reading: no lock needed, since every write replaces a file in one step ----------------
+
+    def load(self, kind: Kind) -> KindFile:
+        path = self.path(kind)
+        rule_file, problems = blocks.split(read_text(path), kind.file_name)
+        if rule_file is None:
+            return KindFile(kind, path, (), tuple(problems))
+        entries = []
+        for block in rule_file.blocks:
+            entry, entry_problems = parse_entry(kind, block.raw, self.settings)
+            problems.extend(entry_problems)
+            if entry is not None:
+                entries.append(entry)
+        problems.extend(check_kind(kind, entries, self.settings))
+        return KindFile(kind, path, tuple(entries), tuple(problems))
+
+    def load_all(self) -> list[KindFile]:
+        return [self.load(kind) for kind in Kind]
+
+    def block_text(self, kind: Kind, entry_id: str) -> str | None:
+        """The entry's text exactly as stored in its file (comments and formatting included)."""
+        rule_file, _ = blocks.split(read_text(self.path(kind)), kind.file_name)
+        if rule_file is None:
+            return None
+        found = blocks.find(rule_file, entry_id)
+        return rule_file.blocks[found[0]].text if len(found) == 1 else None
+
+    # --- changing one entry --------------------------------------------------------------------
+
+    def add(self, entry: Entry) -> EditResult:
+        block = render_entry(entry)
+
+        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem]]:
+            if blocks.find(rule_file, entry.id):
+                return None, [_problem(entry, f"already exists in {entry.kind.file_name}")]
+            return blocks.appended(rule_file, block), []
+
+        return self._edit(entry.kind, change, entry.id, entry, block)
+
+    def replace(self, entry: Entry) -> EditResult:
+        block = render_entry(entry)
+
+        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem]]:
+            found = blocks.find(rule_file, entry.id)
+            if len(found) != 1:
+                return None, [_not_one(entry.id, entry.kind, len(found))]
+            return blocks.replaced(rule_file, found[0], block), []
+
+        return self._edit(entry.kind, change, entry.id, entry, block)
+
+    def remove(self, kind: Kind, entry_id: str) -> EditResult:
+        def change(rule_file: RuleFile) -> tuple[str | None, list[Problem]]:
+            found = blocks.find(rule_file, entry_id)
+            if len(found) != 1:
+                return None, [_not_one(entry_id, kind, len(found))]
+            return blocks.removed(rule_file, found[0]), []
+
+        return self._edit(kind, change, entry_id, None, "")
+
+    def _edit(
+        self, kind: Kind, change: Change, entry_id: str, expected: Entry | None, block: str
+    ) -> EditResult:
+        path = self.path(kind)
+        self.dir.mkdir(parents=True, exist_ok=True)
+        with locked(self.dir / LOCK_NAME, self.settings.state.lock_timeout_s):
+            remove_stale_temps(path)
+            existed = path.exists()
+            original = read_text(path)
+            rule_file, problems = blocks.split(original, kind.file_name)
+            if rule_file is None:
+                return EditResult(False, path, "", tuple(problems))
+            new_text, problems = change(rule_file)
+            if new_text is None:
+                return EditResult(False, path, "", tuple(problems))
+            atomic_write(path, new_text)
+            problems = self._read_back(kind, path, entry_id, expected)
+            if problems:
+                _restore(path, original, existed)
+                return EditResult(False, path, "", tuple(problems))
+        return EditResult(True, path, block)
+
+    def _read_back(
+        self, kind: Kind, path: Path, entry_id: str, expected: Entry | None
+    ) -> list[Problem]:
+        """Check the file as it is now on disk. An empty list means the write is good."""
+        rule_file, problems = blocks.split(read_text(path), kind.file_name)
+        if rule_file is None:
+            return problems
+        found = blocks.find(rule_file, entry_id)
+        if expected is None:
+            return [_not_one(entry_id, kind, len(found))] if found else []
+        if len(found) != 1:
+            return [_not_one(entry_id, kind, len(found))]
+        entry, problems = parse_entry(kind, rule_file.blocks[found[0]].raw, self.settings)
+        if entry != expected:
+            return [*problems, _problem(expected, "did not read back as written")]
+        return []
+
+
+def _restore(path: Path, original: str, existed: bool) -> None:
+    if existed:
+        atomic_write(path, original)
+    else:
+        path.unlink()
+
+
+def _problem(entry: Entry, message: str) -> Problem:
+    return Problem(entry.id, "id", message)
+
+
+def _not_one(entry_id: str, kind: Kind, count: int) -> Problem:
+    if count == 0:
+        return Problem(entry_id, "id", f"is not in {kind.file_name}")
+    return Problem(entry_id, "id", f"appears {count} times in {kind.file_name}; see /mem doctor")
