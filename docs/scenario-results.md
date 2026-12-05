@@ -57,3 +57,7 @@ No proposals and an empty ledger on all four. In Python and Node, Claude also fi
 3. **Two gaps, both about failures the sweep never sees:**
    - a pipe with no printed exit code (Node A);
    - **a failure Claude only reports**, with nothing run after it in the turn (D, both stacks). That's common: the person asked "do the tests pass?", and Claude answers. This one is new.
+
+## After the R&D
+
+The reported-only gap (D) was tested with three options over 66 runs ([rnd/lone-failures.md](rnd/lone-failures.md)). None paid off: the best caught one flake in 15 failing runs, and in one of its three asks it called a real bug flaky. It stays a documented limit (README).

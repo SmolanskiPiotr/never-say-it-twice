@@ -87,6 +87,7 @@ Some quirks bite only sometimes: two build steps race and one wins three times i
 
 - Each sighting adds `flake_weight` (5) to its score. Each clean run of a matching command takes 1 away. Piped commands never count as clean, because their exit code is the last command's. With the defaults, a failure rarer than about 1 run in 6 fades away by itself, while a 1-in-4 race reaches the threshold at about its 4th sighting. Nothing ages by date: a month without runs changes nothing.
 - At `raise_at` (10), Claude asks you once whether to look into it now. If you say no, it starts over, and has to climb twice as high before you're asked again. You're asked at most one such question per session.
+- A flaky failure reaches the ledger when Claude reruns the command in the same turn, which it usually does. A failure that is only reported ("do the tests pass?" → "no") and never rerun in that turn isn't noted. Telling Claude "that test is flaky" works as with any rule. Tested in [docs/rnd/lone-failures.md](docs/rnd/lone-failures.md).
 - At most `kept` (20) suspicions are kept; when the ledger is full, the lowest score is dropped. `questions = "off"` keeps the ledger but never asks. `mem suspicions` lists them, and `/mem` shows how many there are.
 
 ```toml

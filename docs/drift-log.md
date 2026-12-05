@@ -215,3 +215,8 @@ Template:
 - Planned: a scenario runner kept in the repo and a run on four stacks. Done: `scripts/scenarios/` (run, all, prompts, summarise), 34 sessions. Results: [scenario-results.md](scenario-results.md).
 - Found: learning, recall and stated rules work on Python, Node, Rust and Godot, with no false positives. A **new gap**: a failure with nothing run after it in the same turn (Claude reports it and stops) is dropped at Stop, so a flaky test that fails once per session never reaches the ledger. Also, again, a pipe with no printed code.
 - Possible impact: the person decides how to handle reported-only failures before the merge.
+
+## R&D: failures with nothing run after them — 2026-12-05 19:40 UTC
+- Not planned: the person asked for R&D on the reported-only gap the stack scenarios found ("Yes, run R&D").
+- Done: three prototype options (ask, ask2, keep) on `rnd/lone-failures` (not for merge), 66 headless runs on Python, Node and Rust, and two new scenarios kept in the runner (E: a real failure reported, then fixed; F: a flaky failure reported, then other work). Write-up: [rnd/lone-failures.md](rnd/lone-failures.md).
+- Result: no option paid off. The best (ask2) caught 1 flake in 15 failing runs, about what doing nothing caught, and called a real bug flaky once. Left as a documented limit in the README.
