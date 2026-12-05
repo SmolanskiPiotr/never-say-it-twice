@@ -21,6 +21,27 @@ from nsit.core.secrets import Scanner
 from nsit.core.settings import Failures
 
 EXIT_LINE = re.compile(r"^Exit code (\d+)$")
+# A line a command printed with its own exit code, as Claude often adds: `EXIT: 1`,
+# `BUILD EXIT=2`, `exit code: 127`, `TEST_EXIT=1`. A command that ends in `; echo $?` or pipes
+# into `tail` exits 0 whatever happened, so this line is the only sign it failed
+# (docs/rnd/masked-exit-codes.md).
+PRINTED_CODE = re.compile(
+    r"(?im)^\W*[a-z_ ]*(?:exit(?:[ _]?code|[ _]?status)?|rc|status)\W{0,3}[:=]?\s*(\d+)\s*$"
+)
+
+
+PRINTS_CODE = re.compile(r"\$\?|PIPESTATUS")  # the command echoes an exit code itself
+
+
+def printed_exit_code(output: str, command: str) -> int | None:
+    """The first non-zero exit code `command` printed itself, or None. Only read when the
+    command echoes `$?` or `${PIPESTATUS[…]}`, so `Status: 404` from a tool is never a code."""
+    if not PRINTS_CODE.search(command):
+        return None
+    for found in PRINTED_CODE.findall(output):
+        if int(found) != 0:
+            return int(found)
+    return None
 
 
 def parse_error(error: str) -> tuple[int | None, list[str]]:
@@ -60,6 +81,27 @@ class Recorder:
         if self.scanner.scan_text(command, "command"):
             return None
         exit_code, lines = parse_error(error)
+        return self._record(command, exit_code, lines, prompt_id, now_utc)
+
+    def printed(
+        self, command: str, output: str, prompt_id: str | None, now_utc: datetime
+    ) -> dict[str, Any] | None:
+        """A failure record for a command the shell called a success but that printed a
+        non-zero exit code itself; None if it printed none (or may hold a secret)."""
+        code = printed_exit_code(output, command)
+        if code is None or self.scanner.scan_text(command, "command"):
+            return None
+        record = self._record(command, code, output.splitlines(), prompt_id, now_utc)
+        return {**record, "printed_code": True}
+
+    def _record(
+        self,
+        command: str,
+        exit_code: int | None,
+        lines: Sequence[str],
+        prompt_id: str | None,
+        now_utc: datetime,
+    ) -> dict[str, Any]:
         output, withheld = self.clean_output(lines)
         return {
             "prompt_id": prompt_id,

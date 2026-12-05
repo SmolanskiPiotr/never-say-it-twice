@@ -130,6 +130,8 @@ Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude 
 - **Sweep levels (agreed 2026-12-05):** how hard Stop looks for gotchas is a setting, `[gotchas] sweep`: `failures` (the default and the cheapest), `long_turns`, `all_turns`. Someone on a large plan may value accuracy over tokens; the default stays quiet. Even at `all_turns` the question is never "find something" (asked that, a model finds something, and the memory fills with noise). It asks only about a cause Claude **confirmed** this turn: something behaved unlike what it expected, it found out why, and the why is in the environment and will still be there next time. It must name the evidence; a guess or a cause it didn't confirm is a "no", "none" is the expected answer on most turns, and at most one proposal per turn. Levels are counted by tool calls, never by file types, so they hold beyond .NET.
 - **False positives are tested like catches (the person's note, 2026-12-05):** scenarios with nothing to keep must end with nothing proposed and no busy work.
 
+- **Commands that hide their exit code (decided 2026-12-05 after R&D):** a command that echoes its own exit code and prints a non-zero one is a failure, whatever the shell said. Chosen over a PreToolUse note (no measured effect) and refusing such commands (saw everything, but about +50% turns and a third of refusals hit ordinary exploration). See [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md).
+
 ### 8. Dev environment
 Development moves to a Fedora machine once planning is done. No WSL.
 

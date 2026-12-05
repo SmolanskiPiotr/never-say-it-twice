@@ -77,6 +77,10 @@ long_turn_tool_calls = 10  # for long_turns
 
 The higher levels suit people who'd rather spend tokens than miss a quirk. They don't make Claude hunt: at every level the question is "did you **confirm** a lasting cause this turn, and what's the evidence?", "no" is the expected answer, a guess counts as no, and Claude is told not to investigate just to answer. When the answer is yes, you still see a proposal and decide, as with every rule. The person-facing side is the same at every level: nothing is recorded without your yes.
 
+### Commands that hide their exit code
+
+Claude often runs a build as `./build.sh; echo "EXIT: $?"` or pipes it into `tail`. Either way the shell reports success, so a failed build would never reach the plugin. When a command echoes its own exit code (`$?` or `${PIPESTATUS[…]}`) and that code isn't 0, the plugin treats it as the failure it was. A pipe that prints no code stays invisible, and the `CLAUDE.md` block asks Claude to run builds and tests as plain commands. The measurements behind this are in [docs/rnd/masked-exit-codes.md](docs/rnd/masked-exit-codes.md): it raised the failures seen in headless runs from about 25% to 60%.
+
 ### Failures that come and go
 
 Some quirks bite only sometimes: two build steps race and one wins three times in four. One failure that passes on a rerun is almost always noise, so the plugin doesn't ask you about it. When Claude thinks a failure has a lasting cause but only shows some of the time, it notes a *suspicion* in a small ledger on your machine (`mem suspect`), without asking. Nothing is shared, and nothing goes into `.memory/`.

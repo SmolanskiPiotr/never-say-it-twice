@@ -329,6 +329,8 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
     for r in records:
         code = r.get("exit_code")
         text += f"- `{r.get('command')}`" + (f" (exit {code})" if code is not None else "")
+        if r.get("printed_code"):
+            text += " (the shell said it succeeded, but the command printed this exit code)"
         output = list(r.get("output") or [])[-output_lines:]
         if output:
             text += ", ending: " + " / ".join(output)
