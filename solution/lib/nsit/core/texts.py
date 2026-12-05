@@ -321,6 +321,15 @@ def replaced(path: str) -> str:
     return f"{PREFIX}: replaced in {path}:\n\n"
 
 
+def kept_source(entry_id: str, source: str) -> str:
+    return (
+        f'{PREFIX}: kept {entry_id}\'s source ("{source}"): a widening or a corrected detail '
+        "keeps what was said when the rule was agreed. If the person changed their mind about "
+        "part of the rule (it no longer holds), that is a change: run `mem replace` again "
+        "without --widened.\n"
+    )
+
+
 def rejected_look_alikes(entry_id: str, positions: Sequence[str]) -> str:
     return (
         f"{PREFIX}: the new rule looks like positions {entry_id} set aside before, still listed "

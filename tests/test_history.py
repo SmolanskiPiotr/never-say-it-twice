@@ -12,7 +12,7 @@ import pytest
 
 from nsit import cli
 from nsit.core import tomlread
-from nsit.core.history import look_alikes, merged, same_position, superseded
+from nsit.core.history import look_alikes, merged, same_position, superseded, widened
 from nsit.core.model import Entry, Kind, Rejected
 from nsit.core.settings import Settings
 from nsit.core.validate import parse_entry
@@ -268,3 +268,44 @@ def test_mem_replace_widened_keeps_earlier_history(repo: Path) -> None:
     entry = stored(repo)
     assert entry["flips"] == 1
     assert [r["text"] for r in entry["rejected"]] == [SPACES]
+
+
+def test_widened_keeps_the_stored_source() -> None:
+    # node-loop-3.md, Bug 1: a widening replaced the person's words with a note about the change
+    old = make(SPACES, START)
+    new = make("Indent with four spaces, and wrap at 120.", START + DAY, source="wrap added")
+    stored_entry = widened(old, new)
+    assert stored_entry.source == "said in review"
+    assert stored_entry.text == new.text
+    assert stored_entry.flips == 0
+    assert stored_entry.rejected == ()
+
+
+def test_mem_replace_widened_keeps_the_source_and_says_so(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wider = "Indent with four spaces, and wrap at 120."
+    rule = RULE.format(text=wider, why="A, B.").replace("said in review", "the macro was retired")
+    code, out, err = mem(repo, "replace", "--widened", stdin=rule)
+    assert code == 0, err
+    entry = stored(repo)
+    assert entry["text"] == wider
+    assert entry["source"] == "said in review"
+    assert "kept indent's source" in out
+    assert "without --widened" in out
+
+
+def test_mem_replace_widened_with_the_same_source_says_nothing_about_it(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wider = "Indent with four spaces, and wrap at 120."
+    code, out, err = mem(repo, "replace", "--widened", stdin=RULE.format(text=wider, why="A, B."))
+    assert code == 0, err
+    assert "kept indent's source" not in out
+
+
+def test_a_plain_mem_replace_still_takes_the_new_source(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    rule = RULE.format(text=TABS, why="B.").replace("said in review", "we switched")
+    code, out, err = mem(repo, "replace", stdin=rule)
+    assert code == 0, err
+    assert stored(repo)["source"] == "we switched"
+    assert "kept indent's source" not in out

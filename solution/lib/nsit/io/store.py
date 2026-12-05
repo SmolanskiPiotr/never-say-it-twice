@@ -139,8 +139,9 @@ class Store:
         text joins `rejected` and `flips` goes up when the text changes. With `absorbed` (a
         merge), the old text isn't rejected and the absorbed rules' history carries over;
         removing them is the caller's step. `widened` (the new text still says all the old one
-        did) is a merge of nothing: no rejected position, no flip. The stored entry is read
-        under the lock, so a change made meanwhile by another session isn't lost."""
+        did) is a merge of nothing: no rejected position, no flip, and the stored `source` kept.
+        The stored entry is read under the lock, so a change made meanwhile by another session
+        isn't lost."""
 
         replaced: list[Entry] = []
 
@@ -152,8 +153,10 @@ class Store:
             replaced.extend([old] if old is not None else [])
             if old is None:
                 new = entry
-            elif absorbed or widened:
+            elif absorbed:
                 new = history.merged(old, entry, absorbed)
+            elif widened:
+                new = history.widened(old, entry)
             else:
                 new = history.superseded(old, entry)
             return blocks.replaced(rule_file, found[0], render_entry(new)), [], new

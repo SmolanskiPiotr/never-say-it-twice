@@ -115,7 +115,17 @@ def test_the_mem_skill_files_a_corrected_detail_as_no_change_of_mind() -> None:
     bullet = bullet[: bullet.index("\n- **", 1)]
     assert "fixes a wrong detail" in bullet
     assert "mem replace --widened" in bullet
-    assert "Keep `source`" in bullet
+    assert "keeps the stored `source`" in bullet
+
+
+def test_the_mem_skill_files_a_part_that_no_longer_holds_as_a_change() -> None:
+    """A whole-kroner clause the person called dead was filed with --widened, so the dropped
+    position left no rejected record (docs/trials/node-loop-3.md, Bug 1)."""
+    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
+    bullet = text[text.index("- **Widening or correcting a rule**") :]
+    bullet = bullet[: bullet.index("\n- **", 1)]
+    assert "no longer holds" in bullet
+    assert "plain\n  `mem replace`" in bullet or "plain `mem replace`" in bullet
 
 
 def test_the_mem_skill_is_used_for_questions_about_the_rules() -> None:

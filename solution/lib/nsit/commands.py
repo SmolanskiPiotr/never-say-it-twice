@@ -176,6 +176,8 @@ def _replace(
         return EXIT_REFUSED
     _check_anchors(entry, ctx, io)
     old = result.previous
+    if widened and old is not None and entry.source != old.source:
+        io.out.write("\n" + texts.kept_source(entry.id, old.source))
     alike = history.look_alikes(old, result.entry, ctx.settings.similar) if old else []
     if alike:
         io.out.write("\n" + texts.rejected_look_alikes(entry.id, [p.text for p in alike]))

@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, trial loop run 3): branch `trials/11-node-loop-3`, not merged
+
+- **Plugin 0.15.1 on the branch** (main is 0.15.0). The Node loop trial, run 3 ([trials/node-loop-3.md](trials/node-loop-3.md)): 13 Sonnet sessions, $1.86, one low bug, fixed with tests and rerun with Sonnet on a clone. 0.15.0's three changes held with Sonnet (checks after Bash writes, `mem list` for rules questions, `--widened` for a wrong detail). `mem replace --widened` now keeps `source`, and the skill says a part that no longer holds is a change, not a correction. The supervising session merges after its rules check.
+
 ## Status (2026-12-05, trial loop run 2): branch `trials/10-java-loop-2`, not merged
 
 - **Plugin 0.15.0 on the branch** (main is 0.14.0). The Java loop trial, run 2 ([trials/java-loop-2.md](trials/java-loop-2.md)): 18 Sonnet sessions, $2.23, three bugs, all fixed with tests and replayed on a clone. Check scripts run on files written through Bash; the digest says how many path rules it leaves out and to answer questions with `mem list`; `--widened` also covers a corrected detail. Sonnet picked `--widened` and a command trigger for a gotcha on its own. The supervising session merges after its rules check.

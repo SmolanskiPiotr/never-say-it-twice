@@ -9,8 +9,8 @@ So the list grows with the number of distinct alternatives, never with the numbe
 and a high `flips` count shows a contested topic.
 
 A merge (`mem replace --merged-from`) or a widening (`--widened`: the new text still says all the
-old one did, and more, or fixes a wrong detail such as an example) is not a change of mind: see
-`merged`.
+old one did, and more, or fixes a detail that was wrong from the start, such as an example) is
+not a change of mind: see `merged` and `widened`. A widening also keeps the stored `source`.
 """
 
 from __future__ import annotations
@@ -55,6 +55,14 @@ def merged(old: Entry, new: Entry, absorbed: Iterable[Entry]) -> Entry:
     kept = tuple(p for p in positions if not same_position(p.text, new.text))
     flips = old.flips + sum(rule.flips for rule in taken)
     return dataclasses.replace(new, rejected=kept, flips=flips)
+
+
+def widened(old: Entry, new: Entry) -> Entry:
+    """`new` as it should be stored when it widens or corrects `old` (`mem replace --widened`):
+    a merge of nothing, keeping `old.source`. The rule's position stands, so what the person said
+    when it was agreed stands too; a new `source` there usually describes a change of mind
+    instead (docs/trials/node-loop-3.md, Bug 1)."""
+    return dataclasses.replace(merged(old, new, ()), source=old.source)
 
 
 def look_alikes(old: Entry, new: Entry, limits: Similar) -> list[Rejected]:
