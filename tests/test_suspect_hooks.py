@@ -73,7 +73,7 @@ def test_an_identical_rerun_that_passes_asks_about_the_ledger(repo: Path) -> Non
     failed(repo)
     passed(repo)
     reason = stop(repo)
-    assert "passed when run again unchanged, with no file edited in between" in reason
+    assert "passed when run again unchanged, with nothing else run or edited in between" in reason
     assert "`mem suspect`, without asking the person" in reason
     assert "mem suspect <<'EOF'\nid = " in reason  # the format, so no guessing
 
@@ -82,6 +82,24 @@ def test_an_edit_in_between_is_a_fix_not_a_flake(repo: Path) -> None:
     failed(repo)
     edited(repo)
     passed(repo)
+    reason = stop(repo)
+    assert "passed when run again unchanged" not in reason
+    assert "mem suspect" not in reason
+
+
+@pytest.mark.parametrize(
+    "between",
+    [
+        "npm run gen",  # wrote only ignored files, which no fingerprint of the code shows
+        "cp site.env.example site.env",
+        "export API_TOKEN=" + "abc123def456ghi",  # may hold a secret: not shown, but it ran
+    ],
+)
+def test_a_command_in_between_may_be_the_fix(repo: Path, between: str) -> None:
+    # Node light-start trial, Bug 1: the generator, then the identical rerun.
+    failed(repo, "npm test")
+    passed(repo, between)
+    passed(repo, "npm test")
     reason = stop(repo)
     assert "passed when run again unchanged" not in reason
     assert "mem suspect" not in reason

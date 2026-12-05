@@ -256,6 +256,24 @@ def test_a_failure_with_what_worked_after_it_is_swept_once(repo: Path, tmp_path:
     assert records(tmp_path) == []
 
 
+def test_a_fix_naming_a_file_with_a_secret_word_is_still_shown(repo: Path) -> None:
+    # Node light-start trial, Bug 2: "tokens" in gen-tokens.js hid the fix from the sweep.
+    failed(repo, tool_input={"command": "node --test"})
+    worked(repo, "node scripts/gen-tokens.js && node --test")
+    reason = stop(repo)["reason"]
+    assert "then these ran successfully: `node scripts/gen-tokens.js && node --test`" in reason
+
+
+def test_the_sweep_says_when_not_to_use_note(repo: Path) -> None:
+    # Node light-start trial, Bug 3: a rule matching only a wrong command was made a note.
+    failed(repo)
+    worked(repo)
+    reason = stop(repo)["reason"]
+    assert 'add `strength = "note"`' in reason
+    assert "matches only a form that is never right" in reason
+    assert "leave `strength` out" in reason
+
+
 def test_a_failure_nothing_fixed_is_dropped_without_asking(repo: Path, tmp_path: Path) -> None:
     failed(repo)
     assert stop(repo) == {}

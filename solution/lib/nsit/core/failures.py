@@ -136,9 +136,10 @@ class Recorder:
     def followed(
         self, records: Sequence[dict[str, Any]], prompt_id: str | None, command: str
     ) -> list[dict[str, Any]]:
-        """The records with a successful `command` noted after each failure of the same turn."""
+        """The records with a successful `command` noted after each failure of the same turn.
+        One that may hold a secret isn't shown, but it still ran: a later rerun proves nothing."""
         if self.scanner.scan_text(command, "command"):
-            return list(records)
+            return self.edited(records, prompt_id)
         shown = _cut(command, self.limits.command_max_chars)
         return [self._noted(r, prompt_id, shown) for r in records]
 
@@ -146,13 +147,18 @@ class Recorder:
         after = list(r.get("after") or [])
         if r.get("prompt_id") != prompt_id or len(after) >= self.limits.commands_after:
             return r
-        if bare(shown) == bare(str(r.get("command"))) and not r.get("edited_after"):
-            r = {**r, "rerun_passed": True}  # the same command, nothing changed: intermittent?
+        # Run again straight away, with nothing run or edited in between: intermittent? Any
+        # command in between may have been the fix, even one that only wrote ignored files
+        # (`npm run gen`, `cp .env.example .env`), which git can't show (node-light.md, Bug 1).
+        rerun = bare(shown) == bare(str(r.get("command")))
+        if rerun and not after and not r.get("edited_after"):
+            r = {**r, "rerun_passed": True}
         return r if shown in after else {**r, "after": [*after, shown]}
 
     @staticmethod
     def edited(records: Sequence[dict[str, Any]], prompt_id: str | None) -> list[dict[str, Any]]:
-        """A file was changed this turn: a later identical rerun proves nothing by itself."""
+        """Something may have changed this turn (a file edited, a command we can't show ran): a
+        later identical rerun proves nothing by itself."""
         return [
             {**r, "edited_after": True} if r.get("prompt_id") == prompt_id else r for r in records
         ]

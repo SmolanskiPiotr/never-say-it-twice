@@ -376,3 +376,27 @@ Template:
   - "don't" stays a keyword. Its one false hit was a reply declining a proposal, and it is the usual way a "don't do X" rule is said.
   - Claude saying "warn" for a strength (s12) is Sonnet's wording; the plugin's offer text lists the real strengths.
 - Version 0.13.0 (a new schema field), raised at the merge. At the merge, the skill's new "what are the rules for X" paragraph was moved out of the middle of the subcommand list, where it split the bullets.
+
+## trials/08-node-fixes (Node light-start trial: its bugs) — 2026-12-05
+- Not in the plan: the supervising session asked for the Node trial with a light store ([trials/node-light.md](trials/node-light.md)) and for every bug it found to be fixed before handing back.
+- **Bug 1: a fix with git-ignored output looked like "nothing changed".** A missing setup step (`npm run gen` writing `src/generated/`, `cp site.env.example site.env`, and so `npm install`, a venv, a configure step) run as its own command made the rerun read "passed when run again unchanged". Both failures also became same-code flake suspicions. The sittings missed it only because Claude chained fix and rerun; a replay showed it.
+  - In the turn (`core/failures.Recorder._noted`), a rerun is "unchanged" only when nothing else ran successfully in between and nothing was edited. A command that may hold a secret isn't shown, but it still counts as having run.
+  - Across turns, `io/git.code_fingerprint` also hashes the **names** of ignored files and folders (`git ls-files -o -i --exclude-standard --directory`, outside `.memory/`), not their contents.
+  - A watched command (one in `failed_runs.json`) is fingerprinted in PreToolUse, just before it runs (`hooks/same_code.before`), and the pass is compared with that. So the build output it writes itself isn't a change.
+  - The per-call session notes that `bash_writes` kept by `tool_use_id` are now shared helpers (`common.note_call`, `common.take_call`), used by both, rather than a second copy.
+- **Bug 2: a secret word in a file name hid the fix.** "tokens" in `scripts/gen-tokens.js` was a soft finding, so the fix was dropped from the sweep (failure records drop any finding). `core/secrets.SECRET_WORDS` no longer matches a word that is part of a path or file name: after a `/`, or before a `/` or a short lowercase extension (`.js`, `.json`, `.toml`). "rotate the tokens.", `--password x` and `password.Hunter2` are still found.
+- **Bug 3: `note` on a rule that matches only a wrong command.** The failure sweep and the skill now say to leave `strength` out when the trigger matches only a form that is never right, so running it again counts.
+- Tests: 21 more test cases and one rewritten (the fingerprint test); 769 pass and 1 skipped, 770 pass on Python 3.8. `scripts/dev-check --py38` is clean, and `./check` has no FAIL. Each fix was replayed through the real hooks on clones of the trial repo:
+  - gen, then `node --test`, then `cp` and `npm run build`, as separate commands: no "unchanged" line and no suspicions;
+  - a real flake (fail, then the same command straight away) still gets the line and a score-5 sighting;
+  - s2's sweep now lists `node scripts/gen-tokens.js && node --test`;
+  - `mem add` with `src/generated/tokens.js` in the text no longer stops (the id `gen-tokens-…` still does).
+- Different from the agreed design, and the possible impact:
+  - "The same code" now includes which ignored files exist. Creating an ignored folder between a failure and a pass is a fix, not a flake. A flake whose failing run stops before creating an ignored output folder that a later, separate command creates would be missed. The passing run's own output isn't counted.
+  - A watched command costs one fingerprint in PreToolUse instead of PostToolUse (the same 5–10 ms), plus one small session write. Unwatched commands cost nothing more.
+  - The in-turn "unchanged" line is rarer: a flake rerun after an `ls` no longer gets it. The cross-turn ledger still catches it when the fingerprint is the same.
+  - Fewer soft secret stops: `credentials.json`, `secrets/` and `tokens.js` are taken as places, which the design allows. A short secret written like a file name (`password.abc`) would pass the word check; hard patterns still apply.
+- Left as follow-ups:
+  - the redundant Stop capture round when the reply already holds a proposal (seen in all four trials); Stop's `last_assistant_message` could tell, but only by a heuristic on prose;
+  - silent quirks (fewer tests run, an overwritten hand edit) start no sweep.
+- Version 0.13.1, raised at the merge by the supervising session.

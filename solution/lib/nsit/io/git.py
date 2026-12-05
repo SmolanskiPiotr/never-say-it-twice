@@ -12,6 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from nsit.io.store import MEMORY_DIR
+
 
 def _call(args: Sequence[str], cwd: Path, timeout_s: float) -> tuple[int, str] | None:
     try:
@@ -232,14 +234,21 @@ def _raw(args: Sequence[str], cwd: Path, timeout_s: float) -> bytes | None:
 
 
 def code_fingerprint(cwd: Path, timeout_s: float, untracked_max: int) -> str | None:
-    """A hash of the code as it is now: HEAD, the uncommitted diff, and the untracked files git
-    doesn't ignore (names and contents). Two runs with the same fingerprint ran on the same code.
+    """A hash of the code as it is now: HEAD, the uncommitted diff, the untracked files git
+    doesn't ignore (names and contents), and the names of the ignored ones, each folder as one
+    name (`node_modules/`, `site.env`), outside .memory/. Two runs with the same fingerprint ran
+    on the same code. The ignored names are there because a missing setup step usually writes
+    ignored files (a generated module, an env file, installed packages): doing it is a change.
+    Their contents are left out, since every build rewrites its own output.
     None if git can't say, or if there are more than `untracked_max` untracked files: hashing
     only some of them could call changed code unchanged."""
     head = _raw(["rev-parse", "HEAD"], cwd, timeout_s)
     diff = _raw(["diff", "HEAD", "--binary"], cwd, timeout_s)
     listed = _raw(["ls-files", "-o", "--exclude-standard", "-z"], cwd, timeout_s)
-    if head is None or diff is None or listed is None:
+    ignored = _raw(
+        ["ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z"], cwd, timeout_s
+    )
+    if head is None or diff is None or listed is None or ignored is None:
         return None
     names = sorted(n for n in listed.split(b"\0") if n)
     if len(names) > untracked_max:
@@ -251,4 +260,7 @@ def code_fingerprint(cwd: Path, timeout_s: float, untracked_max: int) -> str | N
             digest.update((cwd / name.decode("utf-8", "surrogateescape")).read_bytes())
         except OSError:
             continue
+    memory = f"{MEMORY_DIR}/".encode()
+    present = sorted(n for n in ignored.split(b"\0") if n and not n.startswith(memory))
+    digest.update(b"\0ignored\0" + b"\0".join(present))
     return digest.hexdigest()

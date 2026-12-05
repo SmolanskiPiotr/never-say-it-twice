@@ -40,12 +40,14 @@ KNOWN_FORMATS: tuple[tuple[str, str], ...] = (
 )
 
 # Words that make a field worth a second look. Letters may not touch them on either side, so
-# DB_PASSWORD and "passwords" match, but "monkey" or "tokenizer" don't.
+# DB_PASSWORD and "passwords" match, but "monkey" or "tokenizer" don't. Nor does a word that is
+# part of a path or file name (after a `/`, or before a `/` or a short `.ext`): `gen-tokens.js` and
+# `~/.aws/credentials` say where something is, which may be stored (node-light.md, Bug 2).
 SECRET_WORDS = re.compile(
-    r"(?<![A-Za-z])(?:"
+    r"(?<![A-Za-z/])(?:"
     r"(?i:pass(?:word|wd|phrase|code)s?|pwd|tokens?|secrets?|credentials?"
     r"|(?:api|access|private|secret)[ _-]?keys?)"
-    r"|PIN)(?![A-Za-z])"
+    r"|PIN)(?![A-Za-z/]|\.[a-z][a-z0-9]{0,3}(?![A-Za-z0-9]))"
 )
 
 # NAME=value, NAME: value, NAME = "value"

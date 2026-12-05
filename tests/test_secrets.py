@@ -63,6 +63,10 @@ SOFT = [
     "Set API_KEY=${API_KEY} in CI",
     "API_TOKEN=$API_TOKEN",
     "token: <your-token-here>",
+    "rotate the tokens.",  # a sentence's full stop is not a file extension
+    "mysql --password " + "hunter22x",
+    "my password." + "Hunter2",
+    "secrets.example.toml",  # too long for an extension: asked about, like any other word
 ]
 
 # CLEAN: no finding at all.
@@ -94,6 +98,12 @@ CLEAN = [
     "Zażółć gęślą jaźń: nie zmieniaj tego pliku.",
     "The servers run in three time zones, so store UTC.",
     "Pneumonoultramicroscopicsilicovolcanoconiosis1",
+    # Part of a path or file name: where something is, not a secret (node-light.md, Bug 2).
+    "node scripts/gen-tokens.js && node --test",
+    "src/generated/tokens.js is gitignored",
+    "The AWS keys are read from ~/.aws/credentials",
+    "cat config/secrets.toml",
+    "ls secrets/",
 ]
 
 
