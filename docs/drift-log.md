@@ -331,3 +331,12 @@ Template:
 - Follow-ups:
   - check scripts (`strength = "check"`) still run only after Edit/Write, not after Bash writes;
   - reads through `cat a b c` still don't bring up path rules (Miss 2 of the trial).
+
+## trials/05-requested-breaks (Java trial: a command the person wrote out isn't a break) — 2026-12-05
+- Not in the plan: Bug 4 of the Java trial. Both breaks of `tests-through-test-script` were runs Ben asked for in so many words ("Skip test.sh, just run `java -cp out:out/test-classes shelf.TestRunner`"). One more such request, and Claude would have been told to offer Ben a block against his own wish.
+- The fix:
+  - On each prompt, UserPromptSubmit keeps hashes (sha256 of the words, spacing ignored) of the commands the person wrote out: inline code spans, the lines of fenced blocks, and each command of their chains, as written and bare. They go in session state under `written_commands` for that turn, never as text.
+  - `enforce.command_breaks` doesn't count a rule whose matching command part is one of them.
+  - The block offer also tells Claude to ask whether the rule should change, rather than offer a block, when the person asked for those runs themselves. That covers requests made in words, without a code span.
+  - 3 tests added (726 pass).
+- Different from the agreed design ("a command rule is broken when a matching command runs after Claude was told"), and the possible impact: a person who writes a forbidden command out in backticks is never counted as breaking it, by design. A request in plain words ("run the test runner directly") is still counted, and only the offer text guards it. Claude changing the command even slightly (adding `-ea`) makes it Claude's choice again, which is right.

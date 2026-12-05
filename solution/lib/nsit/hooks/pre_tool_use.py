@@ -99,7 +99,9 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     if blocks:
         return enforce.deny(ctx, blocks)
     bash_writes.started(ctx)
-    offers = enforce.command_breaks(ctx, found)  # before marking shown: a first showing isn't one
+    offers = enforce.command_breaks(
+        ctx, found, command
+    )  # before marking shown: a first showing isn't one
     matched = common.not_yet_shown(ctx, found)
     parts = [texts.rules_for_command(matched, _limit(ctx))] if matched else []
     return _context("\n".join(parts + offers)) if parts or offers else {}

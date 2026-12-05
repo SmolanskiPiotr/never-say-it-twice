@@ -452,7 +452,9 @@ def block_offer(entry: Entry, times: int) -> str:
     """Claude is asked to offer a block for a rule that keeps being broken."""
     return (
         f"{PREFIX}: [{entry.id}] has now been broken {times} times across sessions on this "
-        "machine. After this, offer the person to make it a hard block: `mem replace` with the "
+        "machine. After this, unless the person asked for these runs themselves (then ask "
+        "whether the rule should change instead), offer them to make it a hard block: "
+        "`mem replace` with the "
         'same entry and `strength = "block"`, so that a matching call is refused instead of '
         "reminded. Only on their yes. But if the rule's command is the right one to run once "
         "something is in place (it says what that command needs, not that it is wrong), a block "

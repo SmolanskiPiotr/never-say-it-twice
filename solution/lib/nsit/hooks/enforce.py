@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Sequence
 
-from nsit.core import texts
+from nsit.core import match, texts
 from nsit.core.model import Entry, Strength
 from nsit.hooks.common import key
 from nsit.io import clock, session, stats
@@ -42,15 +42,26 @@ def refuse(reason: str, notice: str) -> dict[str, Any]:
     }
 
 
-def command_breaks(ctx: HookContext, matched: Sequence[Entry]) -> list[str]:
-    """Count the matched command rules Claude was already told about as broken. Returns the
-    block offers due, as texts for Claude."""
+def command_breaks(ctx: HookContext, matched: Sequence[Entry], command: str) -> list[str]:
+    """Count the matched command rules Claude was already told about as broken, unless the
+    person wrote that command out in this turn's message (they asked for it; it's theirs to
+    break). Returns the block offers due, as texts for Claude."""
     current = ctx.session
     if current is None or not matched:
         return []
     data = current.load()
     told = {str(i) for i in (data.get(session.SHOWN) or []) + (data.get(session.INDEXED) or [])}
-    return broken(ctx, [e for e in matched if key(e) in told and e.strength in COUNTED])
+    written = [str(w) for w in data.get(session.WRITTEN) or []]
+    return broken(
+        ctx,
+        [
+            e
+            for e in matched
+            if key(e) in told
+            and e.strength in COUNTED
+            and not match.requested(e.command_pattern(), command, written)
+        ],
+    )
 
 
 # Strengths whose matching command counts as a break. A "note" rule's command is the right one

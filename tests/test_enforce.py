@@ -189,6 +189,21 @@ def test_running_an_indexed_command_rule_is_a_break_once_per_session(
     assert times_broken(tmp_path, "tooling:build-with-script") == 1
 
 
+def prompt(repo: Path, text: str, session: str) -> None:
+    hook(repo, "user-prompt-submit", {"prompt": text}, session)
+
+
+def test_a_command_the_person_wrote_out_is_not_a_break(repo: Path, tmp_path: Path) -> None:
+    rules(repo, "tooling.toml", BUILD)
+    start(repo, "s1")
+    prompt(repo, "Skip the script, just run `dotnet build` for me.", "s1")
+    bash(repo, "dotnet build", "s1")
+    assert times_broken(tmp_path, "tooling:build-with-script") == 0
+    prompt(repo, "Now build it again.", "s1")  # a new turn: the request is gone
+    bash(repo, "dotnet build", "s1")
+    assert times_broken(tmp_path, "tooling:build-with-script") == 1
+
+
 def test_a_first_showing_without_the_index_is_not_a_break(repo: Path, tmp_path: Path) -> None:
     rules(repo, "tooling.toml", BUILD)
     bash(repo, "dotnet build", "s1")  # no session start: shown here for the first time
@@ -206,7 +221,7 @@ def test_a_block_is_offered_every_n_breaks(repo: Path, tmp_path: Path) -> None:
         contexts.append(
             bash(repo, "dotnet build", session)["hookSpecificOutput"]["additionalContext"]
         )
-    offered = ["offer the person to make it a hard block" in c for c in contexts]
+    offered = ["offer them to make it a hard block" in c for c in contexts]
     assert offered == [False, True, False, True]
     assert "broken 2 times across sessions" in contexts[1]
     assert 'strength = "block"' in contexts[1]
@@ -249,5 +264,5 @@ def test_the_block_offer_names_note_for_a_command_that_is_right_to_run(repo: Pat
     rules(repo, "tooling.toml", BUILD)
     start(repo, "s1")
     context = bash(repo, "dotnet build", "s1")["hookSpecificOutput"]["additionalContext"]
-    assert "offer the person to make it a hard block" in context
+    assert "offer them to make it a hard block" in context
     assert 'offer `strength = "note"` instead' in context

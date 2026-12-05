@@ -27,6 +27,7 @@ def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
     prompt = ctx.payload.get("prompt")
     if not isinstance(prompt, str) or ctx.session is None:
         return {}
+    _note_written_commands(ctx, prompt)
     words = match.capture_words(prompt, ctx.settings.capture.keywords)
     if not words:
         return {}
@@ -43,3 +44,16 @@ def mem_ran(ctx: HookContext) -> None:
     """Clear the flag when Claude runs `mem` itself: the memory has been dealt with."""
     if ctx.session is not None:
         ctx.session.take(session.CAPTURE)
+
+
+def _note_written_commands(ctx: HookContext, prompt: str) -> None:
+    """Keep this turn's commands the person wrote out, as hashes (enforce.command_breaks: a rule's
+    command the person asked for in so many words isn't Claude breaking the rule)."""
+    current = ctx.session
+    if current is None:
+        return
+    prints = match.written_commands(prompt)
+    if prints:
+        current.put(session.WRITTEN, prints)
+    elif current.load().get(session.WRITTEN):
+        current.take(session.WRITTEN)

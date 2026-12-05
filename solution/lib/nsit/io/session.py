@@ -24,6 +24,7 @@ BROKEN = "broken"  # session key: ids of rules broken this session (counted once
 EXPIRED = "expired"  # session key: "kind:id" of entries SessionStart found expired
 FAILURES = "failures"  # session key: failed commands and what ran after them (core/failures.py)
 SUSPICION_RAISED = "suspicion_raised"  # session key: the suspicion raised (at most one)
+WRITTEN = "written_commands"  # session key: hashes of commands the person wrote this turn
 TOOL_CALLS = "tool_calls"  # session key: Bash/Edit/Write calls this turn, for the gotcha sweep
 ERROR_LOG = "errors.log"
 ERRORS_SEEN = "errors.seen"  # how many error-log lines SessionStart has already reported

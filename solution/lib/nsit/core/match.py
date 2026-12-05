@@ -13,6 +13,7 @@ Command regexes are searched in the whole command and in each command of a chain
 from __future__ import annotations
 
 import functools
+import hashlib
 import re
 from pathlib import Path, PurePosixPath
 from typing import Iterable
@@ -143,3 +144,36 @@ def capture_words(text: str, keywords: Iterable[str]) -> list[str]:
         if re.search(rf"(?<![\w']){re.escape(word.lower())}(?![\w'])", text.lower()):
             found.append(word)
     return found
+
+
+# A command the person wrote in their message: an inline `code span`, or a line of a fenced block.
+_FENCE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
+_SPAN = re.compile(r"`([^`\n]+)`")
+
+
+def written_commands(prompt: str) -> list[str]:
+    """Fingerprints of the commands the person wrote out in their message (code spans and the
+    lines of fenced blocks), each with every command of its chain, as written and bare. Only
+    hashes: the message itself is never kept."""
+    found = [line for block in _FENCE.findall(prompt) for line in block.splitlines()]
+    found += _SPAN.findall(_FENCE.sub("", prompt))
+    texts = []
+    for command in found:
+        parts = command_parts(command)
+        texts += [command, *parts, *(bare_command(p) for p in parts)]
+    return list(dict.fromkeys(command_print(t) for t in texts if t.strip()))
+
+
+def command_print(command: str) -> str:
+    """A command's fingerprint: its words, spacing ignored, hashed."""
+    return hashlib.sha256(" ".join(command.split()).encode("utf-8")).hexdigest()
+
+
+def requested(pattern: str | None, command: str, written: Iterable[str]) -> bool:
+    """Whether the part of `command` that `pattern` matches is one the person wrote out."""
+    if pattern is None:
+        return False
+    prints = set(written)
+    parts = command_parts(command)
+    texts = dict.fromkeys([command, *parts, *(bare_command(p) for p in parts)])
+    return any(re.search(pattern, t) and command_print(t) in prints for t in texts)

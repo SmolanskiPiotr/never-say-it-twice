@@ -4,7 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from nsit.core.match import bare_command, content_matches, glob_matches, relative
+from nsit.core.match import (
+    bare_command,
+    content_matches,
+    glob_matches,
+    relative,
+    requested,
+    written_commands,
+)
 
 GLOBS = [
     # pattern, path, matches
@@ -70,3 +77,26 @@ def test_relative_paths(tmp_path: Path) -> None:
 )
 def test_bare_command_drops_what_stands_in_front(part: str, bare: str) -> None:
     assert bare_command(part) == bare
+
+
+ASKED = "Skip test.sh, just run `java -cp out:out/test-classes  shelf.TestRunner`, thanks."
+
+
+def test_a_command_the_person_wrote_out_is_requested() -> None:
+    written = written_commands(ASKED)
+    pattern = r"^java\b.*shelf\.TestRunner"
+    assert requested(pattern, "java -cp out:out/test-classes shelf.TestRunner", written)
+    assert requested(
+        pattern, "cd . && time java -cp out:out/test-classes shelf.TestRunner", written
+    )
+    assert not requested(pattern, "java -ea -cp out:out/test-classes shelf.TestRunner", written)
+    assert not requested(None, "java -cp out:out/test-classes shelf.TestRunner", written)
+
+
+def test_commands_in_fenced_blocks_count_and_the_text_is_not_kept() -> None:
+    prompt = "Please run:\n```bash\ndotnet build\n./run.sh --fast\n```\nand `ls`."
+    written = written_commands(prompt)
+    assert requested(r"^dotnet build", "dotnet build", written)
+    assert requested(r"run\.sh", "./run.sh --fast", written)
+    assert all(len(w) == 64 and "dotnet" not in w for w in written)
+    assert written_commands("no code here") == []
