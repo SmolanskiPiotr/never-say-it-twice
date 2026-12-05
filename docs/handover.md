@@ -4,6 +4,29 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, 16:45 UTC)
+
+- **On `main`, plugin 0.10.0, nothing pushed** (the person pushes):
+  - all planned features;
+  - `gotchas` (the definition, the sweep levels);
+  - the README, author, Apache-2.0 licence, and an icon drawn by Codex;
+  - `suspicions` (a ledger of intermittent failures, and reading exit codes that commands hide).
+
+  `./check` passes.
+- **Settled today:**
+  - The piped-command question: reading printed exit codes, the CLAUDE.md line, and the ledger ignoring pipes.
+  - The R&D on commands that hide their exit code, written up in [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md). The prototype branch `rnd/masked-exit-codes` is not for merge.
+- **Left for the person:** the demo video (and which project to record it on), making the repo public, and pushing.
+- **Follow-ups (small):**
+  - `state_dir_of` lives in `trust_command.py` but three commands use it;
+  - the `blocked_notice` "rule mem trust" wording;
+  - `Kind.from_file_name` is used only by tests;
+  - `settings.stale.unshown_sessions` is unused;
+  - shared test fixtures could move to `conftest.py`;
+  - the marketplace has no description (a `claude plugin validate .` warning);
+  - an opt-in setting to refuse commands that hide their exit code, if a team wants certainty (R&D: sees everything, but about +50% turns).
+- Older status, kept for the record:
+
 ## Status (2026-12-05, 00:50 UTC)
 
 - **All features are on `main`** (plugin 0.8.0): store, recall, failures, expiry, enforce, tidy, extras. `./check` passes. Nothing is pushed: the person pushes.
