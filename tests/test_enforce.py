@@ -96,6 +96,14 @@ def test_a_block_rule_refuses_its_command(repo: Path, tmp_path: Path) -> None:
     assert not denied(bash(repo, "dotnet build DemoApp.slnx", "s"))
 
 
+@pytest.mark.parametrize(
+    "command", ["time dotnet build", "DOTNET_NOLOGO=1 dotnet build", "(dotnet build)"]
+)
+def test_a_block_rule_refuses_its_command_behind_a_prefix(repo: Path, command: str) -> None:
+    rules(repo, "tooling.toml", BUILD + 'strength = "block"\n')
+    assert denied(bash(repo, command, "s"))
+
+
 GENERATED = ENTRY.format(
     id="generated-is-generated",
     text="Never edit generated/; change the generator instead.",

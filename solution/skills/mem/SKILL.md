@@ -81,7 +81,8 @@ Arguments: `$ARGUMENTS`
      test or run something here). It is listed at every session start, so you know it before
      you choose a command, and it comes up again if a matching command is about to run. It is
      matched against the whole command and against each command of a chain, so `^` anchors to
-     the start of each one (`cd src && dotnet build` matches `^dotnet build`);
+     the start of each one (`cd src && dotnet build` matches `^dotnet build`), also behind
+     `time`, `env`, `VAR=value` or `(` (`time dotnet build` matches too);
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
 - **When it ends** (`[expires]`, one of):

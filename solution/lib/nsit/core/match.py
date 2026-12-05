@@ -101,9 +101,34 @@ def command_parts(command: str) -> list[str]:
     return [part.strip() for part in COMMAND_SEPARATORS.split(command) if part.strip()]
 
 
+# What can stand in front of a command without changing which program runs: a subshell or group
+# opening, `VAR=value` assignments, and wrappers that run the rest (`time`, `env`, `nice -n 5`).
+# Their options (words starting with `-`, and a number after `-n` or `timeout`) go with them.
+_GROUPING = re.compile(r"^[({!\s]+|[)}\s]+$")
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|\"[^\"]*\"|\S*)\s+")
+_WRAPPER = re.compile(
+    r"^(?:time|env|nice|nohup|exec|timeout|stdbuf|ionice)"
+    r"(?:\s+(?:-\S+|[0-9][0-9.]*[smhd]?)(?=\s))*\s+"
+)
+
+
+def bare_command(part: str) -> str:
+    """One command of a chain without what can stand in front of it (`time`, `VAR=x`, `(`), so
+    a `^`-anchored rule sees the program that actually runs."""
+    previous = None
+    while previous != part:
+        previous = part
+        part = _GROUPING.sub("", part)
+        part = _ASSIGNMENT.sub("", part)
+        part = _WRAPPER.sub("", part)
+    return part
+
+
 def for_command(entries: Iterable[Entry], command: str) -> list[Entry]:
-    """The entries whose `command_regex` matches the command, or any command in its chain."""
-    texts = [command, *command_parts(command)]
+    """The entries whose `command_regex` matches the command, or any command in its chain, as
+    written or without what stands in front of it (`bare_command`)."""
+    parts = command_parts(command)
+    texts = list(dict.fromkeys([command, *parts, *(bare_command(p) for p in parts)]))
     return [e for e in entries if _command_matches(e.command_pattern(), texts)]
 
 

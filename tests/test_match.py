@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from nsit.core.match import content_matches, glob_matches, relative
+from nsit.core.match import bare_command, content_matches, glob_matches, relative
 
 GLOBS = [
     # pattern, path, matches
@@ -48,3 +48,25 @@ def test_relative_paths(tmp_path: Path) -> None:
     assert relative("src/A.cs", root) == "src/A.cs"
     assert relative(str(root / "src" / ".." / "B.cs"), root) == "B.cs"
     assert relative(str(tmp_path / "elsewhere.cs"), root) is None
+
+
+@pytest.mark.parametrize(
+    ("part", "bare"),
+    [
+        ("javac -d out A.java", "javac -d out A.java"),
+        ("time javac A.java", "javac A.java"),
+        ("time -p javac A.java", "javac A.java"),
+        ("LC_ALL=C javac A.java", "javac A.java"),
+        ("A=1 B='x y' env -i nice -n 5 javac A.java", "javac A.java"),
+        ("timeout 900 javac A.java", "javac A.java"),
+        ("timeout 5m javac A.java", "javac A.java"),
+        ("(javac A.java)", "javac A.java"),
+        ("{ javac A.java", "javac A.java"),  # the chain split already took `; }` away
+        ("! javac A.java", "javac A.java"),
+        ("timed javac", "timed javac"),
+        ("echo time javac", "echo time javac"),
+        ("env", "env"),
+    ],
+)
+def test_bare_command_drops_what_stands_in_front(part: str, bare: str) -> None:
+    assert bare_command(part) == bare
