@@ -107,25 +107,29 @@ def test_the_mem_skill_defines_a_gotcha_by_its_lasting_cause() -> None:
         assert phrase in text, phrase
 
 
+def _position_question(text: str) -> str:
+    """The skill's second question about a changed rule: does its position stand?"""
+    found = text[text.index("2. **Does the rule's position stand?**") :]
+    return found[: found.index("\n\n")]
+
+
 def test_the_mem_skill_files_a_corrected_detail_as_no_change_of_mind() -> None:
     """A fixed example was filed as a rejected position with a flip, so the rule itself read as
     reversed (docs/trials/java-loop-2.md, Bug 3)."""
     text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
-    bullet = text[text.index("- **Widening or correcting a rule**") :]
-    bullet = bullet[: bullet.index("\n- **", 1)]
-    assert "fixes a wrong detail" in bullet
-    assert "mem replace --widened" in bullet
-    assert "keeps the stored `source`" in bullet
+    answer = _position_question(text)
+    assert "fixes a detail that\n     was wrong from the start" in answer
+    assert "`--widened`" in answer
+    assert "keeps the stored\n     `source`" in answer
 
 
 def test_the_mem_skill_files_a_part_that_no_longer_holds_as_a_change() -> None:
     """A whole-kroner clause the person called dead was filed with --widened, so the dropped
     position left no rejected record (docs/trials/node-loop-3.md, Bug 1)."""
     text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
-    bullet = text[text.index("- **Widening or correcting a rule**") :]
-    bullet = bullet[: bullet.index("\n- **", 1)]
-    assert "no longer holds" in bullet
-    assert "plain\n  `mem replace`" in bullet or "plain `mem replace`" in bullet
+    answer = " ".join(_position_question(text).split())
+    assert "no longer holds" in answer
+    assert "plain `mem replace`" in answer
 
 
 def test_the_mem_skill_is_used_for_questions_about_the_rules() -> None:
@@ -150,3 +154,11 @@ def test_the_mem_skill_says_how_to_rename_a_rule() -> None:
     section = section[: section.index("\n## ", 1)]
     assert "--renamed-from <old-id>" in section
     assert "not `mem add`" in " ".join(section.split()).lower()
+
+
+def test_the_mem_skill_stays_within_its_word_budget() -> None:
+    """Most loop-trial fixes added prose to the skill (947 words at first, 3,630 at 0.15.5; see
+    docs/consolidation-review.md, section 4). It is loaded whole each time it is used, so a new
+    paragraph has to make room for itself."""
+    words = len((SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8").split())
+    assert words <= 3550, words

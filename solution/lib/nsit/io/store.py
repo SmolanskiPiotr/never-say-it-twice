@@ -139,14 +139,13 @@ class Store:
         widened: bool = False,
         old_id: str | None = None,
     ) -> EditResult:
-        """Replace the entry with the same id, keeping its history (core/history.py): the old
-        text joins `rejected` and `flips` goes up when the text changes. With `absorbed` (a
-        merge), the old text isn't rejected and the absorbed rules' history carries over;
-        removing them is the caller's step. `widened` (the new text still says all the old one
-        did) is a merge of nothing: no rejected position, no flip, and the stored `source` kept.
-        The stored entry is read under the lock, so a change made meanwhile by another session
-        isn't lost. With `old_id` (a rename), the entry stored under that id is the one replaced,
-        in place, and the new id must not be in the file yet."""
+        """Replace the entry with the same id, keeping its history (core/history.carried): a
+        changed text joins `rejected` and `flips` goes up, unless the position stands
+        (`widened`, or a merge: `absorbed`, whose history carries over; removing them is the
+        caller's step). The stored entry is read under the lock, so a change made meanwhile by
+        another session isn't lost. With `old_id` (a rename, which can go with a merge), the
+        entry stored under that id is the one replaced, in place, and the new id must not be in
+        the file yet."""
 
         replaced: list[Entry] = []
         stored_id = old_id or entry.id
@@ -159,14 +158,8 @@ class Store:
                 return None, [_not_one(entry.id, entry.kind, 2)], None
             old, _ = parse_entry(entry.kind, rule_file.blocks[found[0]].raw, self.settings)
             replaced.extend([old] if old is not None else [])
-            if old is None:
-                new = entry
-            elif absorbed:
-                new = history.merged(old, entry, absorbed)
-            elif widened:
-                new = history.widened(old, entry)
-            else:
-                new = history.superseded(old, entry)
+            stands = widened or bool(absorbed)  # a merge never reverses the rule
+            new = entry if old is None else history.carried(old, entry, absorbed, stands)
             return blocks.replaced(rule_file, found[0], render_entry(new)), [], new
 
         result = self._edit(entry.kind, change, entry.id)

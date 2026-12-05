@@ -161,7 +161,7 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     entry, code = _prepare(ctx, kind, args, io)
     if entry is None:
         return code
-    absorbed = _absorbed(ctx, entry, args.merged_from or [], io.err)
+    absorbed = _absorbed(ctx, entry, args.merged_from or [], renamed_from, io.err)
     if absorbed is None or not _can_rename(ctx, renamed_from, entry, io.err):
         return EXIT_REFUSED
     given = entry.said_by
@@ -211,19 +211,21 @@ def _replace(
         io.out.write("\n" + texts.renamed(renamed_from, entry.id))
     _check_anchors(entry, ctx, io)
     old = result.previous
-    if widened and old is not None and entry.source != old.source:
-        io.out.write("\n" + texts.kept_source(entry.id, old.source))
+    if (widened or absorbed) and old is not None and entry.source != old.source:
+        io.out.write("\n" + texts.kept_source(entry.id, old.source, merged=bool(absorbed)))
     alike = history.look_alikes(old, result.entry, ctx.settings.similar) if old else []
     if alike:
         io.out.write("\n" + texts.rejected_look_alikes(entry.id, [p.text for p in alike]))
     return EXIT_OK
 
 
-def _absorbed(ctx: Context, entry: Entry, ids: list[str], err: TextIO) -> tuple[Entry, ...] | None:
+def _absorbed(
+    ctx: Context, entry: Entry, ids: list[str], renamed_from: str | None, err: TextIO
+) -> tuple[Entry, ...] | None:
     """The rules a merge takes in (`--merged-from`), as stored; None if one can't be."""
     found: list[Entry] = []
     for entry_id in dict.fromkeys(ids):
-        if entry_id == entry.id:
+        if entry_id in (entry.id, renamed_from):
             err.write(texts.merged_from_itself(entry_id))
             return None
         kind = _kind_of(ctx, entry_id, None, err)

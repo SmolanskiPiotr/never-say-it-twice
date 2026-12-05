@@ -494,3 +494,16 @@ Template:
 - Tests: 857 pass, also on Python 3.8 (`scripts/dev-check`). `./check` has no FAIL. Not tried in a real Claude session yet.
 - Left as follow-ups: `failures.bare` onto `shell` (with a state migration); the `TRUST_BY_CLAUDE` guard is still a raw regex (deliberately wide); replace semantics, the secret gate in the io layer, and the skill's size (review sections 1, 3 and 4).
 - Version 0.15.6, on the branch; not merged.
+
+## consolidate/02-replace-flags (consolidation, step 2: replace as two questions) — 2026-12-06
+- Not in the plan: step 2 of [consolidation-review.md](consolidation-review.md), asked for by the person. `mem replace` now asks two separate questions:
+  - **Which rules become this one?** No flag, `--merged-from` or `--renamed-from`; the last two may now go together.
+  - **Does the position stand?** `--widened`; a merge always stands.
+- `history.carried` replaces `superseded`, `merged` and `widened`, and the store's three-way branch is now one line. The skill's "Changing a rule" section is rewritten as the two questions, down from 550 to 425 words. A test in `test_skills.py` caps the skill at 3,550 words (it is 3,504).
+- Different from before, and the possible impact:
+  - **A merge now keeps the stored `source`**, as a widening already did, with a notice when the given one differed. The rule: whenever the position stands, what was said when it was agreed stands. Before, a merge took the new entry's `source`, often the person's "merge those two". Impact: that quote is no longer stored; git and the session hold it.
+  - `--merged-from` with `--widened` used to ignore `--widened` silently. Now both mean "stands", so it is the same as `--merged-from` alone.
+  - A merge into a new id (`--renamed-from` with `--merged-from`) is now allowed, which closes the python-loop-7 follow-up. A merge can't take in the rule it renames.
+  - Not done: a merge that is also a change of mind (no trial needed one), and trimming the rest of the skill (the cap stops it growing; cutting it down is a separate job).
+- Tests: 860 pass, also on Python 3.8 (`scripts/dev-check`). Not tried in a real Claude session yet.
+- Version 0.15.7, on the branch; not merged.
