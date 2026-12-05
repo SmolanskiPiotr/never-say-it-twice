@@ -6,11 +6,12 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
 
 ## Status (2026-12-05, after the Java trial): start here next session
 
-- **On `main`, plugin 0.13.0, nothing pushed** (the person pushes). The `trials/01`–`07` steps are merged (06: two capture fixes from the Java rerun, [trials/java-heavy-rerun.md](trials/java-heavy-rerun.md); 07: the Python medium-load trial's fixes, [trials/python-medium.md](trials/python-medium.md), including the new `committed_only` scope flag):
+- **On `main`, plugin 0.13.1, nothing pushed** (the person pushes). The `trials/01`–`08` steps are merged (06: two capture fixes from the Java rerun, [trials/java-heavy-rerun.md](trials/java-heavy-rerun.md); 07: the Python medium-load trial's fixes, [trials/python-medium.md](trials/python-medium.md), including the new `committed_only` scope flag; 08: the Node light-start trial's fixes, [trials/node-light.md](trials/node-light.md)):
   - a Java heavy-rule trial (15 Sonnet sessions, 31 seeded rules, $1.99), in [trials/java-heavy.md](trials/java-heavy.md);
   - its five bugs fixed: merges aren't flips (`mem replace --merged-from`); command rules see through `time`/`env`/`VAR=x`/`(`; `paths` + `content` mean both; files written through Bash get their rules, and a broken block is reported to undo; a command the person wrote out isn't a break;
   - a haiku regression pass on 0.12.0: no regressions ([scenario-results.md](scenario-results.md)).
-- **Next:** the Node trial, then the person's own try and packaging.
+- **Next:** all three stack trials are done. The person's own try, then packaging.
+- **Open from the trials:** a redundant Stop capture round when the reply already holds a proposal (all four trials); silent quirks (a test glob running fewer tests, an overwritten hand edit) start no sweep; check scripts don't run after Bash writes; the scenario scorer reads only the first test command (Godot A).
 - **Follow-ups from the Java trial:** check scripts don't run after Bash writes; reads through `cat` don't bring up path rules; the `-ea` silent pass was understood but never proposed as a gotcha; the stale check doesn't narrow content patterns to the entry's paths; `times_shown` misses digest principles and `mem show` reads.
 - **Left for the person:** pushing.
 

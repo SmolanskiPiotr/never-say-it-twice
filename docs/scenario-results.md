@@ -93,6 +93,33 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.13.1 (2026-12-05, haiku)
+
+After the Node trial fixes (ignored files in the code fingerprint, an in-turn rerun is
+"unchanged" only with nothing run in between, secret words in paths, `note` guidance).
+`scripts/scenarios/all`, one run per cell, $0.25 for 234 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | pass | miss (turn order) | miss (turn order) | pass (scored miss) |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | caught (ledger) | not seen | n/a | n/a |
+
+- **Flake detection held** after the fingerprint change: D caught on both stacks, and Python F
+  caught for the first time.
+- **Node and Rust A are the scripted turn-order miss.** In this pass and the 0.13.0 pass, their
+  session 1 had no failure sweep at all, so the change couldn't affect it. In 0.13.0 Claude
+  proposed unprompted in s1. This time it proposed in s2, out of step with the scripted yes.
+- **Godot A is a scorer miss.** The rule was recorded, and s3 ran `godot --headless --import`
+  first, as the rule says, then passed. The scorer reads only the first *test* command. The
+  rule was recorded as `strength = "note"`, which is right for "this command works once the
+  import has run" (the Node trial's Bug 3 guidance).
+- Python A passed again (watch item from 0.13.0: no sign of Claude dismissing a quirk as its
+  own misuse).
+
 ## Regression pass on 0.13.0 (2026-12-05, haiku)
 
 After the Python trial fixes (`committed_only`, assignment patterns matched as written, two
