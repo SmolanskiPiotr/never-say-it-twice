@@ -88,3 +88,7 @@ What changes with the model:
 - **Stated rules and false positives don't.** All three record rules with the right scope, follow them later, and leave ordinary bugs alone.
 - **Hiding exit codes drops with model strength, but stays common** (46% on Opus). Reading printed codes still matters on every model.
 - **Learning quirks from failures improves with model strength.** The stronger models understand the cause and propose more carefully, sometimes as a choice of options, which a scripted "yes" can't answer.
+
+## A one-off blip (G)
+
+The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
