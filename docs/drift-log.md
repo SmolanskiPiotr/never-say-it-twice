@@ -340,3 +340,6 @@ Template:
   - The block offer also tells Claude to ask whether the rule should change, rather than offer a block, when the person asked for those runs themselves. That covers requests made in words, without a code span.
   - 3 tests added (726 pass).
 - Different from the agreed design ("a command rule is broken when a matching command runs after Claude was told"), and the possible impact: a person who writes a forbidden command out in backticks is never counted as breaking it, by design. A request in plain words ("run the test runner directly") is still counted, and only the offer text guards it. Claude changing the command even slightly (adding `-ea`) makes it Claude's choice again, which is right.
+
+## Merge of trials/01–05 into main — 2026-12-05
+- The rules check found that step 05 kept hashes of commands that might hold a secret. A short password can be guessed back from its sha256, so those commands are now left out (see the commit "commands that may hold a secret are not hashed"). Version raised to 0.12.0.
