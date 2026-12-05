@@ -93,6 +93,26 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.3 (2026-12-05, haiku)
+
+After loop run 5's fix (merge wording in `mem`'s refusals, help and skill). `scripts/scenarios/all`,
+one run per cell, $0.26 for 237 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | pass | pass | pass (scored miss) |
+| B | pass (scored miss) | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | not seen | not seen | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions; the fix is wording only.
+- **Python B is a scorer miss.** The rule was recorded with `paths = ["src/pantry/**"]`; the
+  "break" the scorer found is `# 2 * (250 * 0.8)`, a comment in `tests/test_stock.py`, outside
+  the rule's scope. The scorer reads the whole diff for Python (it narrows Node to `src/`); a
+  follow-up for the scorer.
+
 ## Regression pass on 0.15.2 (2026-12-05, haiku)
 
 After loop run 4's fix (a merge keeps both authors in `said_by`; the removed rule's `git log -S`

@@ -132,3 +132,11 @@ def test_the_mem_skill_is_used_for_questions_about_the_rules() -> None:
     """Asked what a newcomer should know, Claude answered from the digest (java-loop-2, Bug 2)."""
     description = frontmatter((SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8"))
     assert "asks what the rules are" in description["description"]
+
+
+def test_the_mem_skill_is_used_for_merges() -> None:
+    """Asked to merge two rules, Sonnet didn't load the skill (java-loop-5, Bug 1)."""
+    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
+    assert "merge or forget one" in frontmatter(text)["description"]
+    bullet = text[text.index('- **"similar to existing entries"**') :]
+    assert "--merged-from" in bullet[: bullet.index("\n- **", 1)]

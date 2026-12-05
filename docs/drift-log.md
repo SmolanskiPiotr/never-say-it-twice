@@ -448,3 +448,13 @@ Template:
   - `source` still keeps only the merged rule's quote; the absorbed rule's words are in git.
 - Left as follow-ups (in the write-up): Stop rounds hiding answers; silent quirks start no sweep; a lookahead trigger matching correct forms; whole commands as `failed_runs.json` keys; stats keeping removed rules.
 - Version 0.15.2 (a fix to `mem replace --merged-from` and its messages), on the branch; not merged.
+
+## trials/13-java-loop-5 (Java loop trial, run 5: its bug) — 2026-12-05
+- Not in the plan: run 5 of the unattended trial loop ([trials/java-loop-5.md](trials/java-loop-5.md)). A new plain Java 21 project (quota, a rate-limiting library), 15 Sonnet sessions in 10 sittings plus `/mem-haiku`, $1.68, and $0.20 for a Sonnet rerun of the fix. Unlike runs 1–4, the store was an everyday load (8 rules of mixed kinds by two people) and most sittings were ordinary work: none proposed anything, the block held under pressure, a failure was learned from and followed on a later fresh clone. One bug, fixed here.
+- **Bug 1: a merge went through `mem add --different-because` and two forgets.** Asked to merge two people's rules, Sonnet didn't load the skill; `mem --help` and the "similar" refusal described only one-to-one replacement and offered `--different-because` as the way past, so 0.15.2's merge handling was bypassed. The similar and full-kind refusals and `mem --help` now name `mem replace --merged-from`, the skill's "similar" bullet calls a combination a merge, and the skill's description names merging.
+- Tests: 2 new test cases, one assertion added, one new skill test; 795 pass, also on Python 3.8 (`scripts/dev-check --py38`). `./check` has no FAIL. Replayed on a clone of the trial repo: s9's `mem add` gets the new refusal; Sonnet rerunning s8–s9 loaded the skill and merged with `mem replace --merged-from` (`said_by = "Maja, Tomasz"`, both quotes, the `git log -S` command told to the person).
+- Different from the agreed design, and the possible impact:
+  - Wording only (messages, help, skill). The skill's description is longer by one word; a description that names more triggers may load the skill a little more often.
+  - The "similar" refusal is longer (about 200 characters more) on every refused add.
+- Left as follow-ups (in the write-up): proposals over the 200-character limit (a `mem add --check`); Stop rounds hiding answers; silent quirks start no sweep; a merge can't take a new id; `times_shown` misses index lines.
+- Version 0.15.3 (merge wording in `mem`'s messages, help and skill), on the branch; not merged.
