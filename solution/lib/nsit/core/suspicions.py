@@ -20,10 +20,9 @@ import re
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
+from nsit.core import shell
 from nsit.core.settings import Suspicions as Limits
 
-PIPE = re.compile(r"(?<![|])[|](?![|])")  # `a | b`, not `a || b`
-SEPARATORS = re.compile(r"&&|\|\||;|\n")  # the parts of a compound command
 DISMISSED_FACTOR = 2  # after a "no", a suspicion must climb twice as high to be raised again
 
 
@@ -42,8 +41,9 @@ class Suspicion:
         """Whether the command, or one part of it (`ls && ./build.sh; echo $?`), matches."""
         if self.command_regex is None:
             return False
-        parts = [command, *(p.strip() for p in SEPARATORS.split(command))]
-        return any(re.search(self.command_regex, part) for part in parts)
+        chain = shell.split(command)
+        texts = [chain.text, *(p.text for p in chain.parts)]
+        return any(re.search(self.command_regex, text) for text in texts)
 
     def to_json(self) -> dict[str, Any]:
         return dataclasses.asdict(self)
@@ -92,7 +92,7 @@ def _one(item: object) -> Suspicion:
 
 def is_pipeline(command: str) -> bool:
     """A pipe reports its last command's exit code, so its success says nothing."""
-    return PIPE.search(command) is not None
+    return shell.is_pipeline(command)
 
 
 @dataclass(frozen=True)

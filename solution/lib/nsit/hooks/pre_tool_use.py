@@ -6,8 +6,8 @@ paths, path trigger, content regex or content trigger match. Each rule is shown 
 as additionalContext just before the tool runs, and counted in the local stats.
 
 For Bash, it finds the rules whose `command_regex` matches the command (or any command in its
-chain) and shows them the same way, before the command runs. Running `mem` itself also clears
-the capture flag (see capture.py) and brings up no rules.
+chain) and shows them the same way, before the command runs. `mem` itself brings up no rules: the
+rules see the rest of the chain only. A `mem` write also clears the capture flag (capture.py).
 
 A rule with strength = "block" refuses a matching command or file edit instead, and a command
 rule Claude was already told about counts as broken (see enforce.py).
@@ -24,7 +24,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping
 
-from nsit.core import match, texts
+from nsit.core import match, shell, texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.core.select import CHARS_PER_TOKEN
 from nsit.hooks import bash_writes, capture, common, enforce, same_code
@@ -92,19 +92,22 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
             texts.trust_by_claude(),
             texts.guarded_notice("only you can approve a check script (`mem trust`)"),
         )
-    if capture.MEM_COMMAND.search(command):
-        if capture.MEM_WRITE.search(command):
-            capture.mem_ran(ctx)
+    chain = shell.split(command)
+    if any(capture.is_mem_write(p.text) for p in chain.parts):
+        capture.mem_ran(ctx)
+    # The rules see the chain without its `mem` commands: an entry's own text (in the heredoc
+    # or the arguments) must not trigger or block the rule it records.
+    others = [p for p in chain.parts if not capture.is_mem(p.text)]
+    if not others:
         return {}
-    found = match.for_command(_candidates(ctx), command)
+    ruled = shell.joined(others) if len(others) < len(chain.parts) else command
+    found = match.for_command(_candidates(ctx), ruled)
     blocks = [e for e in found if e.strength is Strength.BLOCK]
     if blocks:
         return enforce.deny(ctx, blocks)
     bash_writes.started(ctx)
     same_code.before(ctx, command)
-    offers = enforce.command_breaks(
-        ctx, found, command
-    )  # before marking shown: a first showing isn't one
+    offers = enforce.command_breaks(ctx, found, ruled)  # before marking shown: a first isn't one
     matched = common.not_yet_shown(ctx, found)
     parts = [texts.rules_for_command(matched, _limit(ctx))] if matched else []
     return _context("\n".join(parts + offers)) if parts or offers else {}

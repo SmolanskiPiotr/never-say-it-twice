@@ -18,15 +18,14 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
-from nsit.core import match, texts
+from nsit.core import match, shell, texts
 from nsit.core.secrets import Scanner
 from nsit.io import session
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
 
-MEM_COMMAND = re.compile(r"(?:^|[;&|(]\s*)mem\b")
-MEM_WRITE = re.compile(r"(?:^|[;&|(]\s*)mem\s+(?:add|replace|forget)\b")
+MEM_WRITES = frozenset({"add", "replace", "forget"})
 # The name of a slash command at the start of the message (`/mem-haiku`, `/plugin:skill`).
 SLASH_COMMAND = re.compile(r"^\s*/[\w:.-]+(?=\s|$)")
 
@@ -46,6 +45,22 @@ def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
             "additionalContext": texts.capture_nudge(words),
         }
     }
+
+
+def is_mem(part: str) -> bool:
+    """Whether one command of a chain runs `mem` (not `mem-server`, not `echo mem`)."""
+    return shell.program(part) == "mem"
+
+
+def is_mem_write(part: str) -> bool:
+    """Whether one command of a chain writes to the memory (`mem add`, `replace`, `forget`)."""
+    words = shell.bare_command(part).split()
+    return is_mem(part) and len(words) > 1 and words[1] in MEM_WRITES
+
+
+def runs_mem(command: str) -> bool:
+    """Whether any command of the chain runs `mem`."""
+    return any(is_mem(p) for p in shell.parts(command))
 
 
 def mem_ran(ctx: HookContext) -> None:

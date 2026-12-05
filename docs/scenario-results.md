@@ -93,6 +93,27 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.6 (2026-12-06, haiku)
+
+After consolidation step 1 (one shell reader for command matching). `scripts/scenarios/all`, one
+run per cell, $0.25 for 224 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | pass | miss (turn order) | pass | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions from the change. Every command rule still fires, and `mem` writes went
+  through.
+- **Node A:** in session 2, haiku answered "Yes, record it." by repeating the proposal and asking
+  again. No `mem` write ran, so nothing reached the matcher. This is the same turn-order miss as
+  in the 0.15.4 pass.
+- Python D was caught this time, as was Node D.
+
 ## Regression pass on 0.15.5 (2026-12-05, haiku)
 
 After loop run 8's fix (no look-alike notice when a replace keeps the text). The first full pass

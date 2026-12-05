@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from nsit.core.match import (
-    bare_command,
     command_texts,
     content_matches,
     glob_matches,
@@ -57,28 +56,6 @@ def test_relative_paths(tmp_path: Path) -> None:
     assert relative("src/A.cs", root) == "src/A.cs"
     assert relative(str(root / "src" / ".." / "B.cs"), root) == "B.cs"
     assert relative(str(tmp_path / "elsewhere.cs"), root) is None
-
-
-@pytest.mark.parametrize(
-    ("part", "bare"),
-    [
-        ("javac -d out A.java", "javac -d out A.java"),
-        ("time javac A.java", "javac A.java"),
-        ("time -p javac A.java", "javac A.java"),
-        ("LC_ALL=C javac A.java", "javac A.java"),
-        ("A=1 B='x y' env -i nice -n 5 javac A.java", "javac A.java"),
-        ("timeout 900 javac A.java", "javac A.java"),
-        ("timeout 5m javac A.java", "javac A.java"),
-        ("(javac A.java)", "javac A.java"),
-        ("{ javac A.java", "javac A.java"),  # the chain split already took `; }` away
-        ("! javac A.java", "javac A.java"),
-        ("timed javac", "timed javac"),
-        ("echo time javac", "echo time javac"),
-        ("env", "env"),
-    ],
-)
-def test_bare_command_drops_what_stands_in_front(part: str, bare: str) -> None:
-    assert bare_command(part) == bare
 
 
 def ALL(command: str) -> bool:
@@ -132,6 +109,11 @@ def _matches(pattern: str, command: str) -> bool:
         ("PYTHONPATH=src python3 -m unittest discover -s tests", True),
         ("python -m unittest", True),
         ("make test", False),
+        # what the chain exported is the environment the program runs in (consolidation-review.md,
+        # section 2, defect 2); an assignment that isn't exported is not
+        ("export TZ=UTC && python3 -m unittest", False),
+        ("export PYTHONPATH=src TZ=UTC\npython3 -m unittest", False),
+        ("TZ=UTC; python3 -m unittest", True),
     ],
 )
 def test_a_pattern_about_an_assignment_sees_the_command_as_written(
@@ -146,3 +128,25 @@ def test_other_patterns_still_see_through_prefixes() -> None:
     assert _matches(r"^python3? -m rota\b(?!.*--db=)", "PYTHONPATH=src python3 -m rota show")
     # a back-reference names no assignment
     assert "make" in command_texts(r"(?P<x>a)(?P=x)", "time make")
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("dotnet build", True),
+        ("cd src && dotnet build", True),
+        ('git commit -m "wip; dotnet build fixed"', False),
+        ("echo 'a && dotnet build'", False),
+        ("cat > x.sh <<'EOF'\ndotnet build\nEOF", False),
+        ("bash <<'EOF'\ndotnet build\nEOF", True),
+        ("dotnet build 2>&1 | tail -5", True),
+    ],
+)
+def test_a_chain_splits_only_where_the_shell_does(command: str, expected: bool) -> None:
+    # docs/consolidation-review.md, section 2, defect 1
+    assert _matches(r"^dotnet build", command) is expected
+
+
+def test_a_written_command_with_an_export_is_requested() -> None:
+    written = written_commands("run `export TZ=UTC && python3 -m unittest`", ALL)
+    assert requested(TZ_RULE.replace("(?!", "(?="), "export TZ=UTC && python3 -m unittest", written)

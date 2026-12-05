@@ -139,7 +139,13 @@ def test_any_mem_write_counts(repo: Path, command: str) -> None:
 
 @pytest.mark.parametrize(
     "command",
-    ["mem list", "cd .. && mem status", "git ls-files && mem show x && mem show y"],
+    [
+        "mem list",
+        "cd .. && mem status",
+        "git ls-files && mem show x && mem show y",
+        'git commit -m "x; mem add later"',  # quoted text, not a mem command
+        "mem-server add",  # another program
+    ],
 )
 def test_reading_the_memory_leaves_the_flag(repo: Path, command: str) -> None:
     # Java trial rerun, s8: a `mem show` before any work cleared "from now on".
