@@ -93,6 +93,26 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.1 (2026-12-05, haiku)
+
+After loop run 3's fix (`mem replace --widened` keeps `source`; skill wording on a part that no
+longer holds). `scripts/scenarios/all`, one run per cell, $0.25 for 229 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | miss (turn order) | miss (turn order) | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | not seen | not seen | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions; the fix touches only `mem replace`. Python D was not seen because haiku reran
+  the test in a `for` loop with output sent to `/dev/null`, as Node D did on 0.14.0.
+- The A misses are all the scripted turn order: the proposal came in s2, after the scripted yes.
+  Three passes in a row show it moving between stacks; the scenario script, not the plugin, is
+  the likely thing to change (a follow-up).
+
 ## Regression pass on 0.15.0 (2026-12-05, haiku)
 
 After loop run 2's fixes (check scripts on Bash writes, the digest's "not listed here" line,
