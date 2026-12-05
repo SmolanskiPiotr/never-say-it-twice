@@ -287,3 +287,8 @@ Template:
 ## wrapup/05-review (Codex recheck: secrets in mem list and mem show) — 2026-12-05
 - Planned (the follow-up noted with the security fixes, which Codex's recheck also raised). `mem list` and `mem show` now withhold an entry with a hard-tier secret, as the hooks already did. The filter is shared as `Store.holding_secrets`, moved from `hooks/common.py`. Version 0.11.4. 2 tests added. Details: [code-review.md](code-review.md), "Codex recheck".
 - Different from before, and the possible impact: `mem list` can now end with a "withheld" line, and `mem show <id>` of such an entry now exits 1. The person still sees the entry at SessionStart and in `/mem doctor`. Claude can still read `.memory/*.toml` directly. That is not blocked, because reading the repo's own files is ordinary work; the withheld line tells it not to.
+
+## wrapup/05-review (README read-through, regression pass, C/CMake trial) — 2026-12-05
+- Planned (handover: README read-through, more automated testing). The README matched the code (install command, settings and defaults, commands, state files, trust command). Only the layout and development sections were stale: they named only the C# fixture and not `make-stack-fixture` or `scripts/scenarios/`. Fixed, with a short "How it was tested" pointer. `fixtures/README.md` now lists the stack fixtures.
+- A haiku scenario pass on 0.11.4 showed no regressions from the security texts ([scenario-results.md](scenario-results.md), "Regression pass on 0.11.4").
+- Not in the plan: at the person's request, a trial on a new stack (C/CMake), proposed as its own session, with its report going to `docs/trials/c-cmake.md`. Impact: more evidence for the trial before sign-off. No plugin change.

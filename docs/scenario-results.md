@@ -92,3 +92,27 @@ What changes with the model:
 ## A one-off blip (G)
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
+
+## Regression pass on 0.11.4 (2026-12-05, haiku)
+
+After the Codex review and security fixes, which changed the text Claude sees at session start
+and before tool calls. `scripts/scenarios/all`, one run per cell, $0.26 for 240 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | pass | miss (turn order) | pass | miss (turn order) |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | not seen | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | caught (ledger) | n/a | n/a |
+
+- **No regressions from the new texts:** B recorded, scoped and followed on every stack; C and E
+  proposed nothing and left the ledger empty.
+- **Both A misses are the scripted conversation, not the plugin**, as with Python A last time:
+  Claude fixed the quirk in session 1 and proposed the rule in session 2, so the scripted "yes"
+  came before the question. Node's proposal came despite `node --test | tail`, from Claude
+  reading the output.
+- Node D and F reached the ledger this time (both misses before); Python's flake didn't show up
+  in its runs.
+- Test commands hiding their exit code: 57 of 109, about half, as before.

@@ -117,8 +117,9 @@ solution/          the plugin (what gets installed)
   lib/nsit/          the code: a pure core and thin adapters
   vendor/            tomli, pinned by hash in vendor/requirements.txt
 docs/              design notes, architecture, plan, Claude Code facts, drift log, rules checklist
-fixtures/          Bookshelf, a small C# app for scenario tests and the demo
-scripts/           dev-check, make-fixture, vendor.sh (development only)
+fixtures/          small apps of our own for scenario tests: Bookshelf (C#), and Python, Node,
+                   Rust and Godot apps, each with a real quirk of its stack
+scripts/           dev-check, make-fixture, make-stack-fixture, scenarios/, vendor.sh (development only)
 tests/             pytest tests; tests/probe/ is a throwaway plugin for checking Claude Code behaviour
 .worklog/          the work log kept during the hackathon
 ```
@@ -131,10 +132,14 @@ Needs: `ruff`, `mypy`, `pytest` (e.g. `uv tool install mypy --with pytest`, `uv 
 scripts/dev-check            # ruff, ruff format, mypy --strict, pytest
 scripts/dev-check --py38     # the same tests on Python 3.8
 scripts/make-fixture         # a fresh Bookshelf repo, prints its path
+scripts/make-stack-fixture py   # a fresh Python, Node, Rust or Godot fixture repo (py|node|rust|godot)
+scripts/scenarios/all <out> [model] [effort]   # headless scenario runs on every stack (costs tokens)
 ./try-plugin <folder>        # Claude in that folder with only this plugin
 scripts/vendor.sh            # refill solution/vendor/ from its pinned requirements
 ./check                      # the hand-in check
 ```
+
+How it was tested: unit and hook tests in `tests/` (on the system Python and on 3.8), and headless scenario runs on the C# fixture and four other stacks, with three models, with results in [docs/scenario-results.md](docs/scenario-results.md). Known limits found there are written up in [docs/rnd/](docs/rnd/).
 
 The original challenge brief is kept in [docs/hackathon-brief.md](docs/hackathon-brief.md).
 
