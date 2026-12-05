@@ -163,3 +163,9 @@ Template:
   3. Across all of today's headless runs (haiku), **66 of 89 build/test commands hid their exit code** that way, with the CLAUDE.md line in place.
 - False positives at the default level, with this step: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger.
 - Possible impact: failure learning (feature 3) and the ledger only see failures the shell reports, and with haiku that's about a quarter of builds and tests. The person decides how to see the rest before this feature merges.
+
+## R&D: commands that hide their exit code — 2026-12-05 15:00 UTC
+- Not planned: the person asked for R&D instead of guessing ("let's just test… note the results and if the cost is worth the payoff").
+- Done: an offline analysis of today's transcripts, then a 60-run headless matrix (3 scenarios × 5 modes × 4 runs, haiku) with a prototype on `rnd/masked-exit-codes` (not for merge). Write-up: [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md).
+- Result: reading a printed non-zero exit code raises the failures the hooks see from about 25% to about 60%, with no false proposals. A note at PreToolUse made no difference. Refusing saw everything, but cost about +50% turns, and a third of its refusals were ordinary exploration.
+- Possible impact: none yet; the person decides what to build.
