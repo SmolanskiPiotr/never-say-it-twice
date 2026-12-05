@@ -230,3 +230,8 @@ Template:
   - flakes never reached the ledger on any model (the documented limit);
   - exit codes hidden in 46–60% of test commands on every model.
 - Cost: $0.20 haiku, $3.65 Sonnet, $8.95 Opus for the set.
+
+## R&D: flakes by fact (same code, different result) — 2026-12-05 22:30 UTC
+- Not planned: the person asked whether a completely different approach could catch flakes, then "Yes, prototype it". Prototype on `rnd/same-code-flakes` (not for merge), an offline estimate, and 27 live runs. Write-up: [rnd/same-code-flakes.md](rnd/same-code-flakes.md).
+- Result: flakes entered the ledger in 4 of 6 flaky runs without edits (0 of 12 before, on any model); 0 false entries from real bugs in 9 runs; blips entered and faded. One raise, which was earned. Cost: 5–7 ms on commands that failed before.
+- Possible impact: if built, the ledger is fed by fact as well as by Claude's judgement. Grouping by command can merge causes, which the question to the person sorts out.
