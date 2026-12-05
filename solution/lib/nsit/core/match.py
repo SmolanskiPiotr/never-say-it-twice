@@ -69,27 +69,26 @@ def content_matches(pattern: str, text: str) -> bool:
 
 def for_file(entries: Iterable[Entry], path: str, text: str) -> list[Entry]:
     """The entries that apply to the file at `path` (repo-relative) with this `text`."""
-    return [e for e in entries if _applies(e, path, text)]
+    return [e for e in entries if _scoped(e, path, text)]
 
 
-def _applies(entry: Entry, path: str, text: str) -> bool:
-    return any(glob_matches(g, path) for g in entry.path_globs()) or any(
-        content_matches(c, text) for c in entry.content_patterns()
-    )
+def _scoped(entry: Entry, path: str, text: str) -> bool:
+    """Whether the file is in the entry's scope. Paths and content together mean both: the
+    paths say where, the content says what ("no System.out in service/"). Either alone is
+    enough by itself."""
+    globs, contents = entry.path_globs(), entry.content_patterns()
+    in_paths = any(glob_matches(g, path) for g in globs)
+    holds = any(content_matches(c, text) for c in contents)
+    if globs and contents:
+        return in_paths and holds
+    return in_paths or holds
 
 
 def blocks_for_file(entries: Iterable[Entry], path: str, new_text: str) -> list[Entry]:
     """Block rules that refuse writing `new_text` to `path`: by path, or by the new text only (a
-    rule against writing X mustn't stop every edit of a file that already holds X)."""
-    return [
-        e
-        for e in entries
-        if e.strength is Strength.BLOCK
-        and (
-            any(glob_matches(g, path) for g in e.path_globs())
-            or any(content_matches(c, new_text) for c in e.content_patterns())
-        )
-    ]
+    rule against writing X mustn't stop every edit of a file that already holds X), or, with
+    both, the new text in those paths."""
+    return [e for e in entries if e.strength is Strength.BLOCK and _scoped(e, path, new_text)]
 
 
 # Where one command of a chain ends: &&, ||, ;, |, & or a new line (quotes are not parsed).

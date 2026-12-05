@@ -76,7 +76,9 @@ Arguments: `$ARGUMENTS`
   1. `[scope]` `paths = ["migrations/**"]`: globs (`*` in one folder, `**` across folders; no `/`
      means the file name anywhere);
   2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for
-     rules about *what code is* rather than where it lives;
+     rules about *what code is* rather than where it lives. With `paths` as well, both must
+     hold: `paths = ["src/service/**"]` plus `content = 'System\.out'` is "no System.out in
+     the service layer", and a block then refuses only that text in those files;
   3. `[trigger]` `command_regex = '^dotnet build\s*$'`: for rules about a command (how to build,
      test or run something here). It is listed at every session start, so you know it before
      you choose a command, and it comes up again if a matching command is about to run. It is

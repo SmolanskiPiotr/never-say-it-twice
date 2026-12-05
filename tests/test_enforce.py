@@ -140,6 +140,40 @@ def test_a_content_block_looks_at_the_new_text_only(repo: Path) -> None:
     assert denied(tool(repo, "Write", bad))
 
 
+NO_PRINT_IN_SERVICE = ENTRY.format(
+    id="service-no-console-output",
+    text="No System.out or System.err in the service layer.",
+    extra=(
+        'strength = "block"\n\n[entry.scope]\npaths = ["src/service/**"]\n'
+        "content = 'System\\.(out|err)'"
+    ),
+)
+
+
+def test_paths_and_content_together_block_that_text_in_those_paths(repo: Path) -> None:
+    rules(repo, "conventions.toml", NO_PRINT_IN_SERVICE)
+    service = str(repo / "src" / "service" / "Loans.java")
+    doc = {"file_path": service, "old_string": "/** Old. */", "new_string": "/** New. */"}
+    assert not denied(tool(repo, "Edit", doc))  # in the paths, but not the text
+    debug = {"file_path": service, "old_string": "a();", "new_string": "System.out.println(a);"}
+    assert denied(tool(repo, "Edit", debug))
+    cli_main = {"file_path": str(repo / "src" / "cli" / "Main.java"), "content": "System.out.x"}
+    assert not denied(tool(repo, "Write", cli_main))  # the text, but not in the paths
+
+
+def test_paths_and_content_together_show_the_rule_only_where_both_hold(repo: Path) -> None:
+    rules(repo, "conventions.toml", NO_PRINT_IN_SERVICE)
+    folder = repo / "src" / "service"
+    folder.mkdir(parents=True)
+    (folder / "Quiet.java").write_text("class Quiet {}\n")
+    (folder / "Loud.java").write_text("class Loud { void a() { System.err.println(1); } }\n")
+    (repo / "Main.java").write_text("class Main { void a() { System.out.println(1); } }\n")
+    assert tool(repo, "Read", {"file_path": str(folder / "Quiet.java")}) == {}
+    assert tool(repo, "Read", {"file_path": str(repo / "Main.java")}) == {}
+    loud = tool(repo, "Read", {"file_path": str(folder / "Loud.java")})
+    assert "[service-no-console-output]" in loud["hookSpecificOutput"]["additionalContext"]
+
+
 # --- breaks and the offer --------------------------------------------------------------------
 
 
