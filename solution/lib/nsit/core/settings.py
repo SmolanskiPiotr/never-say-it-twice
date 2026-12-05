@@ -151,7 +151,6 @@ class Enforce:
 
 @dataclass(frozen=True)
 class Stale:
-    unshown_sessions: int = 30
     max_files_scanned: int = 2000  # tracked files read to see if a content regex still matches
 
 

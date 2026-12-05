@@ -21,6 +21,7 @@ from nsit.commands import (
     Streams,
     open_context,
     read_entry,
+    state_dir_of,
 )
 from nsit.core import suspicions, texts
 from nsit.core.secrets import Scanner
@@ -29,7 +30,6 @@ from nsit.core.validate import ID_PATTERN
 from nsit.io import clock
 from nsit.io import suspicions as ledger_file
 from nsit.io.files import LockTimeout
-from nsit.trust_command import state_dir_of
 
 FIELDS = ("id", "text", "command_regex")
 

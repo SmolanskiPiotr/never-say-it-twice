@@ -190,3 +190,12 @@ Template:
 ## wrapup (planned) — 2026-12-05 17:00 UTC
 - Planned: `handin` next. Done instead: a `wrapup` feature before it, as the person asked ("yes on 1 and 2, not on 3", meaning the follow-ups and the review, but not their own try yet; and "testing this just on .NET loop can skew the project"). The video and its project are deferred until after sign-off.
 - Possible impact: more fixtures in the repo (all ours, no client code); a scenario runner kept in `scripts/`. Headless runs cost little on haiku (about half a cent each).
+
+## wrapup/01-tidy — 2026-12-05 17:20 UTC
+- Planned: the small follow-ups. Done:
+  - `state_dir_of` now lives in `commands.py`, used by the trust, suspect and status commands;
+  - the guard refusals tell the person what was guarded ("only you can approve a check script", "Claude can't write into the plugin's local state folder"), not "rule mem trust";
+  - `Kind.from_file_name` (only tests used it) and `stale.unshown_sessions` (never used: retiring unshown rules isn't built) are removed;
+  - the marketplace has a description, so `claude plugin validate .` passes without a warning.
+- Not done: moving shared test fixtures to `conftest.py`. The 20 `repo` fixtures each set up something different (`mem init` or not, settings, a git user), and only the `mem` helper repeats exactly. Merging them would churn 20 files for little gain.
+- Possible impact: a `settings.toml` that sets `stale.unshown_sessions` now gets "unknown setting". `mem init` only ever wrote it commented out.
