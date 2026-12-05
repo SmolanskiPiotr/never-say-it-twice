@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, trial loop run 1): branch `trials/09-python-loop-1`, not merged
+
+- **Plugin 0.14.0 on the branch** (main is still 0.13.1). The Python loop trial, run 1 ([trials/python-loop-1.md](trials/python-loop-1.md)): 18 Sonnet sessions, $2.70, three bugs, all fixed with tests and replayed on a clone. Content patterns are never stale (a ban matching nothing is the rule working); the skill asks for a `command_regex` on gotchas that bite through a command; `mem replace --widened` widens without a flip. The supervising session merges after its rules check.
+
 ## Status (2026-12-05, after the Java trial): start here next session
 
 - **On `main`, plugin 0.13.1, nothing pushed** (the person pushes). The `trials/01`–`08` steps are merged (06: two capture fixes from the Java rerun, [trials/java-heavy-rerun.md](trials/java-heavy-rerun.md); 07: the Python medium-load trial's fixes, [trials/python-medium.md](trials/python-medium.md), including the new `committed_only` scope flag; 08: the Node light-start trial's fixes, [trials/node-light.md](trials/node-light.md)):

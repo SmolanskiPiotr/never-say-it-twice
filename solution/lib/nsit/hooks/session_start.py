@@ -7,7 +7,8 @@
   the last session start.
 - Entries whose end condition is met (core/expiry.py) are left out, and Claude is told to propose
   removing them. Their keys go in the session file, so the other hooks leave them out too.
-- Entries whose anchors, paths or content patterns match nothing tracked are flagged as stale.
+- Entries whose anchors or path globs match nothing tracked are flagged as stale (a content
+  pattern never is: it often names the text the rule forbids).
 - Old session files are cleaned up.
 """
 

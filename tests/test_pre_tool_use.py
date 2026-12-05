@@ -123,6 +123,20 @@ def test_a_path_scoped_rule_comes_up_in_its_folder_only(repo: Path) -> None:
     assert read(repo, "src/Api/Book.cs", session="s-2") == ""
 
 
+def test_a_gotcha_with_paths_and_a_command_trigger_comes_up_on_both(repo: Path) -> None:
+    # python-loop-1.md, Bug 2: a flake that bites through a test command needs the trigger too
+    flaky = make(
+        Kind.GOTCHA,
+        "tags-order-follows-hash-seed",
+        scope={"paths": ["migrations/**"]},
+        trigger={"command_regex": r"^python3 -m pytest\b"},
+    )
+    write(repo, flaky)
+    tests = pre(repo, "Bash", {"command": "python3 -m pytest -q"})
+    assert "[tags-order-follows-hash-seed]" in tests
+    assert "[tags-order-follows-hash-seed]" in read(repo, "migrations/0001_create.sql", "s-2")
+
+
 def test_a_path_trigger(repo: Path) -> None:
     write(repo, CATALOGUE)
     assert "[catalogue-hands-off]" in read(repo, "src/Api/CataloguePage.cs")

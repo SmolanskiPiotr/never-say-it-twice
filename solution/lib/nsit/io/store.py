@@ -132,12 +132,15 @@ class Store:
 
         return self._edit(entry.kind, change, entry.id)
 
-    def replace(self, entry: Entry, absorbed: tuple[Entry, ...] = ()) -> EditResult:
+    def replace(
+        self, entry: Entry, absorbed: tuple[Entry, ...] = (), widened: bool = False
+    ) -> EditResult:
         """Replace the entry with the same id, keeping its history (core/history.py): the old
         text joins `rejected` and `flips` goes up when the text changes. With `absorbed` (a
         merge), the old text isn't rejected and the absorbed rules' history carries over;
-        removing them is the caller's step. The stored entry is read under the lock, so a
-        change made meanwhile by another session isn't lost."""
+        removing them is the caller's step. `widened` (the new text still says all the old one
+        did) is a merge of nothing: no rejected position, no flip. The stored entry is read
+        under the lock, so a change made meanwhile by another session isn't lost."""
 
         replaced: list[Entry] = []
 
@@ -149,7 +152,7 @@ class Store:
             replaced.extend([old] if old is not None else [])
             if old is None:
                 new = entry
-            elif absorbed:
+            elif absorbed or widened:
                 new = history.merged(old, entry, absorbed)
             else:
                 new = history.superseded(old, entry)

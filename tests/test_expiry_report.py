@@ -171,22 +171,25 @@ content = '{regex}'
 """
 
 
-def test_a_content_pattern_matching_no_file_is_flagged(repo: Path) -> None:
-    mem_add(repo, "convention", CONTENT.format(regex=r"class \w+ : Node"))
-    assert 'content pattern "class \\w+ : Node"' in digest(repo)
-
-
-def test_a_content_pattern_matching_a_file_is_not(repo: Path) -> None:
-    (repo / "Player.cs").write_text("public partial class Player : Node {}\n")
-    commit(repo, "player")
+def test_a_content_pattern_matching_no_file_is_not_stale(repo: Path) -> None:
+    # dormant, not gone: the next Node subclass will match it again
     mem_add(repo, "convention", CONTENT.format(regex=r"class \w+ : Node"))
     assert "stale" not in digest(repo)
 
 
-def test_past_the_file_cap_an_unmatched_pattern_is_unknown_not_stale(repo: Path) -> None:
-    (repo / ".memory" / "settings.toml").write_text("[stale]\nmax_files_scanned = 1\n")
-    for name in ["A.cs", "B.cs", "C.cs"]:
-        (repo / name).write_text("class Plain {}\n")
-    commit(repo, "more files")
-    mem_add(repo, "convention", CONTENT.format(regex=r"class \w+ : Node"))
+def test_a_ban_on_text_nothing_holds_is_not_stale(repo: Path) -> None:
+    # python-loop-1.md, Bug 1: "no float( in src/" matches nothing when the rule is kept
+    (repo / "src").mkdir()
+    (repo / "src" / "money.py").write_text("from decimal import Decimal\n")
+    commit(repo, "money")
+    ban = CONTENT.format(regex=r"\bfloat\(").replace("[scope]\n", '[scope]\npaths = ["src/**"]\n')
+    mem_add(repo, "convention", ban)
     assert "stale" not in digest(repo)
+
+
+def test_a_path_glob_matching_no_file_is_still_stale(repo: Path) -> None:
+    ban = CONTENT.format(regex=r"\bfloat\(").replace("[scope]\n", '[scope]\npaths = ["lib/**"]\n')
+    mem_add(repo, "convention", ban)
+    text = digest(repo)
+    assert 'path "lib/**"' in text
+    assert "content" not in text.split("stale:")[1].split("\n")[0]

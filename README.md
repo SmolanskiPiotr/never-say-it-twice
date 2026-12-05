@@ -34,7 +34,7 @@ In Claude Code:
 | Command | What it does |
 |---|---|
 | `/mem` | status: rules per kind against each kind's budget, and any problems in the files |
-| `/mem doctor` | looks over the whole memory and changes nothing: rule files a merge broke (and how to put them back from each side), rules a merge mixed, duplicate ids, unused or missing check scripts, stale anchors and patterns, secret-looking lines, settings problems; proposes a fix for each |
+| `/mem doctor` | looks over the whole memory and changes nothing: rule files a merge broke (and how to put them back from each side), rules a merge mixed, duplicate ids, unused or missing check scripts, stale anchors and paths, secret-looking lines, settings problems; proposes a fix for each |
 | `/mem init` | sets up `.memory/` in this repo |
 | `/mem history <id>` | one rule's story from git: each change, who made it and why, newest first |
 | `/mem forget <id>` | remove a rule (after you agree); git keeps its history |
