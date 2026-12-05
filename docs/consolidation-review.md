@@ -120,6 +120,7 @@ These fixes landed once and stayed fixed; they completed a feature rather than p
 
 1. **Done** on `consolidate/01-shell-chains` (0.15.6): one shell reader (`core/shell.py`) and the
    three defects in section 2 fixed with tests; see [drift-log.md](drift-log.md).
-2. Orthogonal replace flags, and trim the skill (sections 1 and 4).
+2. **Done** on `consolidate/02-replace-flags` (0.15.7): replace as two questions, one history
+   function, the replace section rewritten and a word cap on the skill (sections 1 and 4).
 3. The secret gate in the io layer (section 3).
 4. Only then, more trial runs, aimed at matching and blocks rather than replace.

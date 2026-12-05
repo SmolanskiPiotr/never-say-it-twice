@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-06, consolidation step 2): branch `consolidate/02-replace-flags`, not merged
+
+- **Plugin 0.15.7 on the branch** (main is 0.15.6). `mem replace` now asks two separate questions: which rules become this one (`--merged-from`, `--renamed-from`, which now combine) and whether the position stands (`--widened`; a merge always stands, and now keeps `source` too). One history function, `history.carried`. The skill's replace section is rewritten as those two questions, and a test caps the skill at 3,550 words. Next from the review: the secret gate in the io layer, then trials aimed at matching and blocks. Merge after the rules check.
+
 ## Status (2026-12-06, consolidation step 1): branch `consolidate/01-shell-chains`, not merged
 
 - **Plugin 0.15.6 on the branch** (main is 0.15.5 after the run 8 merge). A consolidation review ([consolidation-review.md](consolidation-review.md)) found fixes orbiting three root causes. Step 1 is done here: `core/shell.py` is now the one shell reader (quotes, `$( )`, here-documents, redirections, exports). It fixes three live defects in command matching: quoted separators, exported variables, and `mem` in a chain lifting blocks. Next steps from the review, in order: replace semantics with separate flags and a trimmed skill, the secret gate in the io layer, then trials aimed at matching and blocks. Merge after the rules check.

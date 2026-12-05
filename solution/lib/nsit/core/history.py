@@ -10,7 +10,8 @@ and a high `flips` count shows a contested topic.
 
 A merge (`mem replace --merged-from`) or a widening (`--widened`: the new text still says all the
 old one did, and more, or fixes a detail that was wrong from the start, such as an example) is
-not a change of mind: see `merged` and `widened`. A widening also keeps the stored `source`.
+not a change of mind: see `carried`. A rename (`--renamed-from`) is either, and can go with a
+merge.
 """
 
 from __future__ import annotations
@@ -28,33 +29,31 @@ def same_position(a: str, b: str) -> bool:
     return _key(a) == _key(b)
 
 
-def superseded(old: Entry, new: Entry) -> Entry:
-    """`new` as it should be stored when it replaces `old` under the same id."""
-    changed = not same_position(old.text, new.text)
+def carried(old: Entry, new: Entry, absorbed: Iterable[Entry] = (), stands: bool = False) -> Entry:
+    """`new` as it should be stored when it replaces `old`, taking in the `absorbed` rules (a
+    merge; none otherwise).
+
+    Two separate questions (docs/consolidation-review.md, section 1): which rules become this one
+    (the caller's: same id, a rename, a merge), and whether the rule's position stands.
+    - It stands (`stands`): a widening, a corrected detail, or a merge. The old text is not a
+      position set aside, `flips` stays and the stored `source` is kept: what the person said
+      when the rule was agreed still holds (docs/trials/node-loop-3.md, Bug 1).
+    - Otherwise, a change of mind: a changed text joins `rejected`, with the new rule's reason
+      unless one was given for it, and `flips` goes up by one.
+    Either way, what each absorbed rule had set aside still holds, so its positions and flips
+    carry over, and a position that is the rule again leaves the list."""
+    taken = list(absorbed)
+    changed = not stands and not same_position(old.text, new.text)
     positions = list(old.rejected)
     if changed:
-        # Why the old text was set aside: the new rule's reason, unless one was given for it.
         positions = _put(positions, [Rejected(old.text, new.when_utc, new.why, new.said_by)])
-    positions = _put(positions, new.rejected)
-    kept = tuple(p for p in positions if not same_position(p.text, new.text))
-    return dataclasses.replace(new, rejected=kept, flips=old.flips + (1 if changed else 0))
-
-
-def merged(old: Entry, new: Entry, absorbed: Iterable[Entry]) -> Entry:
-    """`new` as it should be stored when it replaces `old` by taking in the `absorbed` rules
-    (none, for a widening).
-
-    A merge widens the rule; it doesn't reverse it. So the old text is not a rejected position
-    and `flips` doesn't go up. What each absorbed rule had set aside still holds, so its
-    positions and flips carry over."""
-    taken = list(absorbed)
-    positions = list(old.rejected)
     for rule in taken:
         positions = _put(positions, rule.rejected)
     positions = _put(positions, new.rejected)
     kept = tuple(p for p in positions if not same_position(p.text, new.text))
-    flips = old.flips + sum(rule.flips for rule in taken)
-    return dataclasses.replace(new, rejected=kept, flips=flips)
+    flips = old.flips + sum(rule.flips for rule in taken) + (1 if changed else 0)
+    source = old.source if stands else new.source
+    return dataclasses.replace(new, rejected=kept, flips=flips, source=source)
 
 
 def merged_said_by(new: Entry, absorbed: Iterable[Entry], max_chars: int) -> str:
@@ -73,14 +72,6 @@ def named(said_by: str) -> set[str]:
     """The people a `said_by` names, compared without case: "Ann, Bo and Cy" names three."""
     parts = said_by.replace("&", ",").replace(" and ", ",").split(",")
     return {p.strip().casefold() for p in parts if p.strip()}
-
-
-def widened(old: Entry, new: Entry) -> Entry:
-    """`new` as it should be stored when it widens or corrects `old` (`mem replace --widened`):
-    a merge of nothing, keeping `old.source`. The rule's position stands, so what the person said
-    when it was agreed stands too; a new `source` there usually describes a change of mind
-    instead (docs/trials/node-loop-3.md, Bug 1)."""
-    return dataclasses.replace(merged(old, new, ()), source=old.source)
 
 
 def look_alikes(old: Entry, new: Entry, limits: Similar) -> list[Rejected]:

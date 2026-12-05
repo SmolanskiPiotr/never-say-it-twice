@@ -63,19 +63,21 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     replace.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
-    renaming = replace.add_mutually_exclusive_group()
-    renaming.add_argument(
+    replace.add_argument(
         "--merged-from",
         metavar="ID",
         action="append",
-        help="a rule this one now covers: removed, its history kept here, and no flip counted",
+        help=(
+            "a rule this one now covers: removed, its history kept here; no flip counted, "
+            "source kept"
+        ),
     )
-    renaming.add_argument(
+    replace.add_argument(
         "--renamed-from",
         metavar="OLD_ID",
         help=(
             "the rule's id until now, when the person wants a new one (the id is in the entry): "
-            "replaced in place, its history kept"
+            "replaced in place, its history kept; works with --merged-from"
         ),
     )
     replace.add_argument(

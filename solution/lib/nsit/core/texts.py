@@ -66,7 +66,8 @@ def similar(entries: Sequence[Entry]) -> str:
         "combines rules into one, keep one of their ids and use `mem replace --merged-from "
         "<other-id>` (once for each other rule): it keeps who said each part and removes the "
         "others. If it replaces one of them under a new id (the person asked for a rename), use "
-        "`mem replace --renamed-from <old-id>`, which keeps its history. If it is really "
+        "`mem replace --renamed-from <old-id>`, which keeps its history (add --merged-from to "
+        "combine others into it too). If it is really "
         "different, saying something none of these says, run the same command again"
         ' with --different-because "<how>".\n'
     )
@@ -327,7 +328,12 @@ def replaced(path: str) -> str:
     return f"{PREFIX}: replaced in {path}:\n\n"
 
 
-def kept_source(entry_id: str, source: str) -> str:
+def kept_source(entry_id: str, source: str, merged: bool = False) -> str:
+    if merged:
+        return (
+            f'{PREFIX}: kept {entry_id}\'s source ("{source}"): a merge keeps what was said when '
+            "the rule was agreed.\n"
+        )
     return (
         f'{PREFIX}: kept {entry_id}\'s source ("{source}"): a widening or a corrected detail '
         "keeps what was said when the rule was agreed. If the person changed their mind about "
@@ -401,7 +407,10 @@ def rename_id_taken(entry_id: str, kinds: Sequence[str]) -> str:
 
 
 def merged_from_itself(entry_id: str) -> str:
-    return f"{PREFIX}: {entry_id} can't be merged into itself. Nothing was written.\n"
+    return (
+        f"{PREFIX}: {entry_id} can't be merged into itself (it is the rule being replaced). "
+        "Nothing was written.\n"
+    )
 
 
 def merge_unfinished(entry_id: str) -> str:

@@ -206,38 +206,36 @@ To remove a rule, after the person agrees: `mem forget <id>`.
 ### Changing a rule
 
 An id names a topic, so a changed rule keeps its id: `mem replace <<'EOF'` with the whole new
-entry (the id is in the entry; no id or kind argument).
+entry (the id is in the entry; no id or kind argument). **First read it** with `mem show <id>`.
+Its `rejected` list holds positions set aside before: if the new rule is one of them, tell the
+person (when, by whom, why) and ask before bringing it back. A high `flips` count means the topic
+keeps changing; say so.
 
-- **First read it** with `mem show <id>`. Its `rejected` list holds positions set aside before. If
-  the new rule is one of them, tell the person it was set aside before (when, by whom, why), and
-  ask before bringing it back. A high `flips` count means the topic keeps changing; say so.
-- **`mem` keeps the history itself.** When the text changes, the old text joins `rejected`,
-  with the new rule's `why` as the reason, and `flips` goes up. A position that becomes the rule
-  again leaves the list, but only when the text is the same, so **bring a position back with
-  its exact text** (reword only if the person asks). If the person gave a different reason for
-  dropping the old rule, add a `[[rejected]]` table for the old text with that `why`.
-- **Merging rules** (one rule now says what another said, often to make room in a full kind):
-  `mem replace --merged-from <other-id> <<'EOF'` with the whole merged entry. That is not a
-  change of mind: the old text isn't rejected, `flips` stays, the other rule's `rejected`
-  positions and `flips` move into this one, and the other rule is removed (git keeps it; `mem`
-  prints the command that finds it). Without the flag, the old text would be filed as rejected.
-  When the two rules were said by different people, `mem` names both in `said_by`; tell the
-  person.
-- **Widening or correcting a rule** (the rule's position stands: the new text adds a second
-  cause or another command, or fixes a wrong detail in it, such as an example, a file name or a
-  flag): `mem replace --widened <<'EOF'`. The old text isn't a position set aside, so it isn't
-  filed as rejected and `flips` stays. `mem` keeps the stored `source` (what was said); the `why`
-  can say what was corrected. Without the flag, a rule whose example you fixed would read as
-  reversed. A part that was right when agreed and **no longer holds** ("that part is dead", "we
-  don't do that any more") is not a correction but a change of mind about that part: plain
-  `mem replace`, so the dropped part is kept under `rejected` and `flips` shows the topic moved.
-- **Renaming a rule**: keep the id unless the person asks for a new one (say, the old name now
-  says the opposite). Then `mem replace --renamed-from <old-id> <<'EOF'` with the whole entry
-  under its new id: it replaces the rule in place and keeps its history as above (a changed
-  text is filed as rejected and counts a flip; add `--widened` if the position stands). Not
-  `mem add` and `mem forget`: that loses the history and passes a renamed rule off as a new one.
-- If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
-  same thing. If it does, tell the person and run `mem replace` again with that exact text.
+`mem` keeps the history. You answer two questions, with flags:
+
+1. **Which rules become this one?**
+   - Only this one: no flag.
+   - It now also says what other rules said (a merge, often to make room in a full kind):
+     `--merged-from <other-id>`, once per rule. They are removed (git keeps them; `mem` prints
+     how to find them) and their `rejected` positions and `flips` move here. When they were said
+     by other people, `mem` names them in `said_by`; tell the person.
+   - The person asked for a new id: `--renamed-from <old-id>`, with the new id in the entry. Not
+     `mem add` and `mem forget`: that loses the history and passes the rule off as a new one. It
+     can go with `--merged-from`.
+2. **Does the rule's position stand?**
+   - **Yes**: the new text adds to it (a second cause, another command) or fixes a detail that
+     was wrong from the start (an example, a file name, a flag): `--widened`. A merge always
+     stands. The old text isn't filed as rejected, `flips` stays, and `mem` keeps the stored
+     `source` (what was said when it was agreed).
+   - **No**: the person changed their mind, about all of it or about a part that was right when
+     agreed and no longer holds ("that part is dead"): plain `mem replace`. The old text joins
+     `rejected` with the new `why` as the reason, and `flips` goes up. If the person gave a
+     different reason for dropping it, add a `[[rejected]]` table for the old text with that `why`.
+
+- A position leaves `rejected` when it becomes the rule again, but only with the same text, so
+  **bring a position back with its exact text** (reword only if the person asks). If `mem` says
+  the new rule **looks like a rejected position**, judge whether it says the same thing; if it
+  does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
   table, `when_utc` and `by` are filled in too when left out.
 
@@ -309,8 +307,8 @@ they agree to, through `mem` (or git, to put back one side of a merge).
   - If it only mentions one (where it's kept, a column or variable name): run the same command
     again with `--secret-reviewed "<why this is not a secret>"`.
 - **"similar to existing entries"**: propose replacing the existing rule; if the new rule
-  combines several into one, it is a merge (`mem replace --merged-from`, under one of their ids);
-  if it replaces one under a new id, it is a rename (`mem replace --renamed-from <old-id>`). Only
+  combines several into one, it is a merge (`mem replace --merged-from`); if it replaces one
+  under a new id, it is a rename (`mem replace --renamed-from <old-id>`); both can go together. Only
   if it's truly different, run again with `--different-because "<how>"`.
 - **"is full"**: propose merging two rules of that kind into one (`mem replace --merged-from`)
   or retiring one (`mem forget`), and let the person choose.

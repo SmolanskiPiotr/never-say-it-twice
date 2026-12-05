@@ -13,7 +13,7 @@ import pytest
 from nsit import cli
 from nsit.core import history as history_module
 from nsit.core import tomlread
-from nsit.core.history import look_alikes, merged, same_position, superseded, widened
+from nsit.core.history import carried, look_alikes, same_position
 from nsit.core.model import Entry, Kind, Rejected
 from nsit.core.settings import Settings
 from nsit.core.validate import parse_entry
@@ -52,7 +52,7 @@ def texts(entry: Entry) -> list[str]:
 
 
 def test_changing_the_text_keeps_the_old_one_and_counts_a_flip() -> None:
-    new = superseded(make(TABS, START), make(SPACES, START + DAY, why="The formatter uses spaces."))
+    new = carried(make(TABS, START), make(SPACES, START + DAY, why="The formatter uses spaces."))
     assert new.text == SPACES
     assert new.flips == 1
     (old,) = new.rejected
@@ -60,7 +60,7 @@ def test_changing_the_text_keeps_the_old_one_and_counts_a_flip() -> None:
 
 
 def test_changing_only_the_reason_is_not_a_flip() -> None:
-    new = superseded(make(TABS, START), make("indent  with TABS", START + DAY, why="Clearer."))
+    new = carried(make(TABS, START), make("indent  with TABS", START + DAY, why="Clearer."))
     assert new.flips == 0
     assert new.rejected == ()
     assert new.why == "Clearer."
@@ -71,7 +71,7 @@ def test_flip_flopping_keeps_each_position_once_with_the_newest_reason() -> None
     for i, (text, why) in enumerate(
         [(SPACES, "Spaces 1."), (TABS, "Tabs 2."), (SPACES, "Spaces 3."), (TABS, "Tabs 4.")]
     ):
-        entry = superseded(entry, make(text, START + (i + 1) * DAY, why=why))
+        entry = carried(entry, make(text, START + (i + 1) * DAY, why=why))
     assert entry.text == TABS
     assert entry.flips == 4
     (spaces,) = entry.rejected  # bounded by the alternatives, not the flips
@@ -81,17 +81,17 @@ def test_flip_flopping_keeps_each_position_once_with_the_newest_reason() -> None
 
 
 def test_an_old_rule_returning_leaves_the_rejected_list() -> None:
-    entry = superseded(make(TABS, START), make(SPACES, START + DAY))
-    entry = superseded(entry, make(TWO, START + 2 * DAY))
+    entry = carried(make(TABS, START), make(SPACES, START + DAY))
+    entry = carried(entry, make(TWO, START + 2 * DAY))
     assert texts(entry) == [TABS, SPACES]
-    entry = superseded(entry, make("indent with tabs", START + 3 * DAY))  # tabs come back
+    entry = carried(entry, make("indent with tabs", START + 3 * DAY))  # tabs come back
     assert texts(entry) == [SPACES, TWO]
     assert entry.flips == 3
 
 
 def test_a_reason_given_for_the_old_text_wins() -> None:
     given = {"text": TABS, "when_utc": START + DAY, "why": "Tabs broke the diff view.", "by": "Bo"}
-    new = superseded(make(TABS, START), make(SPACES, START + DAY, rejected=[given]))
+    new = carried(make(TABS, START), make(SPACES, START + DAY, rejected=[given]))
     (old,) = new.rejected
     assert old.why == "Tabs broke the diff view."
     assert old.by == "Bo"
@@ -99,7 +99,7 @@ def test_a_reason_given_for_the_old_text_wins() -> None:
 
 def test_stored_positions_are_kept_when_the_new_entry_leaves_them_out() -> None:
     first = make(SPACES, START, rejected=[{"text": TWO, "when_utc": START, "why": "x", "by": "A"}])
-    new = superseded(first, make(TABS, START + DAY))
+    new = carried(first, make(TABS, START + DAY))
     assert texts(new) == [TWO, SPACES]
 
 
@@ -116,20 +116,22 @@ def test_same_position_ignores_spacing_case_and_a_final_stop(a: str, b: str, sam
 
 
 def test_a_merge_is_not_a_change_of_mind() -> None:
-    old = superseded(make(TABS, START), make(SPACES, START + DAY))
-    other = superseded(
+    old = carried(make(TABS, START), make(SPACES, START + DAY))
+    other = carried(
         make("Wrap at 100.", START, id="wrap"), make("Wrap at 120.", START + DAY, id="wrap")
     )
     both = "Indent with four spaces and wrap at 120."
-    new = merged(old, make(both, START + 2 * DAY), [other])
+    new = carried(old, make(both, START + 2 * DAY), [other], stands=True)
     assert new.text == both
     assert new.flips == 2  # one from each rule's own past, none for the merge
     assert texts(new) == [TABS, "Wrap at 100."]  # neither merged text is "rejected"
 
 
 def test_a_merge_back_to_a_rejected_position_takes_it_off_the_list() -> None:
-    old = superseded(make(TABS, START), make(SPACES, START + DAY))
-    new = merged(old, make(TABS, START + 2 * DAY), [make("Wrap at 100.", START, id="wrap")])
+    old = carried(make(TABS, START), make(SPACES, START + DAY))
+    new = carried(
+        old, make(TABS, START + 2 * DAY), [make("Wrap at 100.", START, id="wrap")], stands=True
+    )
     assert texts(new) == []
 
 
@@ -211,10 +213,10 @@ def test_mem_replace_lists_a_reworded_rejected_position(repo: Path) -> None:
 
 
 def test_look_alikes_are_earlier_positions_sharing_most_words() -> None:
-    old = superseded(make(TABS, START), make(SPACES, START + DAY))
-    back = superseded(old, make("Indent with tabs, not spaces.", START + 2 * DAY))
+    old = carried(make(TABS, START), make(SPACES, START + DAY))
+    back = carried(old, make("Indent with tabs, not spaces.", START + 2 * DAY))
     assert [p.text for p in look_alikes(old, back, SETTINGS.similar)] == [TABS]
-    new = superseded(old, make("Keep lines under 100 characters.", START + 2 * DAY))
+    new = carried(old, make("Keep lines under 100 characters.", START + 2 * DAY))
     assert look_alikes(old, new, SETTINGS.similar) == []
 
 
@@ -227,9 +229,9 @@ UP = "RoundingMode.HALF_UP"
 def test_look_alikes_are_none_when_the_text_is_unchanged() -> None:
     gone = {"text": UP, "when_utc": START, "why": "Drift.", "by": "Ann"}
     old = make(EVEN, START, rejected=[gone])
-    same = superseded(old, make(EVEN + "\n", START + DAY, why="Said again."))
+    same = carried(old, make(EVEN + "\n", START + DAY, why="Said again."))
     assert look_alikes(old, same, SETTINGS.similar) == []
-    back = superseded(old, make("Round amounts with RoundingMode.HALF_UP.", START + DAY))
+    back = carried(old, make("Round amounts with RoundingMode.HALF_UP.", START + DAY))
     assert [p.text for p in look_alikes(old, back, SETTINGS.similar)] == [UP]
 
 
@@ -308,7 +310,7 @@ def test_widened_keeps_the_stored_source() -> None:
     # node-loop-3.md, Bug 1: a widening replaced the person's words with a note about the change
     old = make(SPACES, START)
     new = make("Indent with four spaces, and wrap at 120.", START + DAY, source="wrap added")
-    stored_entry = widened(old, new)
+    stored_entry = carried(old, new, stands=True)
     assert stored_entry.source == "said in review"
     assert stored_entry.text == new.text
     assert stored_entry.flips == 0
@@ -476,15 +478,53 @@ def test_mem_replace_renamed_from_refuses_an_id_in_another_kind(repo: Path) -> N
     assert "already a rule in gotcha" in err
 
 
-def test_renamed_from_and_merged_from_are_one_at_a_time(repo: Path) -> None:
-    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))
-    with pytest.raises(SystemExit):
-        mem(
-            repo,
-            "replace",
-            "--renamed-from",
-            "indent",
-            "--merged-from",
-            "x",
-            stdin=renamed(SPACES, "C."),
-        )
+def test_renamed_from_and_merged_from_go_together(repo: Path) -> None:
+    # a merge into a new id (python-loop-7 follow-up; docs/consolidation-review.md, section 1)
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wrap = RULE.format(text="Wrap at 120.", why="B.").replace('"indent"', '"wrap"')
+    wrap = wrap.replace('said_by = "Ann"', 'said_by = "Bo"')
+    mem(repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap)
+    both = "Indent with four spaces and wrap at 120."
+    code, out, err = mem(
+        repo,
+        "replace",
+        "--renamed-from",
+        "indent",
+        "--merged-from",
+        "wrap",
+        stdin=renamed(both, "A and B."),
+    )
+    assert code == 0, err
+    entry = stored(repo)  # one entry left, under the new id
+    assert (entry["id"], entry["text"], entry["said_by"]) == ("indentation", both, "Ann, Bo")
+    assert "flips" not in entry
+    assert "rejected" not in entry
+    assert "renamed indent to indentation" in out
+    assert "merged wrap into indentation" in out
+
+
+def test_a_merge_cannot_take_in_the_rule_it_renames(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    code, _, err = mem(
+        repo,
+        "replace",
+        "--renamed-from",
+        "indent",
+        "--merged-from",
+        "indent",
+        stdin=renamed(SPACES, "A."),
+    )
+    assert code == cli.EXIT_REFUSED
+    assert "can't be merged into itself" in err
+
+
+def test_a_merge_keeps_the_stored_source_and_says_so(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wrap = RULE.format(text="Wrap at 120.", why="B.").replace('"indent"', '"wrap"')
+    mem(repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap)
+    both = RULE.format(text="Indent with four spaces and wrap at 120.", why="A and B.")
+    both = both.replace("said in review", "merge those two")
+    code, out, err = mem(repo, "replace", "--merged-from", "wrap", "--widened", stdin=both)
+    assert code == 0, err
+    assert stored(repo)["source"] == "said in review"
+    assert "a merge keeps what was said" in out
