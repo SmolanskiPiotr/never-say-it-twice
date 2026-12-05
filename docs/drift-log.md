@@ -94,3 +94,45 @@ Template:
 - Why: built headless while the person slept, as they asked; `mem history` prints old versions of rule files, which the write-time secret gate never saw if they were edited by hand.
 - Possible impact: `git log -L` follows lines within one file, so a rule moved to another kind file starts a new history there.
 - Rules checked: "no secrets kept": history output is filtered, never stored. "No network calls": git only, with the usual timeout.
+
+## gotchas (planned) — 2026-12-05 08:30 UTC
+- Planned: nothing; `handin` was next.
+- Done instead: a new feature, `gotchas`, put before `handin` in [plan.md](plan.md): the person's definition of a gotcha in the skill and the sweep, then a bounded local ledger of suspicions for intermittent failures.
+- Why: the final scenario showed a piped build hiding its failure, and talking it through showed a deeper gap: failure learning only saw non-zero exits, but gotchas are found by meaning and some only bite sometimes. The person agreed the design step by step.
+- Possible impact: less buffer before the 9 Dec deadline. `01` (wording) is worth merging alone if `02`/`03` run late. The ledger is new local state, so it needs the secret scan and the fail-loud handling like the rest.
+- Rules checked: "serves one of the six jobs": learn from what went wrong. "No secrets kept": ledger texts go through the scanner, any finding drops them. "No background processes": everything happens in the existing hooks and `mem` calls. "No silent behaviour": the ledger is visible in `mem status` and `mem suspicions`; only asking is held back, on purpose.
+
+## gotchas/01-definition — 2026-12-05 09:30 UTC
+- Planned: the person's gotcha definition in the `mem` skill, the session-start header and the Stop failure sweep. DoD: tests assert it; one headless try where Claude proposes a gotcha found without a failing command.
+- Done as planned, plus: the skill's description (the one text Claude always sees, even with an empty memory) now says to use it when Claude works out a gotcha itself; the header sentence is short (a quirk here that will bite again) to keep the session-start budget.
+- Headless tries (haiku, fixture copies with a planted quirk):
+  1. `Directory.Build.props` overriding `DefineConstants`: not a quirk at all (the SDK adds `DEBUG` back after props); Claude showed that correctly. My scenario was wrong.
+  2. A target that drops `DEBUG` right before compile, in a repo file: Claude found it and offered a fix, no gotcha. Fair by the new wording: a bug you can fix in the code isn't a gotcha.
+  3. The same target in a file "synced from the platform team; local edits are overwritten", task: add debug-only logging and check it. Claude hit it, worked round it in the csproj, and proposed a gotcha: path scope, no command trigger ("the bite happens in the code, not in one command"), the cause in `why`. It also judged its own failed diagnostic grep not a lasting cause.
+- DoD partly met: the gotcha itself had no failing command, but Claude proposed it only when the Stop failure sweep fired, set off by an unrelated failure. Neither the skill description nor the header made it propose on its own mid-turn (with an empty memory, the header isn't shown at all). Without any failure in the turn, try 3 would likely have ended with the gotcha only in the summary.
+- Possible impact: gotchas found purely by understanding depend on a failure happening to wake the sweep. A sweep question for turns with no failure would close that, at a cost on every turn; it belongs with gotchas/03 (the sweep changes) and needs the person's call.
+- Rules checked: "no silent behaviour": unchanged, wording only. "No secrets kept": nothing new stored.
+
+## gotchas/02-sweep-levels — 2026-12-05 10:00 UTC
+- Planned: `[gotchas] sweep` (`failures` default, `long_turns`, `all_turns`), one narrow question at every level, the CLAUDE.md line, README. DoD: contract tests per level; the false-positive scenarios propose nothing at `all_turns`; try 3 of 01 without its stray failure proposes the gotcha at `long_turns`.
+- Done as planned, plus:
+  - What's counted: Bash, Edit, Write and MultiEdit calls, the ones PostToolUse already sees. Read/Grep/Glob aren't counted, since hooking them would cost a process start on every read for everyone.
+  - `mem` calls aren't counted, so recording an agreed rule doesn't trigger the question.
+  - Nothing is counted or written at the default level.
+  - The count is taken at every Stop, including a loop-guarded one, so it never carries into the next turn.
+  - When the failure sweep runs, it replaces the question (one question about lasting causes per turn, not two).
+  - Settings gained word settings with fixed choices (`CHOICES`). `settings.toml` shows them ("one of: …"), and a wrong word is reported like a wrong number.
+- Headless results (haiku, five fixture copies run in parallel; the long-turn threshold was set to 5 for the catch run):
+  - catch, `long_turns`: 9 calls, no failure this time. The question fired, and Claude proposed the `DEBUG` gotcha with the evidence ("compile args showed `/define:TRACE;PLATFORM`"), scoped to `**/*.cs`. Before this step, the same run ended with the gotcha only in the summary.
+  - false positives, `all_turns`: an ordinary bug fix (6 calls), a typo'd script name (3), a missing file created (2), a rename across files (10). The question fired in all four. **0 proposals and 0 tool calls after it.** Claude answered in one line each time.
+  - A cost the person sees: each answered question adds a short closing message that repeats the summary. Once, Claude called the block "an error" ("the stop hook … reported an error"). Claude Code itself labels any Stop block `hook_blocking_error`, and that label already applied to the capture sweep.
+  - My scenario script broke twice: it appended a second `[gotchas]` table, which made the TOML invalid (the plugin reported it and used the defaults, as designed), and then its guard matched "No problems found". Both were fixed before the runs counted here.
+- Possible impact: only four nothing-to-keep scenarios on one model; a bigger set or another model may differ. At `all_turns`, every turn with a tool call ends with one more short Claude message.
+- Rules checked: "no silent behaviour": the level is in `settings.toml` and the README. "No background processes": counting happens in existing hooks. "No secrets kept": only a number is stored.
+
+## handin/02-author-licence — 2026-12-05 11:10 UTC
+- Planned: nothing; `plugin.json` having no author, licence or icon was a follow-up.
+- Done, as the person asked: `author` (Piotr Smolański) and `license` (`Apache-2.0`) in `plugin.json` and the marketplace entry. `LICENSE` holds the standard Apache 2.0 text, copied from a system package; it's the same file as apache.org's, by checksum. It sits at the root and in `solution/`, so installed copies carry it. The README gained a Licence section; the vendored `tomli` keeps its MIT licence.
+- The icon: the person asked me to ask Codex, if I could reach it. Codex CLI 0.174 ships with the ChatGPT app (`/usr/lib/chatgpt/resources/codex`). I ran `codex exec` in an empty scratch folder with a generic description of the plugin, and nothing about the person or the repo. It wrote `icon.svg`: a rule sheet, an arrow looping back (the repeated mistake), and a check that stops it. It used 5 colours, not the 4 asked for. `solution/icon.svg` is the source, and `solution/icon.png` (512 px, rendered with ImageMagick) is what `icon` points to. Per the docs, Claude Code doesn't read `icon`; only Anthropic's plugin directory does.
+- Why its own step branch, stacked on gotchas/02: it's unrelated to gotchas but small, and it merges to `main` with them.
+- Rules checked: "plain code": the SVG is readable text and the PNG is an image asset, not code. `claude plugin validate solution` passes.

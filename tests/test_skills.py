@@ -72,3 +72,17 @@ def test_the_example_in_the_mem_skill_works(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     assert "added to .memory/conventions.toml" in result.stdout
+
+
+def test_the_mem_skill_defines_a_gotcha_by_its_lasting_cause() -> None:
+    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
+    description = frontmatter(text)["description"]
+    assert "gotcha yourself" in description  # Claude finds them, not only the person
+    for phrase in (
+        "whose cause will\nstill be there next time",
+        "only sometimes",
+        "with no failing command at all",
+        "One passing run proves nothing.",
+        "Not a gotcha: a typo",
+    ):
+        assert phrase in text, phrase

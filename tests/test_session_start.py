@@ -116,6 +116,7 @@ def test_principles_in_full_tasks_and_commands_indexed_path_rules_left_to_hooks(
         in text
     )
     assert "mem show <id>" in text
+    assert "When you work out a gotcha" in text  # found by Claude, not only from failures
 
 
 def test_an_empty_memory_adds_nothing(repo: Path) -> None:

@@ -3,7 +3,9 @@
 It asks Claude, before finishing, about what this turn left that may be worth keeping:
 - a rule the person may have stated (the capture flag, see capture.py);
 - commands that failed, with what ran successfully after them (see failures.py). Only failures
-  with something after them are asked about: without a fix there is nothing to learn yet.
+  with something after them are asked about: without a fix there is nothing to learn yet;
+- at the `long_turns` and `all_turns` sweep levels, a turn without such failures gets one narrow
+  question: did Claude confirm a lasting cause in the environment this turn (see turns.py)?
 Both are taken from the session file, so each is asked about once. `stop_hook_active` (Claude
 Code's own loop guard) makes sure the turn is blocked at most once.
 """
@@ -13,6 +15,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from nsit.core import texts
+from nsit.hooks import turns
 from nsit.io import session
 
 if TYPE_CHECKING:
@@ -21,7 +24,10 @@ if TYPE_CHECKING:
 
 def handle(ctx: HookContext) -> dict[str, Any]:
     current = ctx.session
-    if ctx.payload.get("stop_hook_active") or current is None:
+    if current is None:
+        return {}
+    calls = turns.taken(ctx)  # taken every Stop, so a count never runs on into the next turn
+    if ctx.payload.get("stop_hook_active"):
         return {}
     words = current.take(session.CAPTURE)
     records = current.take(session.FAILURES)
@@ -31,6 +37,8 @@ def handle(ctx: HookContext) -> dict[str, Any]:
         parts.append(texts.capture_sweep(words))
     if learnable:
         parts.append(texts.failure_sweep(learnable, ctx.settings.failures.sweep_output_lines))
+    elif turns.wants_gotcha_question(ctx.settings.gotchas, calls):
+        parts.append(texts.gotcha_sweep())
     if not parts:
         return {}
     return {"decision": "block", "reason": "\n\n".join(parts)}

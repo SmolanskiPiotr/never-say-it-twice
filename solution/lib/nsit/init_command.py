@@ -21,7 +21,7 @@ from typing import Any
 from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, open_context
 from nsit.core import managed, texts
 from nsit.core.managed import Markers
-from nsit.core.settings import SETTINGS_FILE, Settings
+from nsit.core.settings import CHOICES, SETTINGS_FILE, Settings
 from nsit.core.tomlwrite import render_value
 from nsit.io.files import LockTimeout, atomic_write, locked, read_text
 from nsit.io.store import LOCK_NAME, MEMORY_DIR
@@ -36,7 +36,8 @@ CLAUDE_MD_BODY = """\
 This project keeps agreed rules in `.memory/`: why each exists, who said it, and where it applies.
 The plugin brings each rule up when it matters, so there is no need to read those files.
 To add, change or remove a rule, propose it to the person first, then use `mem`. `/mem` shows the
-status."""
+status. When you confirm a gotcha (a non-obvious quirk of this environment that will bite again,
+every time or only sometimes), propose it then, with the mem skill."""
 
 SETTINGS_HEADER = """\
 # never-say-it-twice settings, shared by the team through git.
@@ -54,7 +55,9 @@ def settings_template() -> str:
         for item in dataclasses.fields(values):
             value = getattr(values, item.name)
             shown = list(value) if isinstance(value, tuple) else value
-            parts.append(f"# {item.name} = {render_value(shown)}\n")
+            choices = CHOICES.get(f"{section.name}.{item.name}")
+            hint = f"  # one of: {', '.join(choices)}" if choices else ""
+            parts.append(f"# {item.name} = {render_value(shown)}{hint}\n")
     return "".join(parts)
 
 

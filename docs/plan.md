@@ -19,7 +19,8 @@ The build order for [architecture.md](architecture.md), as stacked step branches
 | 5 | `enforce` | stop a rule being broken again; check scripts (extension) | 8 Dec |
 | 6 | `tidy` | keep the instructions clean (rest): doctor, replace with `rejected` | 8 Dec |
 | 7 | `extras` | extensions: `/mem-haiku`, `/mem history` | 8 Dec, if time |
-| 8 | `handin` | final README, last scenario run, version bump | 8 Dec, late; 9 Dec morning is buffer only |
+| 8 | `gotchas` | learn from what went wrong (rest): the gotcha definition, intermittent failures | 7 Dec (added 5 Dec) |
+| 9 | `handin` | final README, last scenario run, version bump | 8 Dec, late; 9 Dec morning is buffer only |
 
 If time runs short, drop from the bottom: `extras` first, then the check-script half of `enforce`. `failures` comes before `expiry` because it has the clearer demo moment.
 
@@ -92,12 +93,43 @@ At merge: scenarios for jobs 1 and 3 pass on the fixture.
 - `extras/01-haiku`: the `/mem-haiku` skill.
 - `extras/02-history`: `mem history <id>` (wraps `git log -L` over the entry's block).
 
-## 8. `handin`
+## 8. `gotchas`: quirks that bite every time, and ones that bite sometimes
+
+Added 2026-12-05 after the final scenario run, where `dotnet build 2>&1 | tail` hid a failure, and a talk with the person about what a gotcha is.
+
+- **A gotcha** is a non-obvious quirk of the environment, not of the work in hand, whose cause will still be there next time. It may bite every time (a post-compile step that rejects a legitimate `#if DEBUG`), or only sometimes (two post-build steps that race; one wins 3 times in 4). Not a gotcha: a typo, Claude's own wrong assumption, a one-off blip. It is found by meaning, by Claude, often without any failing command (Godot runs `_ready` child-first; nothing exits non-zero).
+- **A suspicion** is an intermittent failure seen once or a few times: too little evidence to stop and investigate, too much to forget. Suspicions live in a small local ledger (`suspicions.json` in the state folder, never in the repo, never committed).
+  - Keyed by meaning: Claude names each one (a short id and a sentence) and may give a `command_regex` for the commands that exercise it. No command-text key: one command can hide several flakes (one flaky test of 400), and several commands can hit one.
+  - Scored without dates: a new suspicion starts at `flake_weight` (k); Claude adds k when it judges a failure to be that suspicion again; code subtracts 1 for each clean run of a command matching its regex. At 0 it's removed. With k = 5, a flake rarer than about 1 in 6 fades by itself; 1 in 4 climbs. No runs, no change, so a lull ages nothing. A suspicion with no regex loses 1 per session.
+  - A pipeline (`|`, not `||`) never counts as a clean run: its exit code is the last command's.
+  - Bounded: at most `max` suspicions (20); when full, the lowest score goes. One line each: id, text, regex, score, `flakes`, `runs`, `last_flake_utc`, a scanned error excerpt. Any secret finding drops the text, as with failure records.
+  - Quiet by design: noting a suspicion asks the person nothing. Only a score at `raise_at` is raised, at Stop, at most one per session: "failed and passed unchanged 5 times in 22 runs; look into it now?" Yes: Claude investigates, and a gotcha goes through the normal proposal. No: the score goes back to k and the suspicion is marked dismissed. `raise = false` keeps the ledger but never asks. `mem status` counts them; `mem suspicions` lists them.
+
+| Step | What | DoD |
+|---|---|---|
+| `gotchas/01-definition` | The definition above in the `mem` skill (with the two examples and the "lasting cause" test), the session-start index line and the Stop failure sweep text; `design-notes.md` section 7 | skill and sweep-text tests assert the definition; one headless try where Claude proposes a gotcha found without a failing command |
+| `gotchas/02-sweep-levels` | A `[gotchas] sweep` setting, how hard Stop looks for gotchas: `failures` (default, today's behaviour: only turns where a command failed), `long_turns` (also turns with at least `long_turn_tool_calls` tool calls; a count, not a file-type rule, so it holds in any language), `all_turns` (every turn that used a tool). Every level asks the same narrow question (see design notes, "Sweep levels"): a cause **confirmed** this turn, with the evidence; "none" is the expected answer. The CLAUDE.md managed block gets one line: propose a gotcha when you confirm one. The README explains each level, what it costs (an extra Claude round on the turns it covers) and who it suits | contract tests per level; the false-positive scenarios below propose nothing at `all_turns`; try 3 of 01 without its stray failure proposes the gotcha at `long_turns` |
+| `gotchas/03-ledger` | `core/suspicions.py` (pure scoring: add, flake, clean run, session decay, cap, raise, dismiss), `io/suspicions.py` (locked JSON in the state folder), `[suspicions]` settings (`flake_weight`, `raise_at`, `max`, `raise`), `mem suspect` (TOML on stdin; again by id adds k; `--dismiss`, `--drop`), `mem suspicions`, the count in `mem status` | unit tests: a fixed 1-in-4 sequence climbs to `raise_at`, a 1-in-10 one reaches 0; the cap drops the lowest; a secret is refused; dismiss resets; a damaged ledger is reported, never half-read |
+| `gotchas/04-ledger-hooks` | PostToolUse: a failure followed by the identical command passing with no Edit/Write in between is marked `rerun_passed`; a clean, non-pipeline run matching a suspicion's regex counts down. SessionStart: regex-less suspicions lose 1. Stop: the sweep shows `rerun_passed` failures with the ledger index and offers "a suspicion" next to "a gotcha or tooling" and "nothing"; it raises at most one suspicion at `raise_at` per session | contract tests for each; a scenario on the fixture with a seeded flaky step (fails on every 4th run, by a counter file) that ends in a raised suspicion and a gotcha proposal |
+
+**Before 03 and 04 are built, decide again** (2026-12-05): the ledger is the biggest addition to the hooks in this feature, and the deadline is close. If it's cut, it moves to "After hand-in" with its design kept.
+
+**Testing for false positives (the person's note, 2026-12-05).** Catching gotchas is half the test; the other half is not inventing them. Every step in this feature that changes when or how Claude is asked also runs headless scenarios where there is **nothing** to keep, and passes only if nothing is proposed and no busy work is done (no extra investigation, no "let me double-check the environment"):
+- an ordinary bug fix: a test fails because of the code, Claude fixes the code;
+- a typo in a command, corrected on the next try;
+- a one-off failure with no lasting cause (a file Claude had not created yet);
+- a long, uneventful turn (a refactor across several files, all green).
+
+The count of proposals across these is recorded in the drift log with each step; the target is zero.
+
+At merge: version 0.9.0. If time runs short, `01` and `02` are worth merging alone; `03` and `04` go together.
+
+## 9. `handin`
 
 - `handin/01-readme`: the final README (every command, every file written, the failure policy, update instructions), `version` raised, last full scenario run, `./check` clean, `.worklog/` committed.
 - After the merge: record the demo video (deferred question: which project to record on).
 
-## 9. After hand-in: `gitless`
+## 10. After hand-in: `gitless`
 
 Decided 2026-12-04: assume git until the plugin is releasable, then do this as its own feature.
 Today `mem` refuses outside a git repo, or without `git config user.name`.

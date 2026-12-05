@@ -1,6 +1,6 @@
 ---
 name: mem
-description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
+description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. Also use it when you work out a gotcha yourself: a non-obvious quirk of this environment that will bite again, every time or only sometimes. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
 argument-hint: "[status | doctor | list | show <id> | history <id> | init | forget <id>]"
 allowed-tools: Bash(mem:*)
 ---
@@ -45,7 +45,7 @@ Arguments: `$ARGUMENTS`
 | `principle` | a rule for the whole repository, always shown (at most 10) | no scope |
 | `decision` | a choice made, and why | `why`; list the alternatives turned down in `[[rejected]]` |
 | `convention` | how things are done somewhere | a scope |
-| `gotcha` | a trap: what goes wrong and what works | a scope or a trigger |
+| `gotcha` | a non-obvious quirk of the environment that will bite again: what goes wrong and what works | a scope or a trigger |
 | `tooling` | how to build, test or run something | usually a `command_regex` trigger |
 | `constraint` | a temporary rule | `[expires]` |
 
@@ -110,12 +110,33 @@ paths = ["migrations/**"]
 EOF
 ```
 
+### Spotting a gotcha
+
+A gotcha is a non-obvious quirk of the environment, not of the work in hand, whose cause will
+still be there next time. It may bite every time, or only sometimes. You usually find one by
+understanding what happened, often with no failing command at all:
+
+- a post-compile step rejects a perfectly legitimate `#if DEBUG`, so those have to be avoided;
+- in Godot, nodes initialise child-first, so a child can't run logic on its parent in `_ready`;
+  nothing fails, the parent's logic just never happens;
+- two post-build steps race; one wins three times in four, and when the other wins the build
+  breaks. One passing run proves nothing.
+
+The test: **would it bite the next person, in this environment, for a reason they couldn't guess
+from the code?** If yes, propose it as soon as you understand it, not only at the end of a turn,
+like any other rule: `text` says what goes wrong and what works instead, `why` gives the cause,
+`source` says how you found it, and it gets a scope (the files it bites in) or a trigger (the
+command). Say if it's intermittent ("about one build in four"). Not a gotcha: a typo, your own
+wrong assumption, a one-off blip with no lasting cause, a bug you fixed in the code.
+
 ### Learning from a failure
 
 At the end of a turn you may be shown commands that failed and what ran successfully after them.
 Judge them yourself: was one of the later commands the fix, and would a later session make the
 same mistake? A wrong way to build or test, a missing step or an environment quirk is worth
-keeping; a test that failed until you fixed the code is not. If one is worth keeping, propose it
+keeping; a test that failed until you fixed the code is not. The same command passing when
+simply run again doesn't make the failure noise: ask whether something in the environment makes
+it fail some of the time. If one is worth keeping, propose it
 like any other rule:
 
 - kind `tooling` (the right way to build, test or run) or `gotcha` (a trap and its way out);

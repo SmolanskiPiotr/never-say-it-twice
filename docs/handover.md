@@ -4,6 +4,20 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, 00:50 UTC)
+
+- **All features are on `main`** (plugin 0.8.0): store, recall, failures, expiry, enforce, tidy, extras. `./check` passes. Nothing is pushed: the person pushes.
+- **`handin/01-readme`** is committed but not merged. It has the refreshed README and plugin descriptions.
+- **Waiting for the person:**
+  1. **Piped commands hide failures.** In the final scenario, Claude ran `dotnet build 2>&1 | tail -n 40`. The pipe's exit code is `tail`'s (0), so no failure hook fired and the build quirk wasn't learned. Options:
+     - (a) a skill/session-start line asking Claude not to pipe builds and tests into `tail` or `head`;
+     - (b) in PostToolUse, treat a pipeline whose output has error-looking lines as a possible failure for the Stop sweep, where Claude judges, so there's some noise;
+     - (c) leave it as a documented limit.
+     Not `set -o pipefail`: `git log | head` would then fail on SIGPIPE.
+  2. The demo video, and making the repo public.
+  3. Merging `handin/01-readme`, and the final version raise.
+- Older status, kept for the record:
+
 ## Status (2026-12-04, UTC)
 
 - Brainstorming is **done**. Every agreed decision is in [design-notes.md](design-notes.md). Only "rule collisions between people" is deliberately left open.
