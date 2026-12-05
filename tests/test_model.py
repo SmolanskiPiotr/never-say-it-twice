@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import shlex
 from dataclasses import replace
 from typing import Any
 
@@ -13,6 +14,7 @@ from nsit.core.problems import Problem, Severity
 from nsit.core.settings import Settings
 from nsit.core.validate import check_kind, parse_entry
 from nsit.io.clock import now_utc
+from nsit.trust_command import command_for
 
 UTC = dt.timezone.utc
 WHEN = dt.datetime(2026, 12, 4, 12, 13, 37, tzinfo=UTC)
@@ -281,6 +283,14 @@ def test_strength_check_needs_a_check_script() -> None:
         ".memory/checks/frees.sh",
         "/opt/frees.py",
         ".memory/checks//frees.py",
+        # shell characters: the path goes into a command the person pastes into a terminal
+        ".memory/checks/a;rm -rf ~;b.py",
+        ".memory/checks/a$(curl x|sh).py",
+        ".memory/checks/a`id`.py",
+        ".memory/checks/a\nrm x\n#.py",
+        ".memory/checks/a b.py",
+        ".memory/checks/a'b.py",
+        ".memory/checks/a\\b.py",
     ],
 )
 def test_a_check_is_a_python_script_in_memory_checks(check: str) -> None:
@@ -363,3 +373,10 @@ def test_what_an_entry_points_at_combines_its_scope_and_trigger() -> None:
     by_command = replace(base, trigger=Trigger(TriggerKind.COMMAND_REGEX, "^make$"))
     assert by_command.command_pattern() == "^make$"
     assert by_command.path_globs() == ("src/**",)
+
+
+def test_the_approval_command_is_quoted() -> None:
+    command = command_for(".memory/checks/frees.py")
+    assert command.endswith(" trust .memory/checks/frees.py")
+    # Defence in depth: even a path that slipped past validation stays one argument.
+    assert shlex.split(command_for(".memory/checks/a;rm x.py"))[-1] == ".memory/checks/a;rm x.py"

@@ -118,6 +118,13 @@ COMMANDS = {
 READS_STDIN = frozenset({"add", "replace", "hook", "suspect"})
 
 
+def _is_terminal(stream: TextIO) -> bool:
+    try:
+        return stream.isatty()
+    except (OSError, ValueError):  # closed or detached
+        return False
+
+
 def main(
     argv: list[str],
     stdin: TextIO | None = None,
@@ -135,6 +142,8 @@ def main(
         out.write(f"never-say-it-twice {plugin_version()}\n")
         return EXIT_OK
     command = args.command or "status"  # plain `mem` (and `/mem`) shows the status
-    stdin_text = (stdin or sys.stdin).read() if command in READS_STDIN else ""
-    streams = commands.Streams(stdin_text, out, err)
+    source = stdin or sys.stdin
+    stdin_text = source.read() if command in READS_STDIN else ""
+    terminal = source if command not in READS_STDIN and _is_terminal(source) else None
+    streams = commands.Streams(stdin_text, out, err, terminal)
     return COMMANDS[command](args, streams, cwd or Path.cwd())

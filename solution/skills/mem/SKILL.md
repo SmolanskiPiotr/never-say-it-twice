@@ -219,8 +219,9 @@ children in _ExitTree"). Such a rule can get `strength = "check"` and a check sc
   content pattern that say which edits it runs after.
 - After writing, give the person the link to the script. **A script runs only after the person
   has approved it on their machine**: they read it, then run the command the notice shows, in
-  their own terminal. **Never run `mem trust` yourself**; it is refused. The same applies when
-  you change a script: it stops running until approved again.
+  their own terminal, and type `yes`. **Never run `mem trust` yourself, or touch its trust
+  list**; both are refused. The same applies when you change a script: it stops running until
+  approved again. Name the script with letters, digits, `.`, `-` and `_` only.
 - When a check fails after your edit, fix the code, not the check.
 
 ## Rules that keep being broken, and blocks

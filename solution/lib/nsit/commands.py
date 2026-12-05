@@ -46,6 +46,7 @@ class Streams:
     stdin: str
     out: TextIO
     err: TextIO
+    terminal: TextIO | None = None  # stdin, when a person is typing at it (`mem trust` asks them)
 
 
 def open_context(cwd: Path, err: TextIO) -> Context | None:

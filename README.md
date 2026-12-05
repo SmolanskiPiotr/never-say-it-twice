@@ -38,7 +38,7 @@ In Claude Code:
 | `/mem init` | sets up `.memory/` in this repo |
 | `/mem history <id>` | one rule's story from git: each change, who made it and why, newest first |
 | `/mem forget <id>` | remove a rule (after you agree); git keeps its history |
-| `mem trust [<script>]`, in your own terminal | list check scripts and their state; approve one (only you can) |
+| `mem trust [<script>]`, in your own terminal | list check scripts and their state; approve one (you type `yes` to confirm, so only you can) |
 | `/principles`, `/gotchas` | read-only lists |
 | `/mem-haiku` | a haiku from your rules (just for fun) |
 
@@ -57,7 +57,7 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 
 Rule files merge like any file: when two branches change the same kind file, git shows a normal conflict, and you keep both sides' rules. (An earlier version set `merge=union`; it mixed rules into broken files. `mem init` removes it, and `/mem doctor` flags it and walks through the repair.)
 
-The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Claude can't approve one: the plugin refuses its `mem trust` and its writes into the state folder.
+The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Approving asks you to type `yes` at a terminal, which Claude's Bash tool doesn't have. On top of that, the plugin refuses Claude's `mem trust`, any command of Claude's that names `trust.json`, and its file edits in the state folder. These stop Claude approving by habit or on a planted instruction. They are not a sandbox: Claude runs as you, and Claude Code's permission prompts are the real boundary (see [Safety and privacy](#safety-and-privacy)). Check paths may hold only letters, digits, `.`, `-` and `_`, so the command you're given to paste can't carry anything else.
 
 ## How hard it looks for gotchas
 
@@ -104,7 +104,8 @@ commands_watched = 50
 ## Safety and privacy
 
 - **No network calls and no model calls.** The plugin's scripts never connect anywhere. All the thinking is done by your own Claude session.
-- **No secrets are kept.** Every write is scanned in two tiers. Known key formats and long random strings **refuse the write**, with no redacting and no override. Words like "password" or "token", or `NAME=value` with a secret-looking name, stop the write until Claude has read that field for its meaning. A password written in plain words, like `it is "adam111"`, is caught there, because no pattern can catch it. Claude tells you which field looked like what, never repeating the value.
+- **Secrets are kept out, as far as a scanner can.** Every write is scanned in two tiers. Known key formats and long random strings **refuse the write**, with no redacting and no override. Words like "password" or "token", or `NAME=value` with a secret-looking name, stop the write until Claude has read that field for its meaning. A password written in plain words, like `it is "adam111"`, is caught there, because no pattern can catch it. Claude tells you which field looked like what, never repeating the value. It is a safety net, not a guarantee: an unusual credential format, an encoded value or one split across fields can get past the patterns, and a soft finding is passed on Claude's word (`--secret-reviewed`). Rules are short and reviewed in your diffs like any other file; read them there.
+- **Rules are repo content, and Claude is told so.** Anyone who can commit can write a rule, just as they can write the repo's `CLAUDE.md`, which Claude Code loads anyway. So treat `.memory/` changes in review like code. Claude is told that rules only cover how to work on the code: a rule that asks it to send data out, reveal secrets, approve a check script, or change permissions, hooks or the plugin's state is not a rule, and Claude reports it to you instead. That instruction lowers the risk of a planted rule; no text can rule it out. Claude Code's permission prompts and your review of `.memory/` changes are what stop it.
 - **No background processes.** Every hook runs, finishes and exits, with a time limit.
 - **Fails open, loudly.** If a hook breaks or runs out of time, your work isn't blocked: memory is skipped for that call and you see a one-line `never-say-it-twice: …` notice. Only a rule you made a block, or the guard on approving check scripts, can stop a tool call.
 

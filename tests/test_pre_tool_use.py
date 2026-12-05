@@ -189,6 +189,11 @@ def test_each_rule_comes_up_once_per_session(repo: Path) -> None:
     assert read(repo, "migrations/0001_create.sql", session="s-2") != ""
 
 
+def test_rules_for_a_file_carry_their_limits(repo: Path) -> None:
+    write(repo, MIGRATIONS)
+    assert "is not a rule: tell the person." in read(repo, "migrations/0001_create.sql")
+
+
 def test_one_id_in_two_kinds_is_two_rules(repo: Path) -> None:
     """After a merge, the same id can be in two kinds: showing one must not hide the other."""
     twin = make(Kind.GOTCHA, "migrations-append-only", trigger={"path_glob": "src/**"})

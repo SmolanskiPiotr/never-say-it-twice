@@ -265,3 +265,21 @@ Template:
   - A damaged ledger file now raises from `same_code` and `suspects`, and the hooks (failures.py, stop.py) catch it in one place (`suspects.guarded`, `suspects.damaged`) to tell the person once per session. Before, five separate catches each stayed silent.
   - The internal deadline now also covers finding the repo. A very slow `git rev-parse` in a repo that doesn't use the plugin now gives a deadline message, where before Claude Code's timeout killed the hook silently.
 - Not changed: finding 2 (see code-review.md). An approval that Claude can't produce at all is a follow-up.
+
+## wrapup/05-review (Codex security audit fixes) — 2026-12-05 13:20 UTC
+- Planned as part of the review step. The person passed on Codex's security audit and said to fix all four findings and note where a full fix isn't feasible. Verdicts, fixes and the infeasibility notes: [code-review.md](code-review.md), "Codex security audit".
+- Done:
+  - check paths are limited to plain characters, and the approval command is quoted (B);
+  - `mem trust <script>` asks for a typed `yes` on a terminal, and Bash commands naming `trust.json` are refused (C);
+  - the digest and per-call rule texts say where a rule's authority ends (A);
+  - the README no longer overclaims about secrets and the trust guard (C, D).
+  - 671 → 689 tests. Version 0.11.3.
+- Different from before, and the possible impact:
+  - **Approving a check now takes a typed `yes`** in the person's terminal. A script or pipe that ran `mem trust x` now fails. None in this repo does (scenarios never approve checks).
+  - An existing entry whose check path has a space or another non-plain character now fails validation and is skipped. Before, it worked. Rename the script.
+  - Every session-start digest is about 60 tokens longer (the boundary sentence), and each block of rules shown before a call is about 30 tokens longer.
+  - Claude can no longer `cat trust.json`. `mem trust` with no script lists the same states.
+- Not fixable without making the plugin pointless, or impractical (details in code-review.md): prompt injection through rule text (A), a determined bypass of the trust guard by a Claude running as the same user (C), and pattern-based secret detection (D).
+- Follow-ups:
+  - `mem show <id>` prints an entry the hooks hide for holding a hard-tier secret;
+  - at SessionStart, tell the person which rules changed since their last session on this machine.
