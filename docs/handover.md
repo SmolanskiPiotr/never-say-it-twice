@@ -4,6 +4,39 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, 23:45 UTC): start here next session
+
+- **On `main`, plugin 0.11.0, nothing pushed** (the person pushes). Since the last status:
+  - `wrapup/01` tidy;
+  - `wrapup/02` fixtures for Python, Node, Rust and Godot (`scripts/make-stack-fixture`);
+  - `wrapup/03` a scenario runner, scorer and summariser in `scripts/scenarios/`, with results on four stacks and three models in [scenario-results.md](scenario-results.md);
+  - `wrapup/04` flakes by fact (a fail then a pass on the same code fingerprint is a ledger sighting).
+- **Next session: `wrapup/05-review`.**
+  - a `/code-review` of the whole plugin;
+  - a README read-through against what is built;
+  - fixes;
+  - more automated testing (the person: "we don't have a week, but we will do extensive testing").
+
+  Then the person's own try, then packaging (`handin`). The video and its project are deferred until after sign-off.
+- **R&D, all written up in `docs/rnd/`:**
+  - masked exit codes: reading printed codes was built;
+  - lone failures: left as a documented limit;
+  - same-code flakes: built.
+
+  Their prototype branches (`rnd/masked-exit-codes`, `rnd/lone-failures`, `rnd/same-code-flakes`) are deliberately unmerged.
+- **What testing showed** (scenario-results.md, rnd/):
+  - stated rules recorded and followed: 12/12 on haiku, Sonnet and Opus;
+  - no false positives in ordinary work;
+  - quirk learning improves with the model (Opus 4/4);
+  - every model hides exit codes in about half its test commands, which reading printed codes partly recovers;
+  - flake detection by fact is precise, but its real-world catch rate is unproven, and the common case of a failure, then edits, then a pass still reads as a fix.
+- **Running the scenarios again:** `scripts/scenarios/all <out> [model] [effort]`, then `scripts/scenarios/score.py <out>` and `scripts/scenarios/summarise.py <out>`. Haiku costs about $0.20 a set, Sonnet about $4, Opus at medium effort about $9 (Claude Code's own estimate at API prices).
+- **Follow-ups:**
+  - an opt-in setting to refuse commands that hide their exit code (R&D: sees everything, about +50% turns);
+  - grouping same-code sightings by the failing test, not the command, if real use shows merged causes;
+  - shared test fixtures in `conftest.py` (decided against for now: the 20 differ).
+- **Left for the person:** pushing.
+
 ## Status (2026-12-05, 16:45 UTC)
 
 - **On `main`, plugin 0.10.0, nothing pushed** (the person pushes):

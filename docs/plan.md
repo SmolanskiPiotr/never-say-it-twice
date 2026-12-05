@@ -136,7 +136,7 @@ The person: the video and its project are deferred until after sign-off; before 
 | `wrapup/04-same-code-flakes` | (added after R&D, [rnd/same-code-flakes.md](rnd/same-code-flakes.md)) A command that failed and later passed on the same code fingerprint is a ledger sighting, with no judgement; `suspicions.same_code` (on/off), `git.fingerprint_untracked_max`, `suspicions.commands_watched` | unit tests for the fingerprint and the sighting rules; a damaged table is reported, not half-read; a scenario pass on D, E, G with no false entries from real bugs |
 | `wrapup/05-review` | A `/code-review` of the whole plugin, a README read-through against what is built, fixes | findings fixed or listed with a reason |
 
-At merge: version 0.11.0. Then the person's own try, then packaging (`handin`).
+Merged at 04 as 0.11.0 (2026-12-05); `wrapup/05-review` starts the next session, with more automated testing. Then the person's own try, then packaging (`handin`).
 
 ## 9. `handin`
 
