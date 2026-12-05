@@ -16,7 +16,8 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
 - **Settled today:**
   - The piped-command question: reading printed exit codes, the CLAUDE.md line, and the ledger ignoring pipes.
   - The R&D on commands that hide their exit code, written up in [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md). The prototype branch `rnd/masked-exit-codes` is not for merge.
-- **Left for the person:** the demo video (and which project to record it on), making the repo public, and pushing.
+- **Deferred (the person, 2026-12-05):** the demo video and the project to record it on are not part of the development cycle. First the plugin is wrapped up and signed off by both of us; then packaging (making the repo public, the hand-in merge, the video).
+- **Left for the person:** pushing.
 - **Follow-ups (small):**
   - `state_dir_of` lives in `trust_command.py` but three commands use it;
   - the `blocked_notice` "rule mem trust" wording;
