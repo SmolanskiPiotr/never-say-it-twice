@@ -14,6 +14,7 @@ import glob
 import json
 import os
 import sys
+from pathlib import Path
 
 STOP_KINDS = {
     "failed this turn": "failure sweep",
@@ -26,13 +27,14 @@ STOP_KINDS = {
 
 def transcript(run: str, session_id: str) -> str | None:
     name = os.path.basename(run.rstrip("/"))
-    found = glob.glob(os.path.expanduser(f"~/.claude/projects/*-{name}-repo/{session_id}.jsonl"))
+    pattern = f"~/.claude/projects/*-{name}-repo/{session_id}.jsonl"
+    found = glob.glob(os.path.expanduser(pattern))
     return found[0] if found else None
 
 
 def session(path: str) -> list[str]:
     lines = []
-    for raw in open(path, encoding="utf-8"):
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
         o = json.loads(raw)
         m = o.get("message") or {}
         if o.get("type") == "assistant":
@@ -55,9 +57,10 @@ def session(path: str) -> list[str]:
 def main(folder: str) -> None:
     for run in sorted(glob.glob(os.path.join(folder, "*/"))):
         print(f"\n## {os.path.basename(run.rstrip('/'))}")
-        for res in sorted(glob.glob(os.path.join(run, "s*.json")), key=lambda p: int(p.split("/s")[-1][:-5])):
+        results = glob.glob(os.path.join(run, "s*.json"))
+        for res in sorted(results, key=lambda p: int(p.split("/s")[-1][:-5])):
             try:
-                meta = json.load(open(res, encoding="utf-8"))
+                meta = json.loads(Path(res).read_text(encoding="utf-8"))
             except ValueError:
                 print(f"- {os.path.basename(res)}: no result")
                 continue
@@ -69,11 +72,13 @@ def main(folder: str) -> None:
             last = " ".join(str(meta.get("result", "")).split())
             print(f"    END: {last[-400:]}")
         for name in ("memory.txt", "ledger.txt"):
-            text = open(os.path.join(run, name), encoding="utf-8").read() if os.path.exists(os.path.join(run, name)) else ""
+            found = Path(run, name)
+            text = found.read_text(encoding="utf-8") if found.exists() else ""
             print(f"  {name}: " + " | ".join(text.strip().splitlines()[:8]))
-        diff = os.path.join(run, "diff.txt")
-        if os.path.exists(diff):
-            body = [ln for ln in open(diff, encoding="utf-8").read().splitlines() if ln.startswith(("+", "-")) and not ln.startswith(("+++", "---"))]
+        diff = Path(run, "diff.txt")
+        if diff.exists():
+            changed = diff.read_text(encoding="utf-8").splitlines()
+            body = [ln for ln in changed if ln[:1] in "+-" and not ln.startswith(("+++", "---"))]
             print("  diff: " + str(len(body)) + " changed lines")
             for ln in body[:30]:
                 print("    " + ln[:140])
