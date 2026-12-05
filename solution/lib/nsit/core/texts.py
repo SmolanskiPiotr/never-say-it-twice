@@ -13,6 +13,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Problem
 from nsit.core.secrets import Finding
+from nsit.core.suspicions import Suspicion
 
 PREFIX = "never-say-it-twice"
 NOTHING_WRITTEN = "Nothing was written."
@@ -645,3 +646,66 @@ def doctor_settings() -> str:
 
 def doctor_fix_settings() -> str:
     return "show the person and fix the values with their yes."
+
+
+# --- suspicions (core/suspicions.py) ---------------------------------------------------------
+
+
+def suspicion_noted(s: Suspicion, raise_at: int) -> str:
+    seen = "new" if s.flakes == 1 else f"seen {s.flakes} times in {s.runs} runs"
+    return (
+        f"{PREFIX}: suspicion {s.id} noted ({seen}; score {s.score} of {raise_at} before the "
+        "person is asked). Nothing else to do now; don't mention it unless they ask.\n"
+    )
+
+
+def suspicion_settled(entry_id: str, *, dropped: bool) -> str:
+    if dropped:
+        return f"{PREFIX}: suspicion {entry_id} removed from the ledger.\n"
+    return (
+        f"{PREFIX}: suspicion {entry_id} dismissed: back to its starting score, and it has to "
+        "climb twice as high before the person is asked again.\n"
+    )
+
+
+def suspicion_not_found(entry_id: str) -> str:
+    return f"{PREFIX}: no suspicion {entry_id} in the ledger; `mem suspicions` lists them.\n"
+
+
+def suspicion_secret() -> str:
+    return (
+        f"{PREFIX}: refused: a field looks like it may hold a secret, and nobody reviews "
+        "suspicion lines. Describe the failure without the value.\n"
+    )
+
+
+def suspicions_no_state() -> str:
+    return f"{PREFIX}: no local state folder for this repo, so there is no ledger here.\n"
+
+
+def suspicions_unreadable(path: str, reason: str) -> str:
+    return (
+        f"{PREFIX}: the suspicions ledger {path} can't be read: {reason}. Nothing in it is used "
+        "and nothing is added. Tell the person; they can look at it, fix it, or delete it to "
+        "start over (it only holds suspicions, no rules).\n"
+    )
+
+
+def suspicions_list(ledger: Sequence[Suspicion], raise_at: int) -> str:
+    if not ledger:
+        return f"{PREFIX}: no suspicions being watched.\n"
+    text = f"{PREFIX}: suspicions being watched (asked about at score {raise_at}):\n"
+    for s in sorted(ledger, key=lambda one: -one.score):
+        where = f" (commands matching `{s.command_regex}`)" if s.command_regex else ""
+        note = ", dismissed once" if s.dismissed else ""
+        text += (
+            f"- [{s.id}] score {s.score}: {s.text}{where}. Seen {s.flakes} times in {s.runs} "
+            f"runs, last {s.last_flake_utc}{note}.\n"
+        )
+    return text
+
+
+def suspicions_count(count: int) -> str:
+    if not count:
+        return ""
+    return f"{count} suspicion(s) being watched on this machine: `mem suspicions` lists them.\n"

@@ -142,3 +142,13 @@ Template:
 - 01 done as planned: a paragraph in the skill's "Learning from a failure", and a sentence in the CLAUDE.md managed block (the one place Claude always sees).
 - Headless try (haiku, fresh fixture, "Build the app with dotnet build and run the tests"): **the nudge didn't work.** Claude's first command was `dotnet build 2>&1 | tail -n 40`, with the line in CLAUDE.md. Nothing failed as far as the hooks could see, and nothing was learned.
 - Possible impact: piped failures are still invisible at the default level. A stronger option for the person to decide: PreToolUse tells Claude at the moment a command pipes into `tail`/`head` (a context note, not a refusal) that the pipe hides the exit code. It's a syntactic check on the command, so it doesn't depend on the language.
+
+## suspicions/02-ledger — 2026-12-05 12:40 UTC
+- Planned: pure scoring, the locked JSON ledger, `[suspicions]` settings, `mem suspect` (`--dismiss`, `--drop`), `mem suspicions`, the count in `mem status`. DoD: 1-in-4 climbs, 1-in-10 fades, the cap drops the lowest, secrets refused, dismiss resets, a damaged ledger is reported and never half-read.
+- Done as planned, plus:
+  - **`raise_at` defaults to 10, not 15.** The 1-in-4 test showed 15 needs about 8 sightings, and each sighting is a Stop where Claude judged the failure. At 10 it's about the 4th sighting; 1-in-10 still fades. Two sightings close together reach 10 at once, which seems right: the same thing failing twice with little in between is real.
+  - The cap setting is called `kept`, not `max`, to avoid shadowing a builtin.
+  - `questions = "on" | "off"` replaces the planned `raise` (also a keyword).
+  - The ledger stores no error excerpt: Claude's sentence describes the failure, and one less field can't leak.
+  - A damaged ledger is refused by every command and never rewritten; `mem status` shows it.
+- Rules checked: "no secrets kept": every field is scanned and any finding, hard or soft, refuses the write (nobody reviews these lines); the value is never repeated. "No silent behaviour": `mem status` counts the ledger and `mem suspicions` lists it. Local state only.

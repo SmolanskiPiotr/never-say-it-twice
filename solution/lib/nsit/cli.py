@@ -8,7 +8,14 @@ import sys
 from pathlib import Path
 from typing import TextIO
 
-from nsit import commands, doctor_command, init_command, read_commands, trust_command
+from nsit import (
+    commands,
+    doctor_command,
+    init_command,
+    read_commands,
+    suspect_command,
+    trust_command,
+)
 from nsit.core.model import Kind
 from nsit.hooks import events, runner
 
@@ -71,6 +78,14 @@ def build_parser() -> argparse.ArgumentParser:
     trust = sub.add_parser("trust", help="approve a check script on this machine (people only)")
     trust.add_argument("check", nargs="?", help="the script, e.g. .memory/checks/<id>.py")
 
+    suspect = sub.add_parser(
+        "suspect", help="note an intermittent failure in the local ledger (TOML on stdin)"
+    )
+    settle = suspect.add_mutually_exclusive_group()
+    settle.add_argument("--dismiss", metavar="ID", help="the person said not now")
+    settle.add_argument("--drop", metavar="ID", help="settled: a gotcha now, or nothing")
+    sub.add_parser("suspicions", help="the intermittent failures being watched on this machine")
+
     forget = sub.add_parser("forget", help="remove an entry")
     forget.add_argument("id")
     forget.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
@@ -97,8 +112,10 @@ COMMANDS = {
     "trust": trust_command.run,
     "doctor": doctor_command.run,
     "history": read_commands.history,
+    "suspect": suspect_command.suspect,
+    "suspicions": suspect_command.list_them,
 }
-READS_STDIN = frozenset({"add", "replace", "hook"})
+READS_STDIN = frozenset({"add", "replace", "hook", "suspect"})
 
 
 def main(

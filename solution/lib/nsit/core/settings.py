@@ -130,6 +130,21 @@ class Gotchas:
 
 
 @dataclass(frozen=True)
+class Suspicions:
+    """The local ledger of intermittent failures (core/suspicions.py, docs/design-notes.md).
+
+    A new suspicion starts at `flake_weight`; each time it is seen again it gains that much, and
+    each clean run of a matching command takes 1 away. So `flake_weight` sets the rarest flake
+    worth catching: with 5, anything failing more often than about 1 run in 6 climbs.
+    """
+
+    flake_weight: int = 5
+    raise_at: int = 10  # the score at which Claude asks the person (twice this after a "no")
+    kept: int = 20  # suspicions kept; when full, the lowest score goes
+    questions: str = "on"  # "off": keep the ledger, never ask
+
+
+@dataclass(frozen=True)
 class Enforce:
     breaks_before_block_offer: int = 3
 
@@ -169,6 +184,7 @@ class Settings:
     capture: Capture = field(default_factory=Capture)
     failures: Failures = field(default_factory=Failures)
     gotchas: Gotchas = field(default_factory=Gotchas)
+    suspicions: Suspicions = field(default_factory=Suspicions)
     enforce: Enforce = field(default_factory=Enforce)
     stale: Stale = field(default_factory=Stale)
     doctor: Doctor = field(default_factory=Doctor)
@@ -180,6 +196,7 @@ SETTINGS_FILE = "settings.toml"
 # The values a word setting may take, by its place in the file.
 CHOICES: dict[str, tuple[str, ...]] = {
     "gotchas.sweep": (SWEEP_FAILURES, SWEEP_LONG_TURNS, SWEEP_ALL_TURNS),
+    "suspicions.questions": ("on", "off"),
 }
 
 

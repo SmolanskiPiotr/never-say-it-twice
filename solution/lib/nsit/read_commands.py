@@ -5,12 +5,14 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from nsit.commands import EXIT_OK, EXIT_REFUSED, Streams, open_context, open_memory
-from nsit.core import blocks, texts
+from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, open_context, open_memory
+from nsit.core import blocks, suspicions, texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.core.secrets import Scanner, hard
 from nsit.io import git
+from nsit.io import suspicions as ledger_file
 from nsit.io.store import MEMORY_DIR
+from nsit.trust_command import state_dir_of
 
 
 def status(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
@@ -24,7 +26,19 @@ def status(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     ]
     problems = [p for kf in loaded for p in kf.problems]
     io.out.write(texts.status(f"{MEMORY_DIR}/", rows, problems))
+    io.out.write(_suspicions_line(ctx))
     return EXIT_OK
+
+
+def _suspicions_line(ctx: Context) -> str:
+    """How many intermittent failures are being watched on this machine ("" if none)."""
+    folder = state_dir_of(ctx)
+    if folder is None:
+        return ""
+    try:
+        return texts.suspicions_count(len(ledger_file.load(folder)))
+    except suspicions.Unreadable as exc:
+        return texts.suspicions_unreadable(str(ledger_file.path(folder)), str(exc))
 
 
 def list_entries(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
