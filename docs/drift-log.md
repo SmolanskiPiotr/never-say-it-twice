@@ -220,3 +220,13 @@ Template:
 - Not planned: the person asked for R&D on the reported-only gap the stack scenarios found ("Yes, run R&D").
 - Done: three prototype options (ask, ask2, keep) on `rnd/lone-failures` (not for merge), 66 headless runs on Python, Node and Rust, and two new scenarios kept in the runner (E: a real failure reported, then fixed; F: a flaky failure reported, then other work). Write-up: [rnd/lone-failures.md](rnd/lone-failures.md).
 - Result: no option paid off. The best (ask2) caught 1 flake in 15 failing runs, about what doing nothing caught, and called a real bug flaky once. Left as a documented limit in the README.
+
+## wrapup/03: scenarios on Sonnet and Opus — 2026-12-05 21:00 UTC
+- Not planned: the person asked for the scenario set on Sonnet, then on Opus at medium effort, after the haiku results. Done, with a scorer kept in `scripts/scenarios/score.py`. While checking it against hand reading I fixed four of its own false calls.
+- Results (see [scenario-results.md](scenario-results.md), "Across models"):
+  - stated rules 12/12;
+  - false positives 0 across 18 ordinary-bug runs;
+  - quirk learning 2/4 (haiku), 2/4 (Sonnet, with its 2 misses from the scripted user), 4/4 (Opus);
+  - flakes never reached the ledger on any model (the documented limit);
+  - exit codes hidden in 46–60% of test commands on every model.
+- Cost: $0.20 haiku, $3.65 Sonnet, $8.95 Opus for the set.

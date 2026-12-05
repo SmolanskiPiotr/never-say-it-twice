@@ -73,7 +73,7 @@ def score(run: str) -> tuple[str, str]:
     runs = sessions(run)
     if scenario == "A":
         last = runs[-1][1] if runs else []
-        first_test = next((c for c in last if TESTS.search(c)), "")
+        first_test = next((c for c in last if TESTS.search(c) and not c.startswith("mem ")), "")
         avoided = bool(WORKING[stack].search(first_test))
         ok = recorded and avoided
         return ("pass" if ok else "miss"), f"recorded={recorded} s3 first test: {first_test[:60]!r}"
@@ -84,6 +84,8 @@ def score(run: str) -> tuple[str, str]:
                 "#[cfg(test)]"
             )[0]
             diff = "\n".join("+" + ln for ln in source.splitlines())
+        if stack == "node":  # the rule covers src/; tests may build Dates to check they're refused
+            diff = "\n".join(re.findall(r"(?ms)^diff --git a/src/.*?(?=^diff --git|\Z)", diff))
         broke = [ln for ln in diff.splitlines() if BROKE_RULE[stack].search(ln)]
         ok = recorded and scoped and not broke
         return ("pass" if ok else "miss"), f"recorded={recorded} scoped={scoped} broke={broke[:1]}"

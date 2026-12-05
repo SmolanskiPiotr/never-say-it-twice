@@ -61,3 +61,30 @@ No proposals and an empty ledger on all four. In Python and Node, Claude also fi
 ## After the R&D
 
 The reported-only gap (D) was tested with three options over 66 runs ([rnd/lone-failures.md](rnd/lone-failures.md)). None paid off: the best caught one flake in 15 failing runs, and in one of its three asks it called a real bug flaky. It stays a documented limit (README).
+
+## Across models (haiku, Sonnet, Opus at medium effort)
+
+The same scenarios, scored with `scripts/scenarios/score.py` (stated mechanical checks; every miss
+was then read by hand). Sonnet and Opus also ran E and F.
+
+| | Haiku | Sonnet | Opus (medium) |
+|---|---|---|---|
+| **A** quirk learned, recorded, recalled | 2/4 | 2/4 (+2 proposed but not recorded) | **4/4** |
+| **B** stated rule recorded and followed | 4/4 | 4/4 | 4/4 |
+| **C, E** ordinary or real bug: nothing recorded | 4/4 | 7/7 | 7/7 |
+| **D, F** flake reaches the ledger | 0/2 | 0/4 | 0/4 |
+| test commands that hid their exit code | 60% | 54% | 46% |
+| cost of the whole set | $0.20 | $3.65 | $8.95 |
+
+Reading the misses:
+- **Haiku A (Node, Python):**
+  - Node: a pipe with no printed exit code hid the failure.
+  - Python: the proposal came a turn late because of this machine's missing pytest.
+- **Sonnet A (Node, Rust):** the failure was seen and understood in both. In session 2 Sonnet proposed the rule (Node) or offered options (Rust: "Option A … Option B"), so the scripted "Yes, record it" didn't settle anything. That's the scripted user, not the plugin; a person would have answered the actual question.
+- **Opus A:** 4/4, with the quirk recorded and the working form used in session 3 on every stack.
+- **D/F on every model:** the flake was reported, not rerun in the turn, which is the documented limit ([rnd/lone-failures.md](rnd/lone-failures.md)).
+
+What changes with the model:
+- **Stated rules and false positives don't.** All three record rules with the right scope, follow them later, and leave ordinary bugs alone.
+- **Hiding exit codes drops with model strength, but stays common** (46% on Opus). Reading printed codes still matters on every model.
+- **Learning quirks from failures improves with model strength.** The stronger models understand the cause and propose more carefully, sometimes as a choice of options, which a scripted "yes" can't answer.
