@@ -40,6 +40,7 @@ def load(ctx: HookContext, include_expired: bool = False) -> Loaded:
 
 
 def key(entry: Entry) -> str:
+    """How session state and stats name an entry: ids are unique only within a kind."""
     return f"{entry.kind.value}:{entry.id}"
 
 

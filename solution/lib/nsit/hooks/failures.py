@@ -7,7 +7,8 @@
   keeps what was learned about them. The records themselves live in the session file, which
   compaction doesn't touch.
 
-The Stop sweep that asks Claude to judge them comes in failures/02. Nothing is shown here.
+The Stop sweep that asks Claude to judge them comes in failures/02. Nothing is shown here,
+except a notice for the person the first time this session a ledger file turns out damaged.
 """
 
 from __future__ import annotations
@@ -34,12 +35,12 @@ def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
         return {}
     if ctx.payload.get("is_interrupt") or MEM_COMMAND.search(command):
         return {}
-    same_code.failed(ctx, command)
+    notice = suspects.guarded(ctx, lambda: same_code.failed(ctx, command))
     recorder = _recorder(ctx)
     new = recorder.record(command, error, _prompt_id(ctx), clock.now_utc())
     if new is not None:
         current.change(session.FAILURES, lambda old: recorder.added(old or [], new))
-    return {}
+    return _told(notice)
 
 
 def post_tool_use(ctx: HookContext) -> dict[str, Any]:
@@ -48,16 +49,24 @@ def post_tool_use(ctx: HookContext) -> dict[str, Any]:
     if command is None or current is None or MEM_COMMAND.search(command):
         return {}
     if _printed_failure(ctx, command):
-        same_code.failed(ctx, command)
-        return {}  # it failed after all: recorded, and not counted as a clean run
+        # it failed after all: recorded, and not counted as a clean run
+        return _told(suspects.guarded(ctx, lambda: same_code.failed(ctx, command)))
     records = current.load().get(session.FAILURES) or []
-    if not same_code.passed(ctx, command):  # a sighting is not a clean run
-        suspects.after_success(ctx, command, records)
+
+    def count() -> None:
+        if not same_code.passed(ctx, command):  # a sighting is not a clean run
+            suspects.after_success(ctx, command, records)
+
+    notice = suspects.guarded(ctx, count)
     if not records:
-        return {}  # nothing failed: skip the locked write
+        return _told(notice)  # nothing failed: skip the locked write
     recorder, prompt_id = _recorder(ctx), _prompt_id(ctx)
     current.change(session.FAILURES, lambda old: recorder.followed(old or [], prompt_id, command))
-    return {}
+    return _told(notice)
+
+
+def _told(notice: str) -> dict[str, Any]:
+    return {"systemMessage": notice} if notice else {}
 
 
 def after_edit(ctx: HookContext) -> None:

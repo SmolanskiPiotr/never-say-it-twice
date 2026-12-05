@@ -65,11 +65,11 @@ def tool(repo: Path, name: str, tool_input: dict[str, Any], session: str = "s") 
     return hook(repo, "pre-tool-use", {"tool_name": name, "tool_input": tool_input}, session)
 
 
-def times_broken(tmp_path: Path, entry_id: str) -> int:
+def times_broken(tmp_path: Path, entry_key: str) -> int:
     files = list((tmp_path / "state").rglob("stats.json"))
     if not files:
         return 0
-    count: int = json.loads(files[0].read_text()).get(entry_id, {}).get("times_broken", 0)
+    count: int = json.loads(files[0].read_text()).get(entry_key, {}).get("times_broken", 0)
     return count
 
 
@@ -91,7 +91,7 @@ def test_a_block_rule_refuses_its_command(repo: Path, tmp_path: Path) -> None:
     assert (
         answer["systemMessage"] == "never-say-it-twice: blocked this call (rule build-with-script)."
     )
-    assert times_broken(tmp_path, "build-with-script") == 1  # an attempt is a break
+    assert times_broken(tmp_path, "tooling:build-with-script") == 1  # an attempt is a break
     assert not denied(bash(repo, "./build.sh", "s"))
     assert not denied(bash(repo, "dotnet build DemoApp.slnx", "s"))
 
@@ -144,15 +144,15 @@ def test_running_an_indexed_command_rule_is_a_break_once_per_session(
     assert "[build-with-script]" in answer["hookSpecificOutput"]["additionalContext"]
     assert not denied(answer)  # a reminder, not a block
     bash(repo, "dotnet build", "s1")
-    assert times_broken(tmp_path, "build-with-script") == 1
+    assert times_broken(tmp_path, "tooling:build-with-script") == 1
 
 
 def test_a_first_showing_without_the_index_is_not_a_break(repo: Path, tmp_path: Path) -> None:
     rules(repo, "tooling.toml", BUILD)
     bash(repo, "dotnet build", "s1")  # no session start: shown here for the first time
-    assert times_broken(tmp_path, "build-with-script") == 0
+    assert times_broken(tmp_path, "tooling:build-with-script") == 0
     bash(repo, "dotnet build", "s1")  # told, and ran it again
-    assert times_broken(tmp_path, "build-with-script") == 1
+    assert times_broken(tmp_path, "tooling:build-with-script") == 1
 
 
 def test_a_block_is_offered_every_n_breaks(repo: Path, tmp_path: Path) -> None:
@@ -168,11 +168,11 @@ def test_a_block_is_offered_every_n_breaks(repo: Path, tmp_path: Path) -> None:
     assert offered == [False, True, False, True]
     assert "broken 2 times across sessions" in contexts[1]
     assert 'strength = "block"' in contexts[1]
-    assert times_broken(tmp_path, "build-with-script") == 4
+    assert times_broken(tmp_path, "tooling:build-with-script") == 4
 
 
 def test_mem_commands_never_count(repo: Path, tmp_path: Path) -> None:
     rules(repo, "tooling.toml", BUILD)
     start(repo, "s1")
     bash(repo, "mem show build-with-script", "s1")
-    assert times_broken(tmp_path, "build-with-script") == 0
+    assert times_broken(tmp_path, "tooling:build-with-script") == 0

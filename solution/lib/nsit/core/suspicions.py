@@ -15,6 +15,7 @@ At `raise_at` Claude asks the person once (twice that after a "no"). The ledger 
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import re
 from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
@@ -49,7 +50,12 @@ class Suspicion:
 
 
 class Unreadable(ValueError):
-    """The ledger file is damaged. It is reported whole, never half-read."""
+    """A ledger file is damaged. It is reported whole, never half-read. `file` names it, once the
+    io layer knows which file it was."""
+
+    def __init__(self, reason: str, file: str = "") -> None:
+        super().__init__(reason)
+        self.file = file
 
 
 def from_json(data: object) -> list[Suspicion]:
@@ -101,14 +107,16 @@ class Report:
 SAME_CODE_PREFIX = "same-code-"
 SLUG = re.compile(r"[^a-z0-9]+")
 SLUG_CHARS = 40
+HASH_CHARS = 8  # of the full command's sha256: commands that slug alike stay apart
 COMMAND_SHOWN = 80
 
 
 def same_code_report(command: str) -> Report:
     """The sighting for a command that failed and then passed on the same code."""
     slug = SLUG.sub("-", command.lower()).strip("-")[:SLUG_CHARS].strip("-") or "command"
+    digest = hashlib.sha256(command.encode("utf-8", "surrogateescape")).hexdigest()[:HASH_CHARS]
     return Report(
-        SAME_CODE_PREFIX + slug,
+        f"{SAME_CODE_PREFIX}{slug}-{digest}",
         f"`{command[:COMMAND_SHOWN]}` failed and then passed on the same code (nothing changed "
         "in between).",
         "^" + re.escape(command),

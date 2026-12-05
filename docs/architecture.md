@@ -83,7 +83,7 @@ Local state lives in `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo
 `{"type": "command", "command": "${CLAUDE_PLUGIN_ROOT}/bin/mem", "args": ["hook", "pre-tool-use"], "timeout": <s>}`.
 
 Every hook module goes through the same wrapper:
-1. Read stdin and start the internal deadline (`signal.setitimer`, shorter than the configured timeout).
+1. Read stdin and start the internal deadline (`signal.setitimer`, shorter than the configured timeout). It covers finding the repo too: the event's default deadline runs until the project's settings are read, and the project's own deadline, counted from the start, then covers the handler.
 2. Find the repo root from `cwd`. If there's no `.memory/` (and not SessionStart), exit 0 at once. A repo that doesn't use the plugin pays only Python start-up.
 3. Call the core and print **exactly one** JSON object. Anything else written to `sys.stdout` during the run is captured, so stray output can't corrupt it.
 4. Any exception or the deadline: see *Failure handling*.
@@ -140,6 +140,7 @@ The internal deadline raises inside the wrapper, so a slow hook is handled the s
 | A `.memory/*.toml` file doesn't parse (bad merge, hand edit) | tomlread at SessionStart / any read | Claude and the person are told which file, and that none of its rules are used; the other kinds still load | that kind is skipped whole; `doctor` names the merge and how to put back each side |
 | An entry fails validation | validate | listed in the digest and in `doctor` | the entry is skipped, others load |
 | Duplicate ids (a hand edit or a resolved conflict kept both) | validate | listed in the digest and in `doctor` | the copies are reported; `mem forget <id>` removes every copy, then `mem add` the agreed one |
+| One id in two kinds (a merge of two branches) | `doctor` (`mem add` refuses to make one) | `doctor` names the id and both kinds | both rules work: session state and stats name an entry `kind:id` |
 | A secret is found in `.memory/` | SessionStart scan, `doctor` | `systemMessage`: file, entry id, kind of secret, never the value | the entry is not loaded |
 | A write would store a secret | the write gate, hard tier | `mem` exits 1; Claude says which field and what kind and offers to rephrase | nothing is written |
 | A field mentions a secret word | the write gate, soft tier | `mem` exits 1; Claude reviews the field's meaning: a secret is handled as above, anything else is written with `--secret-reviewed` | nothing is written until the review |
@@ -148,6 +149,7 @@ The internal deadline raises inside the wrapper, so a slow hook is handled the s
 | A check script is new or changed | hash ≠ trust list | `systemMessage` with the path and `mem trust <check>` | the check is skipped, the rule still reminds |
 | A check hangs | subprocess timeout from settings | the check is reported as timed out, not failed | the rule still reminds |
 | git is missing, or not a repo | `git.py` | the digest notes that git-based expiry is off | `branch_merged`/`history` are unavailable; everything else works |
+| The suspicions ledger or `failed_runs.json` is damaged | io/suspicions.py, io/failed_runs.py | `systemMessage` at each SessionStart, and the first time in a session a hook finds it | the file is never rewritten; flake tracking skips it until it is fixed or deleted |
 | Local state is unwritable | state.py | one `systemMessage` | stats and candidates are lost for the session; matching still works |
 | Errors in PreCompact | wrapper | nothing then (it can't show a message); reported at the next SessionStart | log only |
 | A Stop-hook loop | `stop_hook_active` | nothing | blocks at most once per turn |

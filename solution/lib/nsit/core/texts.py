@@ -75,6 +75,14 @@ def budget_full(kind: Kind, count: int, budget: int) -> str:
     )
 
 
+def id_in_other_kind(entry_id: str, kinds: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: refused, the id {entry_id} is already a rule in {' and '.join(kinds)}. "
+        f"{NOTHING_WRITTEN} An id names one topic across all kinds: give this rule its own id, "
+        "or change the existing rule (`mem replace`).\n"
+    )
+
+
 def near_full(kind: Kind, count: int, budget: int) -> str:
     return (
         f"{PREFIX}: {kind.file_name} now holds {count} of {budget}. Tell the person: when it "

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from nsit.core import texts
+from nsit.core import suspicions, texts
 from nsit.hooks import suspects, turns
 from nsit.io import session
 
@@ -32,7 +32,10 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     if ctx.payload.get("stop_hook_active"):
         # Claude is finishing what an earlier block asked; a sighting it just recorded may have
         # taken a suspicion over its threshold. At most one raise per session ends any loop.
-        raised = suspects.raise_due(ctx)
+        try:
+            raised = suspects.raise_due(ctx)
+        except suspicions.Unreadable as exc:
+            return _told(suspects.damaged(ctx, exc))
         return {"decision": "block", "reason": raised} if raised else {}
     words = current.take(session.CAPTURE)
     records = current.take(session.FAILURES)
@@ -40,7 +43,11 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     parts = []
     if words:
         parts.append(texts.capture_sweep(words))
-    about_suspicions, raised = suspects.at_stop(ctx, learnable)
+    notice = ""
+    try:
+        about_suspicions, raised = suspects.at_stop(ctx, learnable)
+    except suspicions.Unreadable as exc:
+        about_suspicions, raised, notice = "", "", suspects.damaged(ctx, exc)
     if learnable:
         parts.append(texts.failure_sweep(learnable, ctx.settings.failures.sweep_output_lines))
         if about_suspicions:
@@ -49,6 +56,9 @@ def handle(ctx: HookContext) -> dict[str, Any]:
         parts.append(texts.gotcha_sweep())
     if raised:
         parts.append(raised)
-    if not parts:
-        return {}
-    return {"decision": "block", "reason": "\n\n".join(parts)}
+    answer = {"decision": "block", "reason": "\n\n".join(parts)} if parts else {}
+    return {**answer, **_told(notice)}
+
+
+def _told(notice: str) -> dict[str, Any]:
+    return {"systemMessage": notice} if notice else {}

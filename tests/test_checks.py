@@ -127,7 +127,7 @@ def test_an_approved_check_runs_and_its_failure_reaches_claude(repo: Path, tmp_p
     assert "an agreed rule's check failed" in answer["reason"]
     assert "src/a.py: has a TODO" in answer["reason"]
     stats = json.loads(next((tmp_path / "state").rglob("stats.json")).read_text())
-    assert stats["no-todo"]["times_broken"] == 1
+    assert stats["convention:no-todo"]["times_broken"] == 1
     assert edited(repo, "src/a.py", "x = 1\n") == {}  # passes
     assert edited(repo, "docs.md", "TODO\n") == {}  # not in the rule's paths
 

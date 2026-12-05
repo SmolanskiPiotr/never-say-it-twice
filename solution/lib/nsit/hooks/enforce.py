@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Sequence
 
 from nsit.core import texts
 from nsit.core.model import Entry, Strength
+from nsit.hooks.common import key
 from nsit.io import clock, session, stats
 
 if TYPE_CHECKING:
@@ -48,7 +49,7 @@ def command_breaks(ctx: HookContext, matched: Sequence[Entry]) -> list[str]:
         return []
     data = current.load()
     told = {str(i) for i in (data.get(session.SHOWN) or []) + (data.get(session.INDEXED) or [])}
-    return broken(ctx, [e for e in matched if e.id in told and e.strength is not Strength.BLOCK])
+    return broken(ctx, [e for e in matched if key(e) in told and e.strength is not Strength.BLOCK])
 
 
 def broken(ctx: HookContext, entries: Sequence[Entry]) -> list[str]:
@@ -56,7 +57,7 @@ def broken(ctx: HookContext, entries: Sequence[Entry]) -> list[str]:
     current = ctx.session
     if current is None or not entries:
         return []
-    fresh = current.add(session.BROKEN, [e.id for e in entries])
+    fresh = current.add(session.BROKEN, [key(e) for e in entries])
     if not fresh:
         return []
     stats.record(current.state_dir, fresh, stats.BROKEN, clock.now_utc(), current.lock_timeout_s)
@@ -64,8 +65,8 @@ def broken(ctx: HookContext, entries: Sequence[Entry]) -> list[str]:
     every = ctx.settings.enforce.breaks_before_block_offer
     offers = []
     for entry in entries:
-        times = counts.get(entry.id, {}).get(stats.BROKEN, 0)
-        due = entry.id in fresh and isinstance(times, int) and times % every == 0
+        times = counts.get(key(entry), {}).get(stats.BROKEN, 0)
+        due = key(entry) in fresh and isinstance(times, int) and times % every == 0
         if due and entry.strength is not Strength.BLOCK:
             offers.append(texts.block_offer(entry, times))
     return offers

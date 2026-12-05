@@ -189,12 +189,20 @@ def test_each_rule_comes_up_once_per_session(repo: Path) -> None:
     assert read(repo, "migrations/0001_create.sql", session="s-2") != ""
 
 
+def test_one_id_in_two_kinds_is_two_rules(repo: Path) -> None:
+    """After a merge, the same id can be in two kinds: showing one must not hide the other."""
+    twin = make(Kind.GOTCHA, "migrations-append-only", trigger={"path_glob": "src/**"})
+    write(repo, MIGRATIONS, twin)
+    assert "[migrations-append-only]" in read(repo, "migrations/0001_create.sql")
+    assert "[migrations-append-only]" in read(repo, "src/Api/Book.cs")
+
+
 def test_showing_is_counted_in_the_stats(repo: Path, tmp_path: Path) -> None:
     write(repo, MIGRATIONS)
     read(repo, "migrations/0001_create.sql", session="a")
     read(repo, "migrations/0001_create.sql", session="b")
     (state_dir,) = (tmp_path / "state" / "never-say-it-twice").iterdir()
-    counts = stats.load(state_dir)["migrations-append-only"]
+    counts = stats.load(state_dir)["convention:migrations-append-only"]
     assert counts[stats.SHOWN] == 2
     assert counts["last_shown_utc"].endswith("Z")
 

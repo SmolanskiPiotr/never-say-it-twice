@@ -114,9 +114,9 @@ def _not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:
     current = ctx.session
     if current is None or not matched:
         return matched
-    fresh = current.add(session.SHOWN, [e.id for e in matched])
+    fresh = current.add(session.SHOWN, [common.key(e) for e in matched])
     stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
-    return [e for e in matched if e.id in fresh]
+    return [e for e in matched if common.key(e) in fresh]
 
 
 def _limit(ctx: HookContext) -> int:

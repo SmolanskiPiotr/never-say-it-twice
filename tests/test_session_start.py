@@ -218,7 +218,7 @@ def test_principles_are_recorded_as_shown(repo: Path, tmp_path: Path) -> None:
     write(repo, PRINCIPLE, TASK)
     start(repo)
     data = session.Session(state_dir(tmp_path), "3f1c-session", 1).load()
-    assert data[session.SHOWN] == ["utc-everywhere"]
+    assert data[session.SHOWN] == ["principle:utc-everywhere"]
 
 
 def test_old_session_files_are_cleaned_up(repo: Path, tmp_path: Path) -> None:

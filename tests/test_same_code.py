@@ -13,12 +13,14 @@ import pytest
 
 from nsit import cli
 from nsit.core.suspicions import same_code_report
+from nsit.hooks import same_code
 from nsit.io.git import code_fingerprint
 
 SESSION = "same-code"
 FAKE_GITHUB_TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"  # split so no scanner flags it
 TIMEOUT_S = 5
 UNTRACKED_MAX = 200
+MAKE_TEST = same_code_report("make test").id
 
 
 @pytest.fixture
@@ -90,9 +92,30 @@ def test_no_fingerprint_outside_git(tmp_path: Path) -> None:
     assert code_fingerprint(tmp_path, TIMEOUT_S, UNTRACKED_MAX) is None
 
 
+def test_the_fingerprint_is_unknown_past_the_untracked_cap(repo: Path) -> None:
+    (repo / "b.py").write_text("y = 1\n")
+    assert code_fingerprint(repo, TIMEOUT_S, 1) is not None
+    (repo / "c.py").write_text("z = 1\n")
+    assert code_fingerprint(repo, TIMEOUT_S, 1) is None  # c.py unhashed could hide a change
+
+
+@pytest.mark.parametrize(
+    ("one", "other"),
+    [
+        ("make test", "make-test"),
+        (
+            "dotnet test tests/Shop.Tests --logger trx --filter Cart",
+            "dotnet test tests/Shop.Tests --logger trx --filter Order",
+        ),
+    ],
+)
+def test_commands_that_slug_alike_are_different_suspicions(one: str, other: str) -> None:
+    assert same_code_report(one).id != same_code_report(other).id
+
+
 def test_the_report_names_the_command() -> None:
     report = same_code_report("make test")
-    assert report.id == "same-code-make-test"
+    assert report.id.startswith("same-code-make-test-")
     assert "failed and then passed on the same code" in report.text
     assert report.command_regex == "^make\\ test"
 
@@ -104,10 +127,22 @@ def test_a_fail_then_a_pass_on_the_same_code_is_a_sighting(repo: Path) -> None:
     fail(repo, 'make test 2>&1; echo "EXIT: $?"')
     ok(repo)
     listing = ledger(repo)
-    assert "[same-code-make-test] score 5" in listing
+    assert f"[{MAKE_TEST}] score 5" in listing
     hook(repo, "stop", {"stop_hook_active": False})  # the turn ends
     ok(repo)  # only once per failure: a later pass is a clean run
-    assert "[same-code-make-test] score 4" in ledger(repo)
+    assert f"[{MAKE_TEST}] score 4" in ledger(repo)
+
+
+def test_an_unknown_fingerprint_keeps_the_failure(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fail(repo)
+    with monkeypatch.context() as patch:
+        patch.setattr(same_code, "_fingerprint", lambda ctx: None)  # git failed for a moment
+        ok(repo)
+    assert "no suspicions" in ledger(repo)
+    ok(repo)  # git is back: the failure is still there to compare with
+    assert MAKE_TEST in ledger(repo)
 
 
 def test_a_printed_failure_counts_too(repo: Path) -> None:
@@ -161,6 +196,27 @@ def test_a_damaged_table_is_reported_and_left_alone(repo: Path, tmp_path: Path) 
     assert table.read_text() == "[1, 2"
     message = hook(repo, "session-start", {"source": "startup"})["systemMessage"]
     assert "failed_runs.json can't be read" in message
+
+
+def test_a_table_damaged_mid_session_is_told_once(repo: Path, tmp_path: Path) -> None:
+    fail(repo)
+    [table] = list((tmp_path / "state").rglob("failed_runs.json"))
+    table.write_text("[1, 2")
+    payload = {"tool_name": "Bash", "tool_input": {"command": "make test"}, "error": "Exit code 2"}
+    first = hook(repo, "post-tool-use-failure", payload)
+    assert "failed_runs.json can't be read" in first["systemMessage"]
+    assert "systemMessage" not in hook(repo, "post-tool-use-failure", payload)  # once a session
+    assert table.read_text() == "[1, 2"
+
+
+def test_a_ledger_damaged_mid_session_is_told_at_stop(repo: Path, tmp_path: Path) -> None:
+    fail(repo)
+    ok(repo)  # a sighting: the ledger now exists
+    [ledger_json] = list((tmp_path / "state").rglob("suspicions.json"))
+    ledger_json.write_text("{")
+    answer = hook(repo, "stop", {"stop_hook_active": False})
+    assert "suspicions.json can't be read" in answer["systemMessage"]
+    assert ledger_json.read_text() == "{"
 
 
 def test_a_command_that_may_hold_a_secret_is_never_stored(repo: Path, tmp_path: Path) -> None:

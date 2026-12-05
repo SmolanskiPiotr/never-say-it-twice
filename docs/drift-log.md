@@ -254,3 +254,14 @@ Template:
 - Done: a command the scanner flags (hard or soft) is never stored, as with failure records. A test fails and passes such a command and checks that no state file holds the token. Version 0.11.1.
 - The merge message stays as it was (no history rewriting); this entry and the fix's merge message correct it.
 - Rules checked: "no secrets kept": now true for this feature; every other ledger write already went through the scanner (`mem suspect`, failure records).
+
+## wrapup/05-review (Codex review fixes) — 2026-12-05 13:05 UTC
+- Planned (handover: review, then fixes). The person passed on Codex's review of main at 1d5306d and said to fix the real findings and document why finding 2 isn't real. Findings, verdicts and the finding-2 reasoning: [code-review.md](code-review.md).
+- Done: fixes for findings 1, 3, 4, 5, 6 and 7, each with a test that fails without the fix. 663 → 671 tests. Version 0.11.2.
+- Different from before, and the possible impact:
+  - `stats.json` and the session file now name entries `kind:id`. Counts already stored under bare ids are no longer read, so on an existing machine the shown and broken counts start again from 0. A block offer can come later than it would have. Only local state is affected, nothing in the repo.
+  - `mem add` now refuses an id another kind uses. Before, it was refused only as "similar", and `--different-because` let it through.
+  - Same-code suspicion ids have a hash suffix. Old `same-code-<slug>` entries in a ledger stay and fade as usual; a new sighting of the same command starts a new entry.
+  - A damaged ledger file now raises from `same_code` and `suspects`, and the hooks (failures.py, stop.py) catch it in one place (`suspects.guarded`, `suspects.damaged`) to tell the person once per session. Before, five separate catches each stayed silent.
+  - The internal deadline now also covers finding the repo. A very slow `git rev-parse` in a repo that doesn't use the plugin now gives a deadline message, where before Claude Code's timeout killed the hook silently.
+- Not changed: finding 2 (see code-review.md). An approval that Claude can't produce at all is a follow-up.

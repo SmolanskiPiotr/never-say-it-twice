@@ -171,7 +171,7 @@ EOF
 - `command_regex` (optional) matches the commands that run into it; their clean runs count it
   down. Leave it out when no command shows it (the game behaved oddly).
 - A one-off, a typo or your own mistake is not a suspicion.
-- The plugin also adds sightings itself, as `same-code-<command>`, when a command fails and
+- The plugin also adds sightings itself, as `same-code-<command>-<hash>`, when a command fails and
   later passes on unchanged code. When you look into one, name what you find: note it under a
   better id (or two, if it was two causes) and `--drop` the `same-code-` one.
 - When one keeps coming back, you're asked to ask the person once whether to look into it.

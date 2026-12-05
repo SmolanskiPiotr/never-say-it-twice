@@ -30,11 +30,11 @@ def load(state_dir: Path) -> Runs:
     try:
         data = json.loads(text)
     except ValueError as exc:
-        raise Unreadable(f"it is not valid JSON ({exc})") from exc
+        raise Unreadable(f"it is not valid JSON ({exc})", str(path(state_dir))) from exc
     if not isinstance(data, dict) or not all(
         isinstance(k, str) and isinstance(v, str) for k, v in data.items()
     ):
-        raise Unreadable("it is not a table of commands and fingerprints")
+        raise Unreadable("it is not a table of commands and fingerprints", str(path(state_dir)))
     return data
 
 

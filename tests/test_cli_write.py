@@ -218,9 +218,11 @@ def test_a_similar_entry_is_refused_unless_different(repo: Path) -> None:
     assert run.code == cli.EXIT_OK, run.err
 
 
-def test_the_same_id_in_another_kind_counts_as_similar(repo: Path) -> None:
+def test_an_id_another_kind_uses_is_refused(repo: Path) -> None:
     mem(repo, "add", "--kind", "gotcha", stdin=GOTCHA)
-    refused(mem(repo, "add", "--kind", "tooling", stdin=GOTCHA), "similar to existing entries")
+    run = mem(repo, "add", "--kind", "tooling", "--different-because", "test", stdin=GOTCHA)
+    refused(run, "the id build-needs-solution is already a rule in gotcha")
+    assert not (repo / MEMORY_DIR / Kind.TOOLING.file_name).exists()
 
 
 def test_a_full_kind_is_refused(repo: Path) -> None:
@@ -293,7 +295,10 @@ def test_replace_goes_through_the_secret_gate(repo: Path) -> None:
 
 def test_an_id_in_two_kinds_needs_kind(repo: Path) -> None:
     mem(repo, "add", "--kind", "gotcha", stdin=GOTCHA)
-    mem(repo, "add", "--kind", "tooling", "--different-because", "test", stdin=GOTCHA)
+    other = GOTCHA.replace("build-needs-solution", "for-now")
+    mem(repo, "add", "--kind", "tooling", "--different-because", "test", stdin=other)
+    tooling = repo / MEMORY_DIR / Kind.TOOLING.file_name  # as a merge of two branches can leave it
+    tooling.write_text(file_text(repo, Kind.TOOLING).replace("for-now", "build-needs-solution"))
     refused(mem(repo, "replace", stdin=GOTCHA), "more than one file")
     assert mem(repo, "replace", "--kind", "tooling", stdin=GOTCHA).code == cli.EXIT_OK
 

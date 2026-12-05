@@ -76,7 +76,7 @@ class Git:
     timeout_s: int = 3
     history_scanned: int = 500  # main-line commits looked through to decide branch_merged
     history_shown: int = 20  # commits `mem history` shows for one rule, newest first
-    fingerprint_untracked_max: int = 200  # untracked files hashed into the code fingerprint
+    fingerprint_untracked_max: int = 200  # more untracked files than this: no fingerprint
 
 
 @dataclass(frozen=True)
