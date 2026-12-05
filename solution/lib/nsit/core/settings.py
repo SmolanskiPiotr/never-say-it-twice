@@ -156,11 +156,6 @@ class Enforce:
 
 
 @dataclass(frozen=True)
-class Stale:
-    max_files_scanned: int = 2000  # tracked files read to see if a content regex still matches
-
-
-@dataclass(frozen=True)
 class Doctor:
     merges_checked: int = 20  # recent merges `mem doctor` looks at for files both sides changed
 
@@ -191,7 +186,6 @@ class Settings:
     gotchas: Gotchas = field(default_factory=Gotchas)
     suspicions: Suspicions = field(default_factory=Suspicions)
     enforce: Enforce = field(default_factory=Enforce)
-    stale: Stale = field(default_factory=Stale)
     doctor: Doctor = field(default_factory=Doctor)
     state: State = field(default_factory=State)
     secrets: Secrets = field(default_factory=Secrets)
@@ -206,6 +200,11 @@ CHOICES: dict[str, tuple[str, ...]] = {
 }
 
 
+# Settings that did something once and do nothing now. Files written by older `mem init` list
+# them, so they are skipped quietly rather than reported as unknown.
+RETIRED = frozenset({"stale"})  # [stale] max_files_scanned: content staleness, until 0.14.0
+
+
 def load(raw: Mapping[str, Any]) -> tuple[Settings, list[Problem]]:
     """Merge parsed settings.toml over the defaults. Bad values are reported and ignored."""
     problems: list[Problem] = []
@@ -218,6 +217,8 @@ def _merge(default: Any, raw: Mapping[str, Any], path: str, problems: list[Probl
     changes: dict[str, Any] = {}
     for key, value in raw.items():
         where = f"{path}{key}"
+        if where in RETIRED:
+            continue
         if key not in known:
             problems.append(_problem(where, "unknown setting"))
             continue

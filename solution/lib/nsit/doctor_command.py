@@ -13,7 +13,7 @@ What it looks at:
 - entries with errors or warnings, duplicate ids, kinds over budget (as `mem status`);
 - the same id in two kinds;
 - check scripts no rule uses, and rules whose check script is missing;
-- anchors, paths and content patterns that match nothing tracked any more;
+- anchors and paths that match nothing tracked any more;
 - anything in the rule files or check scripts that looks like a secret (hard tier only);
 - settings.toml problems.
 """

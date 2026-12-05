@@ -1,14 +1,13 @@
 """Gathering the facts that decide expiry and staleness (core/expiry.py), once per session start.
 
 Only what the entries need is gathered: one `git grep` for every anchor, a few git calls per
-branch, a capped read per file_contains, one `git ls-files` for path globs, and a capped scan of
-tracked files for content regexes (only if an entry has one). Anything that can't be answered is
-left out of the facts, which makes the verdict "unknown", never "expired" or "stale".
+branch, a capped read per file_contains, and one `git ls-files` for path globs. Anything that
+can't be answered is left out of the facts, which makes the verdict "unknown", never "expired"
+or "stale".
 """
 
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from pathlib import Path
 
@@ -20,14 +19,13 @@ from nsit.io.store import MEMORY_DIR
 
 def gather(root: Path, needs: expiry.Needs, now_utc: datetime, settings: Settings) -> expiry.Facts:
     timeout = settings.git.timeout_s
-    files = git.tracked_files(root, timeout) if needs.globs or needs.contents else None
+    files = git.tracked_files(root, timeout) if needs.globs else None
     files = [f for f in files if not f.startswith(f"{MEMORY_DIR}/")] if files is not None else None
     return expiry.Facts(
         now_utc=now_utc,
         merged=_merged(root, needs.branches, settings),
         present=git.tracked_texts_found(root, needs.anchors, MEMORY_DIR, timeout),
         globs_matched=_globs_matched(needs.globs, files),
-        contents_matched=_contents_matched(root, needs.contents, files, settings),
         contains={
             (path, text): held
             for path, text in needs.files
@@ -93,28 +91,3 @@ def _globs_matched(globs: frozenset[str], files: list[str] | None) -> dict[str, 
     if files is None:
         return {}
     return {g: any(match.glob_matches(g, f) for f in files) for g in globs}
-
-
-def _contents_matched(
-    root: Path, patterns: frozenset[str], files: list[str] | None, settings: Settings
-) -> dict[str, bool]:
-    """Which regexes match some tracked file's text. Unmatched ones are only known to be
-    unmatched if every file was read; past `stale.max_files_scanned` they stay unknown."""
-    if not patterns or files is None:
-        return {}
-    compiled = {p: re.compile(p, re.MULTILINE) for p in patterns}
-    matched = dict.fromkeys(patterns, False)
-    limit = settings.stale.max_files_scanned
-    for f in files[:limit]:
-        try:
-            with (root / f).open("rb") as handle:
-                text = handle.read(settings.matching.max_scan_bytes).decode("utf-8", "replace")
-        except OSError:
-            continue
-        for p in [p for p, hit in matched.items() if not hit]:
-            matched[p] = compiled[p].search(text) is not None
-        if all(matched.values()):
-            return matched
-    if len(files) > limit:
-        return {p: True for p, hit in matched.items() if hit}
-    return matched

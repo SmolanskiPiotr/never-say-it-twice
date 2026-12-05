@@ -208,7 +208,7 @@ def expired(entry: Entry) -> str:
 
 def stale(entry: Entry, items: Iterable[Any]) -> str:
     """A digest notice: what the entry points at matches nothing in the repo any more."""
-    names = {"anchor": "anchor", "paths": "path", "content": "content pattern"}
+    names = {"anchor": "anchor", "paths": "path"}
     gone = "; ".join(f'{names[s.what]} "{s.value}"' for s in items)
     return (
         f"stale: [{entry.id}] {entry.kind.value}: nothing tracked matches its {gone}. Its code may "
@@ -395,8 +395,8 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         "leave `strength` out: running it again is then a break, and a rule broken often can "
         "be offered as a block. A command that passed when simply run again may still have a "
         "lasting cause; say so if you think it does. If an existing rule already names the right "
-        "command but not why this one failed, propose widening it (`mem replace`, same id) "
-        "rather than adding another. A test "
+        "command but not why this one failed, propose widening it (`mem replace --widened`, same "
+        "id) rather than adding another. A test "
         "that failed until you fixed the code, a typo, your own wrong use of a tool (an option "
         "in the wrong place) or a one-off blip is not a lesson. If nothing is worth keeping, just "
         "finish; don't mention this check."

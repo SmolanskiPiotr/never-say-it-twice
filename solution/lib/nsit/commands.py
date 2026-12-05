@@ -160,12 +160,16 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if entry is None:
         return code
     absorbed = _absorbed(ctx, entry, args.merged_from or [], io.err)
-    return EXIT_REFUSED if absorbed is None else _replace(ctx, entry, absorbed, io)
+    if absorbed is None:
+        return EXIT_REFUSED
+    return _replace(ctx, entry, absorbed, args.widened, io)
 
 
-def _replace(ctx: Context, entry: Entry, absorbed: tuple[Entry, ...], io: Streams) -> int:
+def _replace(
+    ctx: Context, entry: Entry, absorbed: tuple[Entry, ...], widened: bool, io: Streams
+) -> int:
     """Write the replacement, remove what it merged in, and say what else to look at."""
-    result = _write(lambda: ctx.store.replace(entry, absorbed), texts.replaced, ctx, io)
+    result = _write(lambda: ctx.store.replace(entry, absorbed, widened), texts.replaced, ctx, io)
     if result is None or result.entry is None:
         return EXIT_REFUSED
     if not _remove_absorbed(ctx, entry.id, absorbed, io):

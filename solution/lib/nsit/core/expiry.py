@@ -37,7 +37,6 @@ class Needs:
     anchors: frozenset[str] = frozenset()  # anchor_gone texts and the entries' own `anchors`
     files: frozenset[tuple[str, str]] = frozenset()  # (path, text) for file_contains
     globs: frozenset[str] = frozenset()  # path scopes and path_glob triggers, for staleness
-    contents: frozenset[str] = frozenset()  # content scopes and content_regex triggers
 
 
 @dataclass(frozen=True)
@@ -49,7 +48,6 @@ class Facts:
     present: Mapping[str, bool] = field(default_factory=dict)  # anchor -> in a tracked file
     contains: Mapping[tuple[str, str], bool] = field(default_factory=dict)  # (path, text) -> held
     globs_matched: Mapping[str, bool] = field(default_factory=dict)  # glob -> any tracked file
-    contents_matched: Mapping[str, bool] = field(default_factory=dict)  # regex -> any file's text
 
 
 def needs(entries: Iterable[Entry]) -> Needs:
@@ -57,11 +55,9 @@ def needs(entries: Iterable[Entry]) -> Needs:
     anchors: set[str] = set()
     files: set[tuple[str, str]] = set()
     globs: set[str] = set()
-    contents: set[str] = set()
     for entry in entries:
         anchors.update(entry.anchors)
         globs.update(entry.path_globs())
-        contents.update(entry.content_patterns())
         expires = entry.expires
         if expires is None:
             continue
@@ -76,7 +72,6 @@ def needs(entries: Iterable[Entry]) -> Needs:
         frozenset(anchors),
         frozenset(files),
         frozenset(globs),
-        frozenset(contents),
     )
 
 
@@ -117,18 +112,17 @@ def named_in_merge(branch: str, subjects: Iterable[str]) -> bool:
 class Stale:
     """Something an entry points at that matches nothing in the repo any more."""
 
-    what: str  # "anchor", "paths" or "content"
+    what: str  # "anchor" or "paths"
     value: str
 
 
 def stale(entry: Entry, facts: Facts) -> list[Stale]:
-    """What the entry points at that the facts say is gone. Unknown is never stale."""
-    return (
-        [Stale("anchor", a) for a in entry.anchors if facts.present.get(a) is False]
-        + [Stale("paths", g) for g in entry.path_globs() if facts.globs_matched.get(g) is False]
-        + [
-            Stale("content", c)
-            for c in entry.content_patterns()
-            if facts.contents_matched.get(c) is False
-        ]
-    )
+    """What the entry points at that the facts say is gone. Unknown is never stale.
+
+    Anchors and path globs name places, so matching nothing means the code moved. A content
+    pattern names a kind of text, often the very text the rule forbids (`float(`): matching
+    nothing is then the rule working, and any pattern can match again tomorrow. So content
+    patterns are never stale (docs/trials/python-loop-1.md, Bug 1)."""
+    return [Stale("anchor", a) for a in entry.anchors if facts.present.get(a) is False] + [
+        Stale("paths", g) for g in entry.path_globs() if facts.globs_matched.get(g) is False
+    ]

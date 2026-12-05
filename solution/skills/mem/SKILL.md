@@ -96,6 +96,11 @@ paths only come up when a matching file is touched, so the session start doesn't
      matched only as written, so it sees that prefix;
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
+
+  A gotcha or tooling rule that **bites when a command runs** (a test run that fails or flakes,
+  a build that needs a step first) needs a `command_regex` trigger for that command, even when
+  its text names files too: a path scope comes up only when those files are touched, never
+  before the command. If both fit, give it both a `[scope]` and a `[trigger]`.
 - **When it ends** (`[expires]`, one of):
   - `date_after = 2026-12-20T00:00:00Z`;
   - `branch_merged = "redesign"`: when that branch is merged into the main line with a merge
@@ -216,6 +221,9 @@ entry (the id is in the entry; no id or kind argument).
   change of mind: the old text isn't rejected, `flips` stays, the other rule's history moves
   into this one, and the other rule is removed. Without the flag, the old text would be filed
   as rejected.
+- **Widening a rule** (the new text still says everything the old one did, and adds to it: a
+  second cause, another command): `mem replace --widened <<'EOF'`. The old text isn't a
+  position set aside, so it isn't filed as rejected and `flips` stays.
 - If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
   same thing. If it does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
@@ -225,7 +233,7 @@ entry (the id is in the entry; no id or kind argument).
 
 At session start the memory may list notices. **expired**: the rule's end condition was met, so it
 is no longer applied; propose removing it, and run `mem forget <id>` only on the person's yes.
-**stale**: an anchor, path or content pattern matches nothing tracked any more; when you work near
+**stale**: an anchor or path matches nothing tracked any more; when you work near
 it, propose updating it with `mem replace` or removing it.
 
 ## Rules that need a check script

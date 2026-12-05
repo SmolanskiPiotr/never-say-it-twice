@@ -93,6 +93,26 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.14.0 (2026-12-05, haiku)
+
+After loop run 1's fixes (content patterns never stale, `mem replace --widened`, a skill line on
+command triggers for gotchas). `scripts/scenarios/all`, one run per cell, $0.28 for 232 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | pass | miss (turn order) | pass (scored miss) |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | not seen | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- **Node D not seen:** haiku reran the test in a `for` loop with output sent to `/dev/null`
+  rather than as separate runs, so nothing reached the ledger. The flake code is unchanged in
+  0.14.0; Python D was caught.
+- **Python and Rust A:** the proposal came in s2, out of step with the scripted yes (as before).
+  Rust s3 ran the right `cargo test -p shelf` after one bare run.
+
 ## Regression pass on 0.13.1 (2026-12-05, haiku)
 
 After the Node trial fixes (ignored files in the code fingerprint, an in-turn rerun is

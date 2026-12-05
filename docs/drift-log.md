@@ -400,3 +400,19 @@ Template:
   - the redundant Stop capture round when the reply already holds a proposal (seen in all four trials); Stop's `last_assistant_message` could tell, but only by a heuristic on prose;
   - silent quirks (fewer tests run, an overwritten hand edit) start no sweep.
 - Version 0.13.1, raised at the merge by the supervising session.
+
+## trials/09-python-loop-1 (Python loop trial, run 1: its bugs) — 2026-12-05
+- Not in the plan: run 1 of the unattended trial loop the supervising session started ([trials/python-loop-1.md](trials/python-loop-1.md)). A new Python project (tabby), 18 Sonnet sessions in 10 sittings plus `/mem-haiku`, $2.70. Three bugs, all fixed here.
+- **Bug 1: a content pattern naming forbidden text was "stale".** `no-float-in-src` (a block) and `only-cli-reads-clock` were listed as stale in every session start, and Claude asked the person to remove them (s1, s4) and told a newcomer the block might need removing (s16).
+  - `core/expiry.stale` now checks anchors and path globs only. A content pattern names a kind of text, often the text the rule forbids; matching nothing is the rule working, and any pattern can match again.
+  - The capped content scan in `io/expiry_facts.py` and the `stale.max_files_scanned` setting are gone.
+  - `core/settings.RETIRED`: older `mem init` files have a `[stale]` header, which would now be an "unknown setting" in every repo. Retired settings are skipped quietly. Found by the replay, not the unit tests.
+- **Bug 2: a gotcha that bites through a command got paths only.** The skill's "pick the first that fits, cheapest first" made the flaky-test gotcha path-scoped, so the next two test runs never saw it. The skill now says such a rule needs a `command_regex` trigger even when its text names files, and that both can be set. Wording only; not re-run with Sonnet.
+- **Bug 3: widening a rule counted as a flip.** The failure sweep says to widen an existing rule with `mem replace`; that filed the old (still valid) advice as rejected and set `flips = 1`. New `mem replace --widened`: a merge of nothing, so no rejected position and no flip. The sweep text and the skill name it.
+- Tests: 4 new test cases, and the 3 content-staleness ones rewritten (they asserted the old behaviour); 774 pass, also on Python 3.8 (`scripts/dev-check --py38`). `./check` has no FAIL. Replayed through the real hooks on a clone of the trial repo: no stale notice and a clean `mem doctor`; a `--widened` replace leaves no `flips` and no `rejected`; the flake gotcha with a trigger added is listed at session start and shown before `python3 -m pytest -q`, not before `PYTHONHASHSEED=0 pytest …` or `make test`.
+- Different from the agreed design, and the possible impact:
+  - Content staleness is gone ("a content trigger that matches zero files means the rule's domain has gone", design notes). A domain-marker pattern whose code is all gone (`class \w+ : Node` with no Node class left) is no longer flagged; the rule just doesn't fire until such code exists again. Session start reads fewer files.
+  - A new CLI flag. Whether Claude picks `--widened` over a plain `replace` is a judgement it makes from the sweep and skill text, untested with Sonnet; a wrong `--widened` on a real change of mind would hide a flip.
+  - `[stale]` in a settings file is ignored silently, also if someone sets a value there.
+- Left as follow-ups (in the write-up): redundant capture rounds; remind rules on Edit/Bash arrive with the result; silent quirks start no sweep; a refused edit the person asked for counts as a break; whole commands as `failed_runs.json` keys.
+- Version 0.14.0 (a new CLI flag and a retired setting), on the branch; not merged.

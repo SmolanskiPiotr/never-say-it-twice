@@ -404,3 +404,11 @@ def test_committed_only_narrows_paths() -> None:
 def test_committed_only_must_be_a_flag_on_paths(scope: dict[str, Any], field: str) -> None:
     _, problems = parse(Kind.CONVENTION, base(scope=scope))
     assert any(e.startswith(f"{field}:") for e in errors(problems)), errors(problems)
+
+
+def test_a_retired_setting_is_skipped_quietly_and_an_unknown_one_is_not() -> None:
+    # [stale] max_files_scanned did nothing after 0.14.0, but older `mem init` files list it
+    _, problems = settings_module.load({"stale": {"max_files_scanned": 10}})
+    assert problems == []
+    _, problems = settings_module.load({"stail": {}})
+    assert [p.message for p in problems] == ["unknown setting"]

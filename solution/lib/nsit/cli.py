@@ -64,6 +64,11 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         help="a rule this one now covers: removed, its history kept here, and no flip counted",
     )
+    replace.add_argument(
+        "--widened",
+        action="store_true",
+        help="the new text still says all the old one did, and more: no flip counted",
+    )
     _gate_options(replace)
 
     sub.add_parser("status", help="counts per kind and problems (the default)")

@@ -8,7 +8,8 @@ goes up by one. The list isn't a chain:
 So the list grows with the number of distinct alternatives, never with the number of changes,
 and a high `flips` count shows a contested topic.
 
-A merge (`mem replace --merged-from`) is not a change of mind: see `merged`.
+A merge (`mem replace --merged-from`) or a widening (`--widened`: the new text still says all the
+old one did, and more) is not a change of mind: see `merged`.
 """
 
 from __future__ import annotations
@@ -39,7 +40,8 @@ def superseded(old: Entry, new: Entry) -> Entry:
 
 
 def merged(old: Entry, new: Entry, absorbed: Iterable[Entry]) -> Entry:
-    """`new` as it should be stored when it replaces `old` by taking in the `absorbed` rules.
+    """`new` as it should be stored when it replaces `old` by taking in the `absorbed` rules
+    (none, for a widening).
 
     A merge widens the rule; it doesn't reverse it. So the old text is not a rejected position
     and `flips` doesn't go up. What each absorbed rule had set aside still holds, so its

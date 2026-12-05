@@ -245,3 +245,26 @@ def test_mem_replace_refuses_a_merge_from_an_unknown_or_the_same_rule(repo: Path
         assert code == cli.EXIT_REFUSED
         assert says in err
     assert stored(repo)["text"] == SPACES
+
+
+def test_mem_replace_widened_counts_no_flip_and_rejects_nothing(repo: Path) -> None:
+    # python-loop-1.md, Bug 3: adding a second cause to a rule isn't a change of mind
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wider = "Indent with four spaces, and wrap at 120."
+    code, _, err = mem(repo, "replace", "--widened", stdin=RULE.format(text=wider, why="A, B."))
+    assert code == 0, err
+    entry = stored(repo)
+    assert entry["text"] == wider
+    assert "flips" not in entry
+    assert "rejected" not in entry
+
+
+def test_mem_replace_widened_keeps_earlier_history(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    mem(repo, "replace", stdin=RULE.format(text=TABS, why="B."))  # a real flip
+    wider = "Indent with tabs, and wrap at 120."
+    code, _, err = mem(repo, "replace", "--widened", stdin=RULE.format(text=wider, why="B, C."))
+    assert code == 0, err
+    entry = stored(repo)
+    assert entry["flips"] == 1
+    assert [r["text"] for r in entry["rejected"]] == [SPACES]
