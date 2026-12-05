@@ -13,6 +13,7 @@ from typing import Any, Iterable, Mapping, Sequence
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Problem
 from nsit.core.secrets import Finding
+from nsit.core.suspicions import Suspicion
 
 PREFIX = "never-say-it-twice"
 NOTHING_WRITTEN = "Nothing was written."
@@ -328,9 +329,13 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
     for r in records:
         code = r.get("exit_code")
         text += f"- `{r.get('command')}`" + (f" (exit {code})" if code is not None else "")
+        if r.get("printed_code"):
+            text += " (the shell said it succeeded, but the command printed this exit code)"
         output = list(r.get("output") or [])[-output_lines:]
         if output:
             text += ", ending: " + " / ".join(output)
+        if r.get("rerun_passed"):
+            text += "\n  it then passed when run again unchanged, with no file edited in between"
         text += "\n  then these ran successfully: " + ", ".join(f"`{c}`" for c in r["after"])
         text += "\n"
     return text + (
@@ -645,3 +650,103 @@ def doctor_settings() -> str:
 
 def doctor_fix_settings() -> str:
     return "show the person and fix the values with their yes."
+
+
+# --- suspicions (core/suspicions.py) ---------------------------------------------------------
+
+
+def suspicion_noted(s: Suspicion, raise_at: int) -> str:
+    seen = "new" if s.flakes == 1 else f"seen {s.flakes} times in {s.runs} runs"
+    return (
+        f"{PREFIX}: suspicion {s.id} noted ({seen}; score {s.score} of {raise_at} before the "
+        "person is asked). Nothing else to do now; don't mention it unless they ask.\n"
+    )
+
+
+def suspicion_settled(entry_id: str, *, dropped: bool) -> str:
+    if dropped:
+        return f"{PREFIX}: suspicion {entry_id} removed from the ledger.\n"
+    return (
+        f"{PREFIX}: suspicion {entry_id} dismissed: back to its starting score, and it has to "
+        "climb twice as high before the person is asked again.\n"
+    )
+
+
+def suspicion_not_found(entry_id: str) -> str:
+    return f"{PREFIX}: no suspicion {entry_id} in the ledger; `mem suspicions` lists them.\n"
+
+
+def suspicion_secret() -> str:
+    return (
+        f"{PREFIX}: refused: a field looks like it may hold a secret, and nobody reviews "
+        "suspicion lines. Describe the failure without the value.\n"
+    )
+
+
+def suspicions_no_state() -> str:
+    return f"{PREFIX}: no local state folder for this repo, so there is no ledger here.\n"
+
+
+def suspicions_unreadable(path: str, reason: str) -> str:
+    return (
+        f"{PREFIX}: the suspicions ledger {path} can't be read: {reason}. Nothing in it is used "
+        "and nothing is added. Tell the person; they can look at it, fix it, or delete it to "
+        "start over (it only holds suspicions, no rules).\n"
+    )
+
+
+def suspicions_list(ledger: Sequence[Suspicion], raise_at: int) -> str:
+    if not ledger:
+        return f"{PREFIX}: no suspicions being watched.\n"
+    text = f"{PREFIX}: suspicions being watched (asked about at score {raise_at}):\n"
+    for s in sorted(ledger, key=lambda one: -one.score):
+        where = f" (commands matching `{s.command_regex}`)" if s.command_regex else ""
+        note = ", dismissed once" if s.dismissed else ""
+        text += (
+            f"- [{s.id}] score {s.score}: {s.text}{where}. Seen {s.flakes} times in {s.runs} "
+            f"runs, last {s.last_flake_utc}{note}.\n"
+        )
+    return text
+
+
+def suspicions_count(count: int) -> str:
+    if not count:
+        return ""
+    return f"{count} suspicion(s) being watched on this machine: `mem suspicions` lists them.\n"
+
+
+def suspicion_sweep(ledger: Sequence[Suspicion], raise_at: int) -> str:
+    """Stop, next to the failure sweep: a failure may be intermittent."""
+    text = (
+        f"{PREFIX}: a failure above passed when simply run again, or matches a suspicion. If "
+        "you think its cause is something in this environment that fails only some of the "
+        "time (a race, a cold cache, a flaky service) and you haven't confirmed it, it is a "
+        "suspicion, not a gotcha: note it in the local ledger with "
+        "`mem suspect`, without asking the person: an id and one sentence for the cause, and "
+        "a `command_regex` for the commands that run into it, if any. Reuse an id below if "
+        "it's the same thing; that counts as seen again. If it looks like a one-off, or your "
+        "own mistake, do nothing. Either way, don't mention the ledger unless asked. The "
+        "command (`mem` is on your PATH):\n"
+        'mem suspect <<\'EOF\'\nid = "<lowercase-words>"\ntext = "<the cause, one sentence>"\n'
+        "command_regex = '<optional: the commands that run into it>'\nEOF\n"
+    )
+    if ledger:
+        text += "Being watched now:\n" + "".join(
+            f"- [{s.id}] {s.text} (score {s.score} of {raise_at})\n" for s in ledger
+        )
+    return text
+
+
+def suspicion_raise(s: Suspicion) -> str:
+    """Stop: one suspicion over its threshold, for the person (at most once per session)."""
+    where = f" (commands matching `{s.command_regex}`)" if s.command_regex else ""
+    return (
+        f"{PREFIX}: the intermittent failure [{s.id}] keeps coming back: {s.text}{where}. Seen "
+        f"{s.flakes} times in {s.runs} runs, last {s.last_flake_utc}. Ask the person, in one "
+        "short question, whether to look into it now. Yes: investigate; if you confirm the "
+        "cause, or that it keeps failing, propose a gotcha with the mem skill, then run "
+        f"`mem suspect --drop {s.id}`. If you find nothing to keep, tell them what you "
+        f"found and run `mem suspect --dismiss {s.id}`. No: run `mem suspect --dismiss "
+        f"{s.id}`; either way it stays quiet much longer. Don't investigate before they "
+        "answer.\n"
+    )

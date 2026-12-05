@@ -5,7 +5,9 @@ It asks Claude, before finishing, about what this turn left that may be worth ke
 - commands that failed, with what ran successfully after them (see failures.py). Only failures
   with something after them are asked about: without a fix there is nothing to learn yet;
 - at the `long_turns` and `all_turns` sweep levels, a turn without such failures gets one narrow
-  question: did Claude confirm a lasting cause in the environment this turn (see turns.py)?
+  question: did Claude confirm a lasting cause in the environment this turn (see turns.py);
+- the suspicions ledger: its index when a failure may be intermittent, and at most once per
+  session a suspicion over its threshold, for Claude to ask the person about (see suspects.py).
 Both are taken from the session file, so each is asked about once. `stop_hook_active` (Claude
 Code's own loop guard) makes sure the turn is blocked at most once.
 """
@@ -15,7 +17,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from nsit.core import texts
-from nsit.hooks import turns
+from nsit.hooks import suspects, turns
 from nsit.io import session
 
 if TYPE_CHECKING:
@@ -28,17 +30,25 @@ def handle(ctx: HookContext) -> dict[str, Any]:
         return {}
     calls = turns.taken(ctx)  # taken every Stop, so a count never runs on into the next turn
     if ctx.payload.get("stop_hook_active"):
-        return {}
+        # Claude is finishing what an earlier block asked; a sighting it just recorded may have
+        # taken a suspicion over its threshold. At most one raise per session ends any loop.
+        raised = suspects.raise_due(ctx)
+        return {"decision": "block", "reason": raised} if raised else {}
     words = current.take(session.CAPTURE)
     records = current.take(session.FAILURES)
     learnable = [r for r in records or [] if isinstance(r, dict) and r.get("after")]
     parts = []
     if words:
         parts.append(texts.capture_sweep(words))
+    about_suspicions, raised = suspects.at_stop(ctx, learnable)
     if learnable:
         parts.append(texts.failure_sweep(learnable, ctx.settings.failures.sweep_output_lines))
+        if about_suspicions:
+            parts.append(about_suspicions)
     elif turns.wants_gotcha_question(ctx.settings.gotchas, calls):
         parts.append(texts.gotcha_sweep())
+    if raised:
+        parts.append(raised)
     if not parts:
         return {}
     return {"decision": "block", "reason": "\n\n".join(parts)}

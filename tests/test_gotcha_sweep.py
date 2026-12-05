@@ -127,3 +127,4 @@ def test_the_question_is_narrow_not_a_search(repo: Path) -> None:
 def test_the_settings_file_and_claude_md_say_it() -> None:
     assert '# sweep = "failures"  # one of: failures, long_turns, all_turns' in settings_template()
     assert "When you confirm a gotcha" in CLAUDE_MD_BODY
+    assert "not followed by `; echo $?`" in CLAUDE_MD_BODY  # hides a failure, like a pipe

@@ -136,3 +136,53 @@ Template:
 - The icon: the person asked me to ask Codex, if I could reach it. Codex CLI 0.174 ships with the ChatGPT app (`/usr/lib/chatgpt/resources/codex`). I ran `codex exec` in an empty scratch folder with a generic description of the plugin, and nothing about the person or the repo. It wrote `icon.svg`: a rule sheet, an arrow looping back (the repeated mistake), and a check that stops it. It used 5 colours, not the 4 asked for. `solution/icon.svg` is the source, and `solution/icon.png` (512 px, rendered with ImageMagick) is what `icon` points to. Per the docs, Claude Code doesn't read `icon`; only Anthropic's plugin directory does.
 - Why its own step branch, stacked on gotchas/02: it's unrelated to gotchas but small, and it merges to `main` with them.
 - Rules checked: "plain code": the SVG is readable text and the PNG is an image asset, not code. `claude plugin validate solution` passes.
+
+## suspicions (feature) and suspicions/01-no-pipes — 2026-12-05 11:45 UTC
+- Planned: the ledger as gotchas/03–04. Done instead as its own feature, `suspicions`, after gotchas was merged (the person: build it today, "Then we are wrapping up the gotchas and the ledger"). The steps are as planned: 01 no-pipes line (the person chose "1+3": a line asking Claude not to pipe builds and tests, and the ledger ignoring pipelines), 02 ledger, 03 hooks.
+- 01 done as planned: a paragraph in the skill's "Learning from a failure", and a sentence in the CLAUDE.md managed block (the one place Claude always sees).
+- Headless try (haiku, fresh fixture, "Build the app with dotnet build and run the tests"): **the nudge didn't work.** Claude's first command was `dotnet build 2>&1 | tail -n 40`, with the line in CLAUDE.md. Nothing failed as far as the hooks could see, and nothing was learned.
+- Possible impact: piped failures are still invisible at the default level. A stronger option for the person to decide: PreToolUse tells Claude at the moment a command pipes into `tail`/`head` (a context note, not a refusal) that the pipe hides the exit code. It's a syntactic check on the command, so it doesn't depend on the language.
+
+## suspicions/02-ledger — 2026-12-05 12:40 UTC
+- Planned: pure scoring, the locked JSON ledger, `[suspicions]` settings, `mem suspect` (`--dismiss`, `--drop`), `mem suspicions`, the count in `mem status`. DoD: 1-in-4 climbs, 1-in-10 fades, the cap drops the lowest, secrets refused, dismiss resets, a damaged ledger is reported and never half-read.
+- Done as planned, plus:
+  - **`raise_at` defaults to 10, not 15.** The 1-in-4 test showed 15 needs about 8 sightings, and each sighting is a Stop where Claude judged the failure. At 10 it's about the 4th sighting; 1-in-10 still fades. Two sightings close together reach 10 at once, which seems right: the same thing failing twice with little in between is real.
+  - The cap setting is called `kept`, not `max`, to avoid shadowing a builtin.
+  - `questions = "on" | "off"` replaces the planned `raise` (also a keyword).
+  - The ledger stores no error excerpt: Claude's sentence describes the failure, and one less field can't leak.
+  - A damaged ledger is refused by every command and never rewritten; `mem status` shows it.
+- Rules checked: "no secrets kept": every field is scanned and any finding, hard or soft, refuses the write (nobody reviews these lines); the value is never repeated. "No silent behaviour": `mem status` counts the ledger and `mem suspicions` lists it. Local state only.
+
+## suspicions/03-hooks — 2026-12-05 13:40 UTC
+- Planned: rerun-passed marking, clean runs counting down (no pipelines), session decay, the sweep's suspicion option, at most one raise per session. DoD: contract tests, plus a scenario with a flaky step ending in a raised suspicion and a gotcha proposal.
+- Done as planned: `hooks/suspects.py`. An identical rerun is a sighting, not a clean run. An edit in between marks the failure as fixed, not flaky. A damaged ledger is told to the person at SessionStart and otherwise left alone. The raise is checked on every Stop, also without a failure. The skill gained "Intermittent failures (suspicions)", with an example the tests run. README and architecture are updated. Contract tests pass on 3.15 and 3.8.
+- Also widened the CLAUDE.md and skill line: "not piped into `tail` or `head` and not followed by `; echo $?`".
+- **The DoD scenario is not met, and found a blocker:**
+  1. First try: the race was in a readable repo script, so Claude diagnosed it at once and later fixed it. That's right, but it's a bug, not a suspicion. My scenario was wrong.
+  2. Second try: a random race in a file synced by the platform team, four sessions. The build failed in session 2 (three times out of three); Claude found the race and called it intermittent, but **no hook saw a failure**. Every build ran as `./build.sh; echo "BUILD EXIT: $?"` or `./build.sh 2>&1 | tail -40; echo … ${PIPESTATUS[0]}`, which exit 0. The ledger stayed empty, and Claude didn't run `mem suspect` on its own either.
+  3. Across all of today's headless runs (haiku), **66 of 89 build/test commands hid their exit code** that way, with the CLAUDE.md line in place.
+- False positives at the default level, with this step: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger.
+- Possible impact: failure learning (feature 3) and the ledger only see failures the shell reports, and with haiku that's about a quarter of builds and tests. The person decides how to see the rest before this feature merges.
+
+## R&D: commands that hide their exit code — 2026-12-05 15:00 UTC
+- Not planned: the person asked for R&D instead of guessing ("let's just test… note the results and if the cost is worth the payoff").
+- Done: an offline analysis of today's transcripts, then a 60-run headless matrix (3 scenarios × 5 modes × 4 runs, haiku) with a prototype on `rnd/masked-exit-codes` (not for merge). Write-up: [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md).
+- Result: reading a printed non-zero exit code raises the failures the hooks see from about 25% to about 60%, with no false proposals. A note at PreToolUse made no difference. Refusing saw everything, but cost about +50% turns, and a third of its refusals were ordinary exploration.
+- Possible impact: none yet; the person decides what to build.
+
+## suspicions/04-read-exit-codes — 2026-12-05 16:30 UTC
+- Planned (after the R&D, the person: "Yes, build read"): a command that echoes its own non-zero exit code is a failure, whatever the shell said.
+- Done, plus what the headless runs turned up:
+  - **Guard:** codes are read only from commands that echo `$?` or `PIPESTATUS`, so `Status: 404` from a tool never reads as a failure.
+  - **"The same command" ignores the wrappers** (`2>&1`, `| tail …`, `; echo … $?`). Claude reran `./build.sh 2>&1; echo "EXIT: $?"` as plain `./build.sh`, and the two didn't match, so "passed when run again" was never marked.
+  - **A suspicion matches each part of a compound command.** `^\./build\.sh` missed `ls -la && ./build.sh; echo …`, so the sweep never showed the ledger, and Claude called a repeat sighting a one-off.
+  - **The raise is checked again on the Stop right after Claude records a sighting** (still at most once per session). Before, a suspicion that reached the threshold in a turn was raised a session later, after clean runs had pulled it back under.
+  - **The sweep text gives the exact `mem suspect` heredoc.** In one run Claude spent six calls finding `mem` and guessing field names.
+  - **The raise text says to dismiss after a "yes" that finds nothing,** so the person isn't asked again next session.
+  - The sweep says an unconfirmed intermittent cause "is a suspicion, not a gotcha". In one run Claude proposed a gotcha while saying itself the cause wasn't confirmed.
+- **Headless, end to end** (haiku, a closed-source "platform" binary that fails about 1 run in 2 with a vague lock error, one repo across 10 sessions, state kept):
+  - With 03 alone: the failure was hidden by `; echo $?`, and nothing reached the ledger in 4 sessions.
+  - With reading and the fixes above: session 4 noted the suspicion ("the cause isn't confirmed, so I'll log it as a suspicion instead of proposing a rule"); session 5 recognised it and reused the id. Then the two misses above, fixed. Session 10 recorded the third sighting (score 11), was raised at once, and Claude asked one question: "Should I look into the intermittent `build-stamp-version-lock` failure now, or leave it for later?" On "Yes, look into it" it measured 36 of 60 failures and ruled out other processes, couldn't confirm the cause, and proposed nothing. That case led to the dismiss-after-nothing line.
+  - In an earlier run of the visible race (flaky3), reading caught `./build.sh 2>&1 | tail -40; echo "BUILD EXIT: ${PIPESTATUS[0]}"`, and Claude proposed a good gotcha with the cause confirmed.
+  - False positives at the default level: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger. A printed exit code from Claude's own diagnostics (`lsof …; echo "exit $?"`) did trigger the sweep once; Claude dismissed it as its own probing.
+- Possible impact: printed codes from Claude's own diagnostic commands cost an occasional extra sweep round.

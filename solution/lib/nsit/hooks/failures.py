@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from nsit.core import failures, texts
 from nsit.core.secrets import Scanner
+from nsit.hooks import suspects
 from nsit.hooks.capture import MEM_COMMAND
 from nsit.io import clock, session
 
@@ -45,11 +46,24 @@ def post_tool_use(ctx: HookContext) -> dict[str, Any]:
     current = ctx.session
     if command is None or current is None or MEM_COMMAND.search(command):
         return {}
-    if not current.load().get(session.FAILURES):
+    if _printed_failure(ctx, command):
+        return {}  # it failed after all: recorded, and not counted as a clean run
+    records = current.load().get(session.FAILURES) or []
+    suspects.after_success(ctx, command, records)
+    if not records:
         return {}  # nothing failed: skip the locked write
     recorder, prompt_id = _recorder(ctx), _prompt_id(ctx)
     current.change(session.FAILURES, lambda old: recorder.followed(old or [], prompt_id, command))
     return {}
+
+
+def after_edit(ctx: HookContext) -> None:
+    """A file was changed: this turn's failures can't be called intermittent by a rerun alone."""
+    current = ctx.session
+    if current is None or not current.load().get(session.FAILURES):
+        return
+    prompt_id = _prompt_id(ctx)
+    current.change(session.FAILURES, lambda old: failures.Recorder.edited(old or [], prompt_id))
 
 
 def pre_compact(ctx: HookContext) -> dict[str, Any]:
@@ -76,3 +90,19 @@ def _prompt_id(ctx: HookContext) -> str | None:
 
 def _recorder(ctx: HookContext) -> failures.Recorder:
     return failures.Recorder(Scanner(ctx.settings.secrets.extra_patterns), ctx.settings.failures)
+
+
+def _printed_failure(ctx: HookContext, command: str) -> bool:
+    """A command the shell called a success but that printed a non-zero exit code itself
+    (`; echo "EXIT: $?"`, or a pipe with `${PIPESTATUS[0]}`): recorded as the failure it was."""
+    response = ctx.payload.get("tool_response")
+    stdout = response.get("stdout") if isinstance(response, dict) else None
+    current = ctx.session
+    if not isinstance(stdout, str) or current is None:
+        return False
+    recorder = _recorder(ctx)
+    new = recorder.printed(command, stdout, _prompt_id(ctx), clock.now_utc())
+    if new is None:
+        return failures.printed_exit_code(stdout, command) is not None  # failed; held a secret
+    current.change(session.FAILURES, lambda old: recorder.added(old or [], new))
+    return True

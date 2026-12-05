@@ -41,6 +41,7 @@ def post_tool_use(ctx: HookContext) -> dict[str, Any]:
     turns.count_call(ctx)
     if ctx.payload.get("tool_name") == "Bash":
         return failures.post_tool_use(ctx)
+    failures.after_edit(ctx)
     return checks.after_edit(ctx)
 
 

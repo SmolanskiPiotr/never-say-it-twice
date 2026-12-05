@@ -21,7 +21,7 @@ from nsit.core import expiry, texts
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Severity
 from nsit.core.select import digest, in_digest
-from nsit.hooks import common
+from nsit.hooks import common, suspects
 from nsit.io import clock, expiry_facts, session, trust
 from nsit.io.store import MEMORY_DIR
 from nsit.trust_command import command_for
@@ -105,4 +105,7 @@ def _messages(ctx: HookContext, loaded: common.Loaded, entries: list[Entry]) -> 
         if failures:
             messages.append(texts.failures_since_last_time(len(failures), ctx.state_dir))
         session.remove_old(ctx.state_dir, ctx.settings.state.session_retention_days, time.time())
+        ledger_problem = suspects.at_session_start(ctx)
+        if ledger_problem:
+            messages.append(ledger_problem)
     return messages
