@@ -20,7 +20,7 @@ from nsit.core import expiry, history, texts, tomlread
 from nsit.core import settings as settings_module
 from nsit.core.model import Entry, ExpiryKind, Kind
 from nsit.core.problems import Problem, Severity
-from nsit.core.secrets import Scanner, hard, soft
+from nsit.core.secrets import hard, scanner, soft
 from nsit.core.settings import Settings
 from nsit.core.similar import similar
 from nsit.core.validate import parse_entry
@@ -311,7 +311,7 @@ def _stamped_position(position: object, raw: dict[str, Any], now_utc: dt.datetim
 def _passes_secret_gate(
     raw: dict[str, Any], settings: Settings, reviewed: str | None, io: Streams
 ) -> bool:
-    findings = Scanner(settings.secrets.extra_patterns).scan(raw)
+    findings = scanner(settings.secrets.extra_patterns).scan(raw)
     if hard(findings):
         io.err.write(texts.secret_hard(hard(findings)))
         return False

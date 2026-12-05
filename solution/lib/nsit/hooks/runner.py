@@ -31,7 +31,7 @@ from typing import Any, Iterator, Mapping
 
 from nsit.commands import EXIT_OK, Streams, load_settings
 from nsit.core import texts
-from nsit.core.secrets import Scanner
+from nsit.core.secrets import scanner
 from nsit.core.settings import Settings
 from nsit.hooks import events, failures
 from nsit.io import clock, git, session, state
@@ -133,7 +133,8 @@ def _failed(event: str, exc: BaseException, ctx: HookContext | None) -> dict[str
     """Log the failure, and tell the person once per kind of failure per session."""
     kind = "deadline" if isinstance(exc, DeadlineExceeded) else type(exc).__name__
     message = str(exc).replace("\n", " ")
-    if Scanner().scan_text(message, "message"):  # never log what might be a secret
+    extra = ctx.settings.secrets.extra_patterns if ctx is not None else ()
+    if scanner(extra).may_hold_secret(message):  # never log what might be a secret
         message = "(withheld: it may hold a secret)"
     current = ctx.session if ctx is not None else None
     if current is None:

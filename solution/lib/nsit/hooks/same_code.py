@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 from nsit.core import suspicions
 from nsit.core.failures import bare
-from nsit.core.secrets import Scanner
+from nsit.core.secrets import scanner
 from nsit.hooks import common
 from nsit.io import clock, git
 from nsit.io import failed_runs as runs_file
@@ -40,9 +40,7 @@ def failed(ctx: HookContext, command: str) -> None:
     command that may hold a secret is never stored: nobody reviews these lines."""
     _take_before(ctx)  # the code it failed on is the code after it ran
     folder = _folder(ctx)
-    if folder is not None and Scanner(ctx.settings.secrets.extra_patterns).scan_text(
-        command, "command"
-    ):
+    if folder is not None and scanner(ctx.settings.secrets.extra_patterns).may_hold_secret(command):
         return
     fingerprint = _fingerprint(ctx) if folder else None
     if folder is None or fingerprint is None:

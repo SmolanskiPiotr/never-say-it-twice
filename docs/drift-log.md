@@ -507,3 +507,18 @@ Template:
   - Not done: a merge that is also a change of mind (no trial needed one), and trimming the rest of the skill (the cap stops it growing; cutting it down is a separate job).
 - Tests: 860 pass, also on Python 3.8 (`scripts/dev-check`). Not tried in a real Claude session yet.
 - Version 0.15.7, on the branch; not merged.
+
+## consolidate/03-secret-gate (consolidation, step 3: one secret gate for local state) — 2026-12-06
+- Not in the plan: step 3 of [consolidation-review.md](consolidation-review.md), asked for by the person.
+- **What I found first:** every writer of free text to local state already scanned it, so nothing was leaking. Section 3 of the review was right about the code's shape, but its "bolted on" read as more risk than there was. The real gaps were these:
+  - the rule "any finding, either tier, drops the text" was written out at 7 places;
+  - each place built its own `Scanner`, and the error log's ignored the person's `extra_patterns`;
+  - no test would catch a new state writer that forgot the scan.
+- **Done:**
+  - `secrets.scanner(extra_patterns)` builds each scanner once per process and is used everywhere.
+  - `Scanner.may_hold_secret(value)` is the single rule for text no Claude reviews. Local state, the error log and `mem suspect` use it.
+  - The error log now honours the extra patterns.
+  - New `tests/test_state_secrets.py` runs every hook event and `mem suspect` on commands, output and a prompt holding a hard secret and a soft one, then reads back every file in the state folder. It fails if the gate is switched off, or if it lets soft findings through (both checked by patching it).
+- **Different from the review, and the possible impact:** the review proposed moving the gate into the io writers. I didn't: the writers don't know which unit to drop (a whole command, or one output line), and a file-level scan would trip on Claude Code's own ids (`toolu_…` reads as a random token). The end-to-end test gives the protection the review asked for, that the next state key can't forget the gate, without that. Impact: a writer that bypasses every hook path the test drives would still need its own case in the test.
+- Tests: 861 pass, also on Python 3.8 (`scripts/dev-check`). `./check` has no FAIL.
+- Version 0.15.8, on the branch; not merged.

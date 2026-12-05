@@ -19,7 +19,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 from nsit.core import match, shell, texts
-from nsit.core.secrets import Scanner
+from nsit.core.secrets import scanner
 from nsit.io import session
 
 if TYPE_CHECKING:
@@ -75,8 +75,8 @@ def _note_written_commands(ctx: HookContext, prompt: str) -> None:
     current = ctx.session
     if current is None:
         return
-    scanner = Scanner(ctx.settings.secrets.extra_patterns)
-    prints = match.written_commands(prompt, lambda command: not scanner.scan_text(command, ""))
+    gate = scanner(ctx.settings.secrets.extra_patterns)
+    prints = match.written_commands(prompt, lambda command: not gate.may_hold_secret(command))
     if prints:
         current.put(session.WRITTEN, prints)
     elif current.load().get(session.WRITTEN):

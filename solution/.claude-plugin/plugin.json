@@ -1,6 +1,6 @@
 {
   "name": "never-say-it-twice",
-  "version": "0.15.7",
+  "version": "0.15.8",
   "description": "A project memory for Claude: keeps agreed rules with why, who and where they apply, brings each back when it matters, ends rules that stop applying, and blocks ones that keep being broken.",
   "author": {
     "name": "Piotr Smolański"

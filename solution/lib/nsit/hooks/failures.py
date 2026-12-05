@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from nsit.core import failures, texts
-from nsit.core.secrets import Scanner
+from nsit.core.secrets import scanner
 from nsit.hooks import same_code, suspects
 from nsit.hooks.capture import runs_mem
 from nsit.io import clock, session
@@ -101,7 +101,7 @@ def _prompt_id(ctx: HookContext) -> str | None:
 
 
 def _recorder(ctx: HookContext) -> failures.Recorder:
-    return failures.Recorder(Scanner(ctx.settings.secrets.extra_patterns), ctx.settings.failures)
+    return failures.Recorder(scanner(ctx.settings.secrets.extra_patterns), ctx.settings.failures)
 
 
 def _printed_failure(ctx: HookContext, command: str) -> bool:

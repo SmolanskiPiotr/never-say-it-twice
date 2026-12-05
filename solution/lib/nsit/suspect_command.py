@@ -24,7 +24,7 @@ from nsit.commands import (
     state_dir_of,
 )
 from nsit.core import suspicions, texts
-from nsit.core.secrets import Scanner
+from nsit.core.secrets import scanner
 from nsit.core.suspicions import Suspicion
 from nsit.core.validate import ID_PATTERN
 from nsit.io import clock
@@ -100,7 +100,7 @@ def _read(ctx: Context, io: Streams) -> tuple[dict[str, str] | None, int]:
             texts.bad_input("give id and text, and optionally command_regex; nothing else")
         )
         return None, EXIT_USAGE
-    if Scanner(ctx.settings.secrets.extra_patterns).scan(raw):
+    if scanner(ctx.settings.secrets.extra_patterns).may_hold_secret(raw):
         io.err.write(texts.suspicion_secret())
         return None, EXIT_REFUSED
     problems = _problems(raw, ctx)
