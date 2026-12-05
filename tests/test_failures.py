@@ -250,6 +250,8 @@ def test_a_failure_with_what_worked_after_it_is_swept_once(repo: Path, tmp_path:
     assert "then these ran successfully: `./build.sh`" in reason
     assert 'source = "failure"' in reason
     assert "command_regex" in reason
+    assert "will still be there next time" in reason  # the gotcha test: a lasting cause
+    assert "passed when simply run again may still have a lasting cause" in reason
     assert stop(repo) == {}  # taken: asked about once
     assert records(tmp_path) == []
 

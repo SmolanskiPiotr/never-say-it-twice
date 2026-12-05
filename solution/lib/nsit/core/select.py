@@ -22,7 +22,8 @@ CHARS_PER_TOKEN = 4
 HEADER = (
     "never-say-it-twice: this project's memory (.memory/). These rules were agreed with the "
     "team; each says why. More rules come up by themselves when you touch the files or "
-    "commands they are about.\n"
+    "commands they are about. When you work out a gotcha (a quirk here that will bite "
+    "again), propose it with the mem skill.\n"
 )
 PRINCIPLES = "\nPrinciples (always apply):\n"
 INDEX = (

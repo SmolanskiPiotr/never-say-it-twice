@@ -101,3 +101,14 @@ Template:
 - Why: the final scenario showed a piped build hiding its failure, and talking it through showed a deeper gap: failure learning only saw non-zero exits, but gotchas are found by meaning and some only bite sometimes. The person agreed the design step by step.
 - Possible impact: less buffer before the 9 Dec deadline. `01` (wording) is worth merging alone if `02`/`03` run late. The ledger is new local state, so it needs the secret scan and the fail-loud handling like the rest.
 - Rules checked: "serves one of the six jobs": learn from what went wrong. "No secrets kept": ledger texts go through the scanner, any finding drops them. "No background processes": everything happens in the existing hooks and `mem` calls. "No silent behaviour": the ledger is visible in `mem status` and `mem suspicions`; only asking is held back, on purpose.
+
+## gotchas/01-definition — 2026-12-05 09:30 UTC
+- Planned: the person's gotcha definition in the `mem` skill, the session-start header and the Stop failure sweep. DoD: tests assert it; one headless try where Claude proposes a gotcha found without a failing command.
+- Done as planned, plus: the skill's description (the one text Claude always sees, even with an empty memory) now says to use it when Claude works out a gotcha itself; the header sentence is short (a quirk here that will bite again) to keep the session-start budget.
+- Headless tries (haiku, fixture copies with a planted quirk):
+  1. `Directory.Build.props` overriding `DefineConstants`: not a quirk at all (the SDK adds `DEBUG` back after props); Claude showed that correctly. My scenario was wrong.
+  2. A target that drops `DEBUG` right before compile, in a repo file: Claude found it and offered a fix, no gotcha. Fair by the new wording: a bug you can fix in the code isn't a gotcha.
+  3. The same target in a file "synced from the platform team; local edits are overwritten", task: add debug-only logging and check it. Claude hit it, worked round it in the csproj, and proposed a gotcha: path scope, no command trigger ("the bite happens in the code, not in one command"), the cause in `why`. It also judged its own failed diagnostic grep not a lasting cause.
+- DoD partly met: the gotcha itself had no failing command, but Claude proposed it only when the Stop failure sweep fired, set off by an unrelated failure. Neither the skill description nor the header made it propose on its own mid-turn (with an empty memory, the header isn't shown at all). Without any failure in the turn, try 3 would likely have ended with the gotcha only in the summary.
+- Possible impact: gotchas found purely by understanding depend on a failure happening to wake the sweep. A sweep question for turns with no failure would close that, at a cost on every turn; it belongs with gotchas/03 (the sweep changes) and needs the person's call.
+- Rules checked: "no silent behaviour": unchanged, wording only. "No secrets kept": nothing new stored.

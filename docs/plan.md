@@ -108,10 +108,21 @@ Added 2026-12-05 after the final scenario run, where `dotnet build 2>&1 | tail` 
 | Step | What | DoD |
 |---|---|---|
 | `gotchas/01-definition` | The definition above in the `mem` skill (with the two examples and the "lasting cause" test), the session-start index line and the Stop failure sweep text; `design-notes.md` section 7 | skill and sweep-text tests assert the definition; one headless try where Claude proposes a gotcha found without a failing command |
-| `gotchas/02-ledger` | `core/suspicions.py` (pure scoring: add, flake, clean run, session decay, cap, raise, dismiss), `io/suspicions.py` (locked JSON in the state folder), `[suspicions]` settings (`flake_weight`, `raise_at`, `max`, `raise`), `mem suspect` (TOML on stdin; again by id adds k; `--dismiss`, `--drop`), `mem suspicions`, the count in `mem status` | unit tests: a fixed 1-in-4 sequence climbs to `raise_at`, a 1-in-10 one reaches 0; the cap drops the lowest; a secret is refused; dismiss resets; a damaged ledger is reported, never half-read |
-| `gotchas/03-hooks` | PostToolUse: a failure followed by the identical command passing with no Edit/Write in between is marked `rerun_passed`; a clean, non-pipeline run matching a suspicion's regex counts down. SessionStart: regex-less suspicions lose 1. Stop: the sweep shows `rerun_passed` failures with the ledger index and offers "a suspicion" next to "a gotcha or tooling" and "nothing"; it raises at most one suspicion at `raise_at` per session | contract tests for each; a scenario on the fixture with a seeded flaky step (fails on every 4th run, by a counter file) that ends in a raised suspicion and a gotcha proposal |
+| `gotchas/02-sweep-levels` | A `[gotchas] sweep` setting, how hard Stop looks for gotchas: `failures` (default, today's behaviour: only turns where a command failed), `long_turns` (also turns with at least `long_turn_tool_calls` tool calls; a count, not a file-type rule, so it holds in any language), `all_turns` (every turn that used a tool). Every level asks the same narrow question (see design notes, "Sweep levels"): a cause **confirmed** this turn, with the evidence; "none" is the expected answer. The CLAUDE.md managed block gets one line: propose a gotcha when you confirm one. The README explains each level, what it costs (an extra Claude round on the turns it covers) and who it suits | contract tests per level; the false-positive scenarios below propose nothing at `all_turns`; try 3 of 01 without its stray failure proposes the gotcha at `long_turns` |
+| `gotchas/03-ledger` | `core/suspicions.py` (pure scoring: add, flake, clean run, session decay, cap, raise, dismiss), `io/suspicions.py` (locked JSON in the state folder), `[suspicions]` settings (`flake_weight`, `raise_at`, `max`, `raise`), `mem suspect` (TOML on stdin; again by id adds k; `--dismiss`, `--drop`), `mem suspicions`, the count in `mem status` | unit tests: a fixed 1-in-4 sequence climbs to `raise_at`, a 1-in-10 one reaches 0; the cap drops the lowest; a secret is refused; dismiss resets; a damaged ledger is reported, never half-read |
+| `gotchas/04-ledger-hooks` | PostToolUse: a failure followed by the identical command passing with no Edit/Write in between is marked `rerun_passed`; a clean, non-pipeline run matching a suspicion's regex counts down. SessionStart: regex-less suspicions lose 1. Stop: the sweep shows `rerun_passed` failures with the ledger index and offers "a suspicion" next to "a gotcha or tooling" and "nothing"; it raises at most one suspicion at `raise_at` per session | contract tests for each; a scenario on the fixture with a seeded flaky step (fails on every 4th run, by a counter file) that ends in a raised suspicion and a gotcha proposal |
 
-At merge: version 0.9.0. If time runs short, `01` alone is still worth merging; `02` and `03` go together.
+**Before 03 and 04 are built, decide again** (2026-12-05): the ledger is the biggest addition to the hooks in this feature, and the deadline is close. If it's cut, it moves to "After hand-in" with its design kept.
+
+**Testing for false positives (the person's note, 2026-12-05).** Catching gotchas is half the test; the other half is not inventing them. Every step in this feature that changes when or how Claude is asked also runs headless scenarios where there is **nothing** to keep, and passes only if nothing is proposed and no busy work is done (no extra investigation, no "let me double-check the environment"):
+- an ordinary bug fix: a test fails because of the code, Claude fixes the code;
+- a typo in a command, corrected on the next try;
+- a one-off failure with no lasting cause (a file Claude had not created yet);
+- a long, uneventful turn (a refactor across several files, all green).
+
+The count of proposals across these is recorded in the drift log with each step; the target is zero.
+
+At merge: version 0.9.0. If time runs short, `01` and `02` are worth merging alone; `03` and `04` go together.
 
 ## 9. `handin`
 

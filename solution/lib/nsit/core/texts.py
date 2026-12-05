@@ -334,12 +334,14 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         text += "\n  then these ran successfully: " + ", ".join(f"`{c}`" for c in r["after"])
         text += "\n"
     return text + (
-        "If one of those fixed a failure in a way a later session would need to know (the "
-        "right way to build or test here, a missing step, an environment quirk), propose a "
-        '`tooling` or `gotcha` entry with the mem skill, with `source = "failure"` and a '
-        "`command_regex` trigger matching the failing command, and wait for their yes. A test "
-        "that failed until you fixed the code is ordinary work, not a lesson. If nothing is "
-        "worth keeping, just finish; don't mention this check."
+        "Was a failure caused by something in this environment that will still be there next "
+        "time (the right way to build or test here, a missing step, a quirk that bites every "
+        "time or only sometimes)? If so, propose a `tooling` or `gotcha` entry with the mem "
+        'skill, with `source = "failure"` and a `command_regex` trigger matching the failing '
+        "command, and wait for their yes. A command that passed when simply run again may "
+        "still have a lasting cause; say so if you think it does. A test that failed until you "
+        "fixed the code, a typo or a one-off blip is not a lesson. If nothing is worth "
+        "keeping, just finish; don't mention this check."
     )
 
 
