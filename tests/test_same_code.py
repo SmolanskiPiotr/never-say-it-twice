@@ -52,6 +52,17 @@ def fail(repo: Path, command: str = "make test") -> None:
     hook(repo, "post-tool-use-failure", payload)
 
 
+def run(repo: Path, call: str, command: str = "make test", effect: Path | None = None) -> None:
+    """A Bash call that passes, through PreToolUse and PostToolUse, writing `effect` as it runs."""
+    pre = {"tool_name": "Bash", "tool_use_id": call, "tool_input": {"command": command}}
+    hook(repo, "pre-tool-use", pre)
+    if effect is not None:
+        effect.parent.mkdir(parents=True, exist_ok=True)
+        effect.write_text("written by the command")
+    response = {"stdout": "ok", "stderr": ""}
+    hook(repo, "post-tool-use", {**pre, "tool_response": response})
+
+
 def ok(repo: Path, command: str = "make test", stdout: str = "ok") -> None:
     payload = {
         "tool_name": "Bash",
@@ -74,18 +85,29 @@ def fingerprint(repo: Path) -> str | None:
 # --- the fingerprint -------------------------------------------------------------------------
 
 
-def test_the_fingerprint_follows_the_code_but_not_ignored_files(repo: Path) -> None:
+def test_the_fingerprint_follows_the_code_and_which_ignored_files_exist(repo: Path) -> None:
     start = fingerprint(repo)
     assert start is not None
     assert fingerprint(repo) == start
     (repo / "out").mkdir()
     (repo / "out" / "build.log").write_text("anything")
-    assert fingerprint(repo) == start  # ignored: build output, caches
+    built = fingerprint(repo)
+    assert built != start  # a new ignored folder: a setup step may have made it
+    (repo / "out" / "build.log").write_text("rewritten")
+    (repo / "out" / "more.log").write_text("more")
+    assert fingerprint(repo) == built  # what an ignored folder holds is build output
     (repo / "a.py").write_text("x = 2\n")
     edited = fingerprint(repo)
-    assert edited != start
+    assert edited != built
     (repo / "b.py").write_text("y = 1\n")
-    assert fingerprint(repo) not in (start, edited)  # a new untracked file is a change
+    assert fingerprint(repo) not in (built, edited)  # a new untracked file is a change
+
+
+def test_the_plugins_own_ignored_files_are_not_a_change(repo: Path) -> None:
+    (repo / ".memory" / ".gitignore").write_text(".lock\n")
+    start = fingerprint(repo)
+    (repo / ".memory" / ".lock").write_text("")
+    assert fingerprint(repo) == start
 
 
 def test_no_fingerprint_outside_git(tmp_path: Path) -> None:
@@ -226,3 +248,32 @@ def test_a_command_that_may_hold_a_secret_is_never_stored(repo: Path, tmp_path: 
     assert "no suspicions" in ledger(repo)
     for stored in (tmp_path / "state").rglob("*.json"):
         assert FAKE_GITHUB_TOKEN not in stored.read_text()
+
+
+# --- a setup step whose output git ignores (docs/trials/node-light.md, Bug 1) ----------------
+
+
+def test_a_setup_step_writing_ignored_files_is_a_fix_not_a_flake(repo: Path) -> None:
+    (repo / ".gitignore").write_text("out/\ngenerated/\nsite.env\n")
+    subprocess.run(["git", "-C", str(repo), "commit", "-qam", "ignore more"], check=True)
+    fail(repo, "npm test")
+    run(repo, "gen", "npm run gen", effect=repo / "generated" / "tokens.js")
+    run(repo, "again", "npm test")
+    fail(repo, "npm run build")
+    run(repo, "copy", "cp site.env.example site.env", effect=repo / "site.env")
+    run(repo, "build", "npm run build")
+    assert "no suspicions" in ledger(repo)
+
+
+def test_output_the_passing_run_writes_itself_is_not_a_change(repo: Path) -> None:
+    fail(repo)
+    run(repo, "rerun", effect=repo / "out" / "build.log")  # the build makes out/ as it passes
+    assert f"[{MAKE_TEST}] score 5" in ledger(repo)
+
+
+def test_a_pass_noted_before_it_ran_leaves_no_note_behind(repo: Path, tmp_path: Path) -> None:
+    fail(repo)
+    run(repo, "rerun")
+    run(repo, "later")  # not watched any more: nothing noted
+    for state in (tmp_path / "state").rglob("session-*.json"):
+        assert json.loads(state.read_text()).get(same_code.BEFORE) in (None, {})

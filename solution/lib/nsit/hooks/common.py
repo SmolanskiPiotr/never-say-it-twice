@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Tuple
 
 from nsit.core.model import Entry, Kind
 from nsit.io import clock, git, session, stats
@@ -64,3 +64,34 @@ def not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:
     fresh = current.add(session.SHOWN, [key(e) for e in matched])
     stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
     return [e for e in matched if key(e) in fresh]
+
+
+def note_call(ctx: HookContext, slot: str, value: object) -> None:
+    """Keep `value` in session state under `slot`, for this tool call (`tool_use_id`), until
+    its PostToolUse takes it. Nothing is kept without a session or a call id."""
+    current, call = ctx.session, ctx.payload.get("tool_use_id")
+    if current is None or not isinstance(call, str):
+        return
+    current.change(slot, lambda old: {**(old if isinstance(old, dict) else {}), call: value})
+
+
+Noted = Tuple[Any, bool]  # (the value, whether one was noted); a runtime alias for 3.8
+
+
+def take_call(ctx: HookContext, slot: str) -> Noted:
+    """The value noted under `slot` for this tool call, removed from the session state."""
+    current, call = ctx.session, ctx.payload.get("tool_use_id")
+    if current is None or not isinstance(call, str):
+        return None, False
+    noted = current.load().get(slot)
+    if not isinstance(noted, dict) or call not in noted:
+        return None, False
+    found: list[Any] = []
+
+    def drop(old: Any) -> dict[str, Any]:
+        calls = dict(old) if isinstance(old, dict) else {}
+        found.append(calls.pop(call, None))
+        return calls
+
+    current.change(slot, drop)
+    return (found[0] if found else None), True

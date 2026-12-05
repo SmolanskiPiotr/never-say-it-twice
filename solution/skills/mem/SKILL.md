@@ -165,7 +165,9 @@ like any other rule:
 - when the failing command is itself the right one once something is in place (`cmake --preset
   asan` needs its sanitizer packages installed), the trigger has to match the right command:
   add `strength = "note"`. It is shown just the same, but running the command isn't counted as
-  breaking the rule, so it is never offered as a block.
+  breaking the rule, so it is never offered as a block. When the trigger matches only a form
+  that is never right (a missing flag, an unquoted glob), leave `strength` out: running it
+  again should count.
 
 ### Intermittent failures (suspicions)
 

@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any, Mapping
 from nsit.core import match, texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.core.select import CHARS_PER_TOKEN
-from nsit.hooks import bash_writes, capture, common, enforce
+from nsit.hooks import bash_writes, capture, common, enforce, same_code
 from nsit.io import trust
 from nsit.io.files import read_head
 from nsit.io.store import MEMORY_DIR
@@ -101,6 +101,7 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     if blocks:
         return enforce.deny(ctx, blocks)
     bash_writes.started(ctx)
+    same_code.before(ctx, command)
     offers = enforce.command_breaks(
         ctx, found, command
     )  # before marking shown: a first showing isn't one

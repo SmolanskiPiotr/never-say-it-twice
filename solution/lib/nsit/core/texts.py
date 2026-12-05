@@ -377,7 +377,10 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         if output:
             text += ", ending: " + " / ".join(output)
         if r.get("rerun_passed"):
-            text += "\n  it then passed when run again unchanged, with no file edited in between"
+            text += (
+                "\n  it then passed when run again unchanged, with nothing else run or edited "
+                "in between"
+            )
         text += "\n  then these ran successfully: " + ", ".join(f"`{c}`" for c in r["after"])
         text += "\n"
     return text + (
@@ -387,10 +390,13 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         'skill, with `source = "failure"` and a `command_regex` trigger matching the failing '
         "command, and wait for their yes. If that command is the right one to run once "
         "something is in place (a package installed, a step done first), add "
-        '`strength = "note"`, so running it later isn\'t counted as breaking the rule. A command '
-        "that passed when simply run again may still have a lasting cause; say so if you think "
-        "it does. If an existing rule already names the right command but not why this one "
-        "failed, propose widening it (`mem replace`, same id) rather than adding another. A test "
+        '`strength = "note"`, so running it later isn\'t counted as breaking the rule. If the '
+        "trigger matches only a form that is never right (a missing flag, an unquoted glob), "
+        "leave `strength` out: running it again is then a break, and a rule broken often can "
+        "be offered as a block. A command that passed when simply run again may still have a "
+        "lasting cause; say so if you think it does. If an existing rule already names the right "
+        "command but not why this one failed, propose widening it (`mem replace`, same id) "
+        "rather than adding another. A test "
         "that failed until you fixed the code, a typo, your own wrong use of a tool (an option "
         "in the wrong place) or a one-off blip is not a lesson. If nothing is worth keeping, just "
         "finish; don't mention this check."

@@ -42,11 +42,7 @@ CLOCK_SLACK_NS = 50_000_000
 
 def started(ctx: HookContext) -> None:
     """PreToolUse, for a Bash call that will run: note when it starts."""
-    current, call = ctx.session, ctx.payload.get("tool_use_id")
-    if current is None or not isinstance(call, str):
-        return
-    now = time.time_ns()
-    current.change(STARTED, lambda old: {**(old if isinstance(old, dict) else {}), call: now})
+    common.note_call(ctx, STARTED, time.time_ns())
 
 
 def after(ctx: HookContext, command: str) -> dict[str, Any]:
@@ -76,21 +72,7 @@ def after(ctx: HookContext, command: str) -> dict[str, Any]:
 
 
 def _take_start(ctx: HookContext) -> int | None:
-    current, call = ctx.session, ctx.payload.get("tool_use_id")
-    if current is None or not isinstance(call, str):
-        return None
-    noted = current.load().get(STARTED)
-    if not isinstance(noted, dict) or call not in noted:
-        return None  # no start noted (a mem command, a refused call): write nothing
-    found: list[Any] = []
-
-    def drop(old: Any) -> dict[str, Any]:
-        calls = dict(old) if isinstance(old, dict) else {}
-        found.append(calls.pop(call, None))
-        return calls
-
-    current.change(STARTED, drop)
-    value = found[0] if found else None
+    value, _ = common.take_call(ctx, STARTED)  # none noted: a mem command, a refused call
     return value if isinstance(value, int) else None
 
 
