@@ -112,3 +112,7 @@ scripts/vendor.sh            # refill solution/vendor/ from its pinned requireme
 ```
 
 The original challenge brief is kept in [docs/hackathon-brief.md](docs/hackathon-brief.md).
+
+## Licence
+
+Apache License 2.0, see [LICENSE](LICENSE). Copyright 2026 Piotr Smolański. The vendored `tomli` in `solution/vendor/` keeps its own MIT licence.

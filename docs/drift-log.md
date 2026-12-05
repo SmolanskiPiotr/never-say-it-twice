@@ -129,3 +129,10 @@ Template:
   - My scenario script broke twice: it appended a second `[gotchas]` table, which made the TOML invalid (the plugin reported it and used the defaults, as designed), and then its guard matched "No problems found". Both were fixed before the runs counted here.
 - Possible impact: only four nothing-to-keep scenarios on one model; a bigger set or another model may differ. At `all_turns`, every turn with a tool call ends with one more short Claude message.
 - Rules checked: "no silent behaviour": the level is in `settings.toml` and the README. "No background processes": counting happens in existing hooks. "No secrets kept": only a number is stored.
+
+## handin/02-author-licence — 2026-12-05 11:10 UTC
+- Planned: nothing; `plugin.json` having no author, licence or icon was a follow-up.
+- Done, as the person asked: `author` (Piotr Smolański) and `license` (`Apache-2.0`) in `plugin.json` and the marketplace entry. `LICENSE` holds the standard Apache 2.0 text, copied from a system package; it's the same file as apache.org's, by checksum. It sits at the root and in `solution/`, so installed copies carry it. The README gained a Licence section; the vendored `tomli` keeps its MIT licence.
+- The icon: the person asked me to ask Codex, if I could reach it. Codex CLI 0.174 ships with the ChatGPT app (`/usr/lib/chatgpt/resources/codex`). I ran `codex exec` in an empty scratch folder with a generic description of the plugin, and nothing about the person or the repo. It wrote `icon.svg`: a rule sheet, an arrow looping back (the repeated mistake), and a check that stops it. It used 5 colours, not the 4 asked for. `solution/icon.svg` is the source, and `solution/icon.png` (512 px, rendered with ImageMagick) is what `icon` points to. Per the docs, Claude Code doesn't read `icon`; only Anthropic's plugin directory does.
+- Why its own step branch, stacked on gotchas/02: it's unrelated to gotchas but small, and it merges to `main` with them.
+- Rules checked: "plain code": the SVG is readable text and the PNG is an image asset, not code. `claude plugin validate solution` passes.

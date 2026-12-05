@@ -1,5 +1,10 @@
 {
   "name": "never-say-it-twice",
   "version": "0.8.0",
-  "description": "A project memory for Claude: keeps agreed rules with why, who and where they apply, brings each back when it matters, ends rules that stop applying, and blocks ones that keep being broken."
+  "description": "A project memory for Claude: keeps agreed rules with why, who and where they apply, brings each back when it matters, ends rules that stop applying, and blocks ones that keep being broken.",
+  "author": {
+    "name": "Piotr Smolański"
+  },
+  "license": "Apache-2.0",
+  "icon": "./icon.png"
 }
