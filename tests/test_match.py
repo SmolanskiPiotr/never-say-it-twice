@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
 
 from nsit.core.match import (
     bare_command,
+    command_texts,
     content_matches,
     glob_matches,
     relative,
@@ -112,3 +114,35 @@ def test_a_command_keep_refuses_is_left_out() -> None:
     )
     assert not requested(r"^login", "login --password adam111", written)
     assert requested(r"^ls", "ls", written)
+
+
+# The Python trial's gotcha (docs/trials/python-medium.md, Bug 2): "unittest without TZ=UTC".
+TZ_RULE = r"^(?!.*\bTZ=UTC\b).*-m unittest\b"
+
+
+def _matches(pattern: str, command: str) -> bool:
+    return any(re.search(pattern, t) for t in command_texts(pattern, command))
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("TZ=UTC PYTHONPATH=src python3 -m unittest discover -s tests", False),
+        ("cd . && TZ=UTC python3 -m unittest", False),
+        ("PYTHONPATH=src python3 -m unittest discover -s tests", True),
+        ("python -m unittest", True),
+        ("make test", False),
+    ],
+)
+def test_a_pattern_about_an_assignment_sees_the_command_as_written(
+    command: str, expected: bool
+) -> None:
+    assert _matches(TZ_RULE, command) is expected
+
+
+def test_other_patterns_still_see_through_prefixes() -> None:
+    assert _matches(r"^java\b", "time java -cp out Main")
+    assert _matches(r"^javac\b(?!.*\s-d\s)", "LC_ALL=C javac A.java")
+    assert _matches(r"^python3? -m rota\b(?!.*--db=)", "PYTHONPATH=src python3 -m rota show")
+    # a back-reference names no assignment
+    assert "make" in command_texts(r"(?P<x>a)(?P=x)", "time make")

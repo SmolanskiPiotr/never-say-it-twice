@@ -24,6 +24,10 @@ Arguments: `$ARGUMENTS`
   they change files).
 - Anything else: say which subcommands exist, and run `mem status`.
 
+When the person asks what the rules are for some part of the code or some task ("what should a
+newcomer know before writing a migration?"), run `mem list` and answer from it: rules scoped to
+paths only come up when a matching file is touched, so the session start doesn't show them.
+
 ## Recording a rule
 
 1. **Is it worth keeping?** Keep what a later session would otherwise get wrong: a decision and
@@ -78,13 +82,18 @@ Arguments: `$ARGUMENTS`
   2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for
      rules about *what code is* rather than where it lives. With `paths` as well, both must
      hold: `paths = ["src/service/**"]` plus `content = 'System\.out'` is "no System.out in
-     the service layer", and a block then refuses only that text in those files;
+     the service layer", and a block then refuses only that text in those files. A path rule
+     also covers files that don't exist yet; for "never edit an existing migration" add
+     `committed_only = true`, so it applies only to files already committed, and a block on
+     it still lets a new migration be written;
   3. `[trigger]` `command_regex = '^dotnet build\s*$'`: for rules about a command (how to build,
      test or run something here). It is listed at every session start, so you know it before
      you choose a command, and it comes up again if a matching command is about to run. It is
      matched against the whole command and against each command of a chain, so `^` anchors to
      the start of each one (`cd src && dotnet build` matches `^dotnet build`), also behind
-     `time`, `env`, `VAR=value` or `(` (`time dotnet build` matches too);
+     `time`, `env`, `VAR=value` or `(` (`time dotnet build` matches too). A pattern that itself
+     names a variable (`^(?!.*\bTZ=UTC\b).*-m unittest\b`, "unittest without TZ=UTC") is
+     matched only as written, so it sees that prefix;
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
 - **When it ends** (`[expires]`, one of):

@@ -68,15 +68,18 @@ def content_matches(pattern: str, text: str) -> bool:
     return re.search(pattern, text, re.MULTILINE) is not None
 
 
-def for_file(entries: Iterable[Entry], path: str, text: str) -> list[Entry]:
-    """The entries that apply to the file at `path` (repo-relative) with this `text`."""
-    return [e for e in entries if _scoped(e, path, text)]
+def for_file(entries: Iterable[Entry], path: str, text: str, committed: bool = True) -> list[Entry]:
+    """The entries that apply to the file at `path` (repo-relative) with this `text`.
+    `committed`: whether the file is in HEAD (for `committed_only` scopes)."""
+    return [e for e in entries if _scoped(e, path, text, committed)]
 
 
-def _scoped(entry: Entry, path: str, text: str) -> bool:
+def _scoped(entry: Entry, path: str, text: str, committed: bool) -> bool:
     """Whether the file is in the entry's scope. Paths and content together mean both: the
     paths say where, the content says what ("no System.out in service/"). Either alone is
-    enough by itself."""
+    enough by itself. A `committed_only` scope leaves out files not in HEAD yet."""
+    if entry.scope.committed_only and not committed:
+        return False
     globs, contents = entry.path_globs(), entry.content_patterns()
     in_paths = any(glob_matches(g, path) for g in globs)
     holds = any(content_matches(c, text) for c in contents)
@@ -85,11 +88,15 @@ def _scoped(entry: Entry, path: str, text: str) -> bool:
     return in_paths or holds
 
 
-def blocks_for_file(entries: Iterable[Entry], path: str, new_text: str) -> list[Entry]:
+def blocks_for_file(
+    entries: Iterable[Entry], path: str, new_text: str, committed: bool = True
+) -> list[Entry]:
     """Block rules that refuse writing `new_text` to `path`: by path, or by the new text only (a
     rule against writing X mustn't stop every edit of a file that already holds X), or, with
-    both, the new text in those paths."""
-    return [e for e in entries if e.strength is Strength.BLOCK and _scoped(e, path, new_text)]
+    both, the new text in those paths. A `committed_only` block passes a new file."""
+    return [
+        e for e in entries if e.strength is Strength.BLOCK and _scoped(e, path, new_text, committed)
+    ]
 
 
 # Where one command of a chain ends: &&, ||, ;, |, & or a new line (quotes are not parsed).
@@ -127,13 +134,29 @@ def bare_command(part: str) -> str:
 def for_command(entries: Iterable[Entry], command: str) -> list[Entry]:
     """The entries whose `command_regex` matches the command, or any command in its chain, as
     written or without what stands in front of it (`bare_command`)."""
+    return [e for e in entries if _command_matches(e.command_pattern(), command)]
+
+
+def _command_matches(pattern: str | None, command: str) -> bool:
+    if pattern is None:
+        return False
+    return any(re.search(pattern, t) for t in command_texts(pattern, command))
+
+
+# `NAME=` in a pattern, not after a `-` (`--db=`) or inside a `(?P=name)` back-reference.
+_ASSIGNMENT_IN_PATTERN = re.compile(r"(?<![\w-])[A-Za-z_]\w*=")
+
+
+def command_texts(pattern: str, command: str) -> list[str]:
+    """The texts `pattern` is matched against: the command and each command of its chain, and
+    each of those without what stands in front of it (`bare_command`). A pattern that names an
+    assignment (`TZ=UTC`) is about that prefix, so it sees the commands only as written: the
+    bare text has lost the prefix, and `^(?!.*TZ=UTC)…` would match the very command it asks
+    for (docs/trials/python-medium.md, Bug 2)."""
     parts = command_parts(command)
-    texts = list(dict.fromkeys([command, *parts, *(bare_command(p) for p in parts)]))
-    return [e for e in entries if _command_matches(e.command_pattern(), texts)]
-
-
-def _command_matches(pattern: str | None, texts: list[str]) -> bool:
-    return pattern is not None and any(re.search(pattern, t) for t in texts)
+    if _ASSIGNMENT_IN_PATTERN.search(pattern.replace("(?P=", "")):
+        return list(dict.fromkeys([command, *parts]))
+    return list(dict.fromkeys([command, *parts, *(bare_command(p) for p in parts)]))
 
 
 def capture_words(text: str, keywords: Iterable[str]) -> list[str]:
@@ -175,6 +198,5 @@ def requested(pattern: str | None, command: str, written: Iterable[str]) -> bool
     if pattern is None:
         return False
     prints = set(written)
-    parts = command_parts(command)
-    texts = dict.fromkeys([command, *parts, *(bare_command(p) for p in parts)])
+    texts = command_texts(pattern, command)
     return any(re.search(pattern, t) and command_print(t) in prints for t in texts)

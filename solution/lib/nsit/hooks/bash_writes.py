@@ -60,15 +60,18 @@ def after(ctx: HookContext, command: str) -> dict[str, Any]:
     candidates = [e for e in common.load(ctx).entries if e.kind is not Kind.PRINCIPLE]
     max_bytes = ctx.settings.matching.max_scan_bytes
     added = _added_lines(ctx, paths)
+    in_head = common.committed(ctx, candidates, paths)
     broken: dict[str, list[Entry]] = {}
     shown: dict[str, list[Entry]] = {}
     for path in paths:
         new = added.get(path)
         text = read_head(ctx.root / path, max_bytes)
-        blocks = _blocks(candidates, path, text if new is None else new, command)
+        committed = path in in_head
+        blocks = _blocks(candidates, path, text if new is None else new, command, committed)
         if blocks:
             broken[path] = blocks
-        shown[path] = [e for e in match.for_file(candidates, path, text) if e not in blocks]
+        found = match.for_file(candidates, path, text, committed)
+        shown[path] = [e for e in found if e not in blocks]
     return _answer(ctx, broken, shown)
 
 
@@ -136,8 +139,10 @@ def _added_lines(ctx: HookContext, paths: list[str]) -> dict[str, str]:
     return {path: "\n".join(lines) for path, lines in added.items()}
 
 
-def _blocks(entries: list[Entry], path: str, new_text: str, command: str) -> list[Entry]:
-    found = match.blocks_for_file(entries, path, new_text)
+def _blocks(
+    entries: list[Entry], path: str, new_text: str, command: str, committed: bool
+) -> list[Entry]:
+    found = match.blocks_for_file(entries, path, new_text, committed)
     return [e for e in found if e.content_patterns() or _names(command, path)]
 
 

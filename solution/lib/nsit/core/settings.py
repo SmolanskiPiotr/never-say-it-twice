@@ -98,8 +98,6 @@ class Capture:
         "because",
         "remember",
         "until",
-        "instead of",
-        "make sure",
     )
 
 

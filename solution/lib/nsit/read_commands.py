@@ -119,7 +119,8 @@ def where_it_applies(entry: Entry) -> str:
     """One short phrase: where or when the entry is brought up."""
     parts = []
     if entry.scope.paths:
-        parts.append("paths " + ", ".join(entry.scope.paths))
+        committed = " (committed files only)" if entry.scope.committed_only else ""
+        parts.append("paths " + ", ".join(entry.scope.paths) + committed)
     if entry.scope.content:
         parts.append(f"files matching /{entry.scope.content}/")
     if entry.scope.task:

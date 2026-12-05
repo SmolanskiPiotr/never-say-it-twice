@@ -350,3 +350,29 @@ Template:
   - A read-only `mem show` cleared the "from now on" flag (s8), so the Stop capture sweep never ran. `pre_tool_use._for_command` now clears it only for `mem add`, `replace` and `forget` (`capture.MEM_WRITE`). Every `mem` call is still left out of failure records, turn counts and command rules, as before.
   - The old test that "any mem command counts" was replaced by tests for writes and reads. 8 tests in all (734 pass), and `scripts/dev-check` is clean. Both cases replayed through the real hook on a copy of the rerun project. Version 0.12.1, raised at the merge.
 - Different from the agreed design (capture.py: "running `mem` during the turn clears the flag"), and the possible impact: a turn with a keyword where Claude only reads the memory, and decides there is no rule, now gets one Stop question it didn't get before. That is one extra round at most per flagged turn, and the sweep tells Claude to just finish if there is nothing. A slash command whose *name* holds a keyword ("/always-test") no longer nudges, which is right.
+
+## trials/07-python-fixes (Python medium-load trial: its bugs) — 2026-12-05
+- Not in the plan: the person asked for the fixes of the Python trial ([trials/python-medium.md](trials/python-medium.md)), right after it ran.
+- **Bug 1: a path block couldn't say "committed files only".** A block `paths = ["migrations/**"]` ("never edit an existing migration") also refused writing a *new* migration, by Write and by Bash.
+  - New scope flag `committed_only = true`: the paths then cover only files already in HEAD (`git ls-tree`). A new file is out of scope for reminders and blocks alike.
+  - `git` is asked only when a candidate entry has the flag. If git can't say, no file counts as committed: a broken lookup never refuses a write.
+  - `mem add` refuses the flag without `paths`. `mem list` shows "(committed files only)". The skill says when to use it. The design notes' schema line is updated.
+- **Bug 2: `VAR=x` stripping made a rule about the prefix match the right command.** Claude's own TZ gotcha, `^(?!.*\bTZ=UTC\b).*-m unittest\b`, matched `TZ=UTC … -m unittest` once the prefix was stripped. That gave 5 false breaks and a block offer.
+  - `match.command_texts`: a pattern that names an assignment (`NAME=`, not after `-` or in a `(?P=name)` back-reference) is matched only against the command and its chain parts as written, never the bare form.
+  - The written-command check (`requested`) uses the same texts. The skill says so.
+- **Smaller:**
+  - "instead of" and "make sure" left the default capture keywords (wrong in both trial uses).
+  - The failure sweep now says to widen an existing rule (`mem replace`) when one already names the right command. It also says that your own wrong use of a tool is not a lesson.
+  - The skill tells Claude to answer "what are the rules for X" from `mem list`, since path rules never load at session start.
+- Tests: 14 added (748 pass, also on Python 3.8). `scripts/dev-check --py38` is clean. Both bugs were replayed through the real hooks on a copy of the trial repo with `mem replace` to `committed_only`:
+  - new 0006 (Write) and 0007 (Bash) pass;
+  - an Edit of committed 0003 is denied, and `sed -i` on committed 0005 gets `decision: block`;
+  - the correct `TZ=UTC` run gets no context and no break, while plain `python -m unittest` gets the gotcha.
+- Different from the agreed design, and the possible impact:
+  - The schema has a new optional scope field. Older plugins (0.12.1 and before) refuse an entry that uses it ("is not a scope field"), because unknown fields inside `scope` are errors, not kept extras. So a team must update the plugin before using the flag; the version is raised at the merge.
+  - A pattern holding `NAME=` no longer matches behind `time`/`env`/`VAR=` prefixes, which only matters for an anchored rule that also names an assignment.
+  - Fewer keyword nudges means fewer Stop capture rounds. A rule stated only with "instead of" or "make sure" now relies on Claude proposing it unprompted.
+- Left as they were:
+  - "don't" stays a keyword. Its one false hit was a reply declining a proposal, and it is the usual way a "don't do X" rule is said.
+  - Claude saying "warn" for a strength (s12) is Sonnet's wording; the plugin's offer text lists the real strengths.
+- Version 0.13.0 (a new schema field), raised at the merge. At the merge, the skill's new "what are the rules for X" paragraph was moved out of the middle of the subcommand list, where it split the bullets.
