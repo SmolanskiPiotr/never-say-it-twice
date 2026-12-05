@@ -16,7 +16,7 @@ import functools
 import hashlib
 import re
 from pathlib import Path, PurePosixPath
-from typing import Iterable
+from typing import Callable, Iterable
 
 from nsit.core.model import Entry, Strength
 
@@ -151,14 +151,15 @@ _FENCE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
 _SPAN = re.compile(r"`([^`\n]+)`")
 
 
-def written_commands(prompt: str) -> list[str]:
+def written_commands(prompt: str, keep: Callable[[str], bool]) -> list[str]:
     """Fingerprints of the commands the person wrote out in their message (code spans and the
     lines of fenced blocks), each with every command of its chain, as written and bare. Only
-    hashes: the message itself is never kept."""
+    hashes: the message itself is never kept, and a command `keep` refuses (one that may hold a
+    secret: a short one could be guessed back from its hash) is left out."""
     found = [line for block in _FENCE.findall(prompt) for line in block.splitlines()]
     found += _SPAN.findall(_FENCE.sub("", prompt))
     texts = []
-    for command in found:
+    for command in (c for c in found if keep(c)):
         parts = command_parts(command)
         texts += [command, *parts, *(bare_command(p) for p in parts)]
     return list(dict.fromkeys(command_print(t) for t in texts if t.strip()))

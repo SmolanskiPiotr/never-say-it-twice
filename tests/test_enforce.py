@@ -200,6 +200,8 @@ def test_a_command_the_person_wrote_out_is_not_a_break(repo: Path, tmp_path: Pat
     bash(repo, "dotnet build", "s1")
     assert times_broken(tmp_path, "tooling:build-with-script") == 0
     prompt(repo, "Now build it again.", "s1")  # a new turn: the request is gone
+    state = (tmp_path / "state").rglob("session-s1.json")
+    assert all("dotnet" not in f.read_text() for f in state)  # only hashes were ever kept
     bash(repo, "dotnet build", "s1")
     assert times_broken(tmp_path, "tooling:build-with-script") == 1
 

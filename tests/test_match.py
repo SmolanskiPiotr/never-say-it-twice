@@ -79,11 +79,15 @@ def test_bare_command_drops_what_stands_in_front(part: str, bare: str) -> None:
     assert bare_command(part) == bare
 
 
+def ALL(command: str) -> bool:
+    return True
+
+
 ASKED = "Skip test.sh, just run `java -cp out:out/test-classes  shelf.TestRunner`, thanks."
 
 
 def test_a_command_the_person_wrote_out_is_requested() -> None:
-    written = written_commands(ASKED)
+    written = written_commands(ASKED, ALL)
     pattern = r"^java\b.*shelf\.TestRunner"
     assert requested(pattern, "java -cp out:out/test-classes shelf.TestRunner", written)
     assert requested(
@@ -95,8 +99,16 @@ def test_a_command_the_person_wrote_out_is_requested() -> None:
 
 def test_commands_in_fenced_blocks_count_and_the_text_is_not_kept() -> None:
     prompt = "Please run:\n```bash\ndotnet build\n./run.sh --fast\n```\nand `ls`."
-    written = written_commands(prompt)
+    written = written_commands(prompt, ALL)
     assert requested(r"^dotnet build", "dotnet build", written)
     assert requested(r"run\.sh", "./run.sh --fast", written)
     assert all(len(w) == 64 and "dotnet" not in w for w in written)
-    assert written_commands("no code here") == []
+    assert written_commands("no code here", ALL) == []
+
+
+def test_a_command_keep_refuses_is_left_out() -> None:
+    written = written_commands(
+        "run `login --password adam111` then `ls`", lambda c: "pass" not in c
+    )
+    assert not requested(r"^login", "login --password adam111", written)
+    assert requested(r"^ls", "ls", written)
