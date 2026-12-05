@@ -8,7 +8,7 @@ same code is nondeterministic, whatever anyone thinks of it.
   is forgotten.
 Only commands that failed before are fingerprinted on a pass, so ordinary runs cost nothing.
 Setting `suspicions.same_code = "off"` turns it off. A damaged table is left alone here and
-reported at SessionStart.
+reported at SessionStart. A command that may hold a secret is never stored.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from nsit.core import suspicions
 from nsit.core.failures import bare
+from nsit.core.secrets import Scanner
 from nsit.io import clock, git
 from nsit.io import failed_runs as runs_file
 from nsit.io import suspicions as ledger_file
@@ -28,8 +29,13 @@ if TYPE_CHECKING:
 
 
 def failed(ctx: HookContext, command: str) -> None:
-    """Remember the failure with the code it failed on (the newest `commands_watched`)."""
+    """Remember the failure with the code it failed on (the newest `commands_watched`). A
+    command that may hold a secret is never stored: nobody reviews these lines."""
     folder = _folder(ctx)
+    if folder is not None and Scanner(ctx.settings.secrets.extra_patterns).scan_text(
+        command, "command"
+    ):
+        return
     fingerprint = _fingerprint(ctx) if folder else None
     if folder is None or fingerprint is None:
         return

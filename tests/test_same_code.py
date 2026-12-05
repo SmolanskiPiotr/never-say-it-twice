@@ -16,6 +16,7 @@ from nsit.core.suspicions import same_code_report
 from nsit.io.git import code_fingerprint
 
 SESSION = "same-code"
+FAKE_GITHUB_TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"  # split so no scanner flags it
 TIMEOUT_S = 5
 UNTRACKED_MAX = 200
 
@@ -160,3 +161,12 @@ def test_a_damaged_table_is_reported_and_left_alone(repo: Path, tmp_path: Path) 
     assert table.read_text() == "[1, 2"
     message = hook(repo, "session-start", {"source": "startup"})["systemMessage"]
     assert "failed_runs.json can't be read" in message
+
+
+def test_a_command_that_may_hold_a_secret_is_never_stored(repo: Path, tmp_path: Path) -> None:
+    command = f'curl -H "Authorization: token {FAKE_GITHUB_TOKEN}" https://api.example.invalid'
+    fail(repo, command)
+    ok(repo, command)
+    assert "no suspicions" in ledger(repo)
+    for stored in (tmp_path / "state").rglob("*.json"):
+        assert FAKE_GITHUB_TOKEN not in stored.read_text()

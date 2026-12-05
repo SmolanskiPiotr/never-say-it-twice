@@ -248,3 +248,9 @@ Template:
   - 13 tests.
 - One expectation corrected in a test: a pass in the same turn as the failure is a rerun, which the ledger never counts as clean; the next turn's pass is.
 - Scenario pass (haiku): real bugs (E) gave 0 entries in 3 runs. Node D entered on the first proven sighting. Python D's flake only failed in the last session, so there was nothing after it to compare. Python G's blip entered and faded. Node G was raised once, and that was earned: its `npm test` also hit the fixture's real rates race in a later session, so "nondeterministic twice" was true.
+
+## wrapup/04b-same-code-secrets — 2026-12-05 23:55 UTC
+- Not planned: found while re-reading the wrapup merge message (67940bb), which claimed same-code commands are secret-scanned. **They weren't.** `same_code.failed` stored the command in `failed_runs.json` without the scanner, and a later sighting copied it into the ledger text. A failing command holding a token (a `curl` with an auth header) would have been kept, which breaks the hard rule "no secrets kept".
+- Done: a command the scanner flags (hard or soft) is never stored, as with failure records. A test fails and passes such a command and checks that no state file holds the token. Version 0.11.1.
+- The merge message stays as it was (no history rewriting); this entry and the fix's merge message correct it.
+- Rules checked: "no secrets kept": now true for this feature; every other ledger write already went through the scanner (`mem suspect`, failure records).
