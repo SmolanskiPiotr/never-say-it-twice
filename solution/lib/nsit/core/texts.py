@@ -362,10 +362,12 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         "time (the right way to build or test here, a missing step, a quirk that bites every "
         "time or only sometimes)? If so, propose a `tooling` or `gotcha` entry with the mem "
         'skill, with `source = "failure"` and a `command_regex` trigger matching the failing '
-        "command, and wait for their yes. A command that passed when simply run again may "
-        "still have a lasting cause; say so if you think it does. A test that failed until you "
-        "fixed the code, a typo or a one-off blip is not a lesson. If nothing is worth "
-        "keeping, just finish; don't mention this check."
+        "command, and wait for their yes. If that command is the right one to run once "
+        "something is in place (a package installed, a step done first), add "
+        '`strength = "note"`, so running it later isn\'t counted as breaking the rule. A command '
+        "that passed when simply run again may still have a lasting cause; say so if you think "
+        "it does. A test that failed until you fixed the code, a typo or a one-off blip is not a "
+        "lesson. If nothing is worth keeping, just finish; don't mention this check."
     )
 
 
@@ -409,7 +411,10 @@ def block_offer(entry: Entry, times: int) -> str:
         f"{PREFIX}: [{entry.id}] has now been broken {times} times across sessions on this "
         "machine. After this, offer the person to make it a hard block: `mem replace` with the "
         'same entry and `strength = "block"`, so that a matching call is refused instead of '
-        "reminded. Only on their yes."
+        "reminded. Only on their yes. But if the rule's command is the right one to run once "
+        "something is in place (it says what that command needs, not that it is wrong), a block "
+        'would refuse it for good: offer `strength = "note"` instead, which keeps the reminder '
+        "and stops this count."
     )
 
 

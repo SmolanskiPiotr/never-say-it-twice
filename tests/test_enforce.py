@@ -176,3 +176,36 @@ def test_mem_commands_never_count(repo: Path, tmp_path: Path) -> None:
     start(repo, "s1")
     bash(repo, "mem show build-with-script", "s1")
     assert times_broken(tmp_path, "tooling:build-with-script") == 0
+
+
+ASAN = ENTRY.format(
+    id="asan-preset-needs-libasan",
+    text="The asan preset needs libasan and libubsan installed, or its compiler check fails.",
+    extra="strength = \"note\"\ntrigger = { command_regex = '^cmake\\s+--preset\\s+asan' }",
+)
+
+
+def test_a_note_rule_is_shown_but_running_its_command_is_never_a_break(
+    repo: Path, tmp_path: Path
+) -> None:
+    # Its command is the right one once the packages are in (C/CMake trial, docs/trials/): counting
+    # it led to a block offer that would have refused the asan preset for good.
+    (repo / ".memory" / "settings.toml").write_text("[enforce]\nbreaks_before_block_offer = 1\n")
+    rules(repo, "gotchas.toml", ASAN)
+    for session in ["s1", "s2", "s3"]:
+        start(repo, session)
+        answer = bash(repo, "cmake --preset asan", session)
+        context = answer["hookSpecificOutput"]["additionalContext"]
+        assert "[asan-preset-needs-libasan]" in context
+        assert "hard block" not in context
+        bash(repo, "cmake --preset asan", session)
+    assert times_broken(tmp_path, "gotcha:asan-preset-needs-libasan") == 0
+
+
+def test_the_block_offer_names_note_for_a_command_that_is_right_to_run(repo: Path) -> None:
+    (repo / ".memory" / "settings.toml").write_text("[enforce]\nbreaks_before_block_offer = 1\n")
+    rules(repo, "tooling.toml", BUILD)
+    start(repo, "s1")
+    context = bash(repo, "dotnet build", "s1")["hookSpecificOutput"]["additionalContext"]
+    assert "offer the person to make it a hard block" in context
+    assert 'offer `strength = "note"` instead' in context

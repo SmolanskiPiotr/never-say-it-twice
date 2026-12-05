@@ -2,7 +2,8 @@
 
 - Broken: a command matching a command rule runs after Claude was told the rule this session
   (in the session-start index, or in full before an earlier command). Counted once per session
-  in the local stats: what matters is the same mistake coming back across sessions.
+  in the local stats: what matters is the same mistake coming back across sessions. A rule
+  with strength = "note" is never broken this way: its command is right to run.
 - Offer: every `enforce.breaks_before_block_offer` breaks, Claude is asked to offer the person a
   hard block for that rule. Only the person can say yes (`mem replace` with strength = "block").
 - Block: a rule with strength = "block" refuses a matching call in PreToolUse (`deny`), with the
@@ -49,7 +50,13 @@ def command_breaks(ctx: HookContext, matched: Sequence[Entry]) -> list[str]:
         return []
     data = current.load()
     told = {str(i) for i in (data.get(session.SHOWN) or []) + (data.get(session.INDEXED) or [])}
-    return broken(ctx, [e for e in matched if key(e) in told and e.strength is not Strength.BLOCK])
+    return broken(ctx, [e for e in matched if key(e) in told and e.strength in COUNTED])
+
+
+# Strengths whose matching command counts as a break. A "note" rule's command is the right one
+# to run, with something to know first (the asan preset needs its runtime packages), so running
+# it again breaks nothing; a block rule's attempts are counted by deny() instead.
+COUNTED = frozenset({Strength.REMIND, Strength.CHECK})
 
 
 def broken(ctx: HookContext, entries: Sequence[Entry]) -> list[str]:
