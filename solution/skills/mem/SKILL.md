@@ -76,12 +76,15 @@ Arguments: `$ARGUMENTS`
   1. `[scope]` `paths = ["migrations/**"]`: globs (`*` in one folder, `**` across folders; no `/`
      means the file name anywhere);
   2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for
-     rules about *what code is* rather than where it lives;
+     rules about *what code is* rather than where it lives. With `paths` as well, both must
+     hold: `paths = ["src/service/**"]` plus `content = 'System\.out'` is "no System.out in
+     the service layer", and a block then refuses only that text in those files;
   3. `[trigger]` `command_regex = '^dotnet build\s*$'`: for rules about a command (how to build,
      test or run something here). It is listed at every session start, so you know it before
      you choose a command, and it comes up again if a matching command is about to run. It is
      matched against the whole command and against each command of a chain, so `^` anchors to
-     the start of each one (`cd src && dotnet build` matches `^dotnet build`);
+     the start of each one (`cd src && dotnet build` matches `^dotnet build`), also behind
+     `time`, `env`, `VAR=value` or `(` (`time dotnet build` matches too);
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
 - **When it ends** (`[expires]`, one of):
@@ -197,6 +200,11 @@ entry (the id is in the entry; no id or kind argument).
   again leaves the list, but only when the text is the same, so **bring a position back with
   its exact text** (reword only if the person asks). If the person gave a different reason for
   dropping the old rule, add a `[[rejected]]` table for the old text with that `why`.
+- **Merging rules** (one rule now says what another said, often to make room in a full kind):
+  `mem replace --merged-from <other-id> <<'EOF'` with the whole merged entry. That is not a
+  change of mind: the old text isn't rejected, `flips` stays, the other rule's history moves
+  into this one, and the other rule is removed. Without the flag, the old text would be filed
+  as rejected.
 - If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
   same thing. If it does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
@@ -271,7 +279,7 @@ they agree to, through `mem` (or git, to put back one side of a merge).
     again with `--secret-reviewed "<why this is not a secret>"`.
 - **"similar to existing entries"**: propose replacing the existing rule. Only if it's truly
   different, run again with `--different-because "<how>"`.
-- **"is full"**: propose merging it into an existing rule (`mem replace`) or retiring one
-  (`mem forget`), and let the person choose.
+- **"is full"**: propose merging two rules of that kind into one (`mem replace --merged-from`)
+  or retiring one (`mem forget`), and let the person choose.
 - **"now holds N of M"**: tell the person the kind is nearly full.
 - **"git config user.name is not set"**: ask the person to set it; don't set it yourself.

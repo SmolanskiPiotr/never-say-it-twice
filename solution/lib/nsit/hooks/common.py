@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from nsit.core.model import Entry, Kind
-from nsit.io import session
+from nsit.io import clock, session, stats
 from nsit.io.store import KindFile, Store
 
 if TYPE_CHECKING:
@@ -45,3 +45,13 @@ def expired_keys(ctx: HookContext) -> set[str]:
     current = ctx.session
     found = current.load().get(session.EXPIRED) if current is not None else None
     return {str(k) for k in found} if isinstance(found, list) else set()
+
+
+def not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:
+    """The entries not shown yet this session, now marked as shown and counted in the stats."""
+    current = ctx.session
+    if current is None or not matched:
+        return matched
+    fresh = current.add(session.SHOWN, [key(e) for e in matched])
+    stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
+    return [e for e in matched if key(e) in fresh]

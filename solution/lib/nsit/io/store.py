@@ -132,10 +132,12 @@ class Store:
 
         return self._edit(entry.kind, change, entry.id)
 
-    def replace(self, entry: Entry) -> EditResult:
+    def replace(self, entry: Entry, absorbed: tuple[Entry, ...] = ()) -> EditResult:
         """Replace the entry with the same id, keeping its history (core/history.py): the old
-        text joins `rejected` and `flips` goes up when the text changes. The stored entry is
-        read under the lock, so a change made meanwhile by another session isn't lost."""
+        text joins `rejected` and `flips` goes up when the text changes. With `absorbed` (a
+        merge), the old text isn't rejected and the absorbed rules' history carries over;
+        removing them is the caller's step. The stored entry is read under the lock, so a
+        change made meanwhile by another session isn't lost."""
 
         replaced: list[Entry] = []
 
@@ -145,7 +147,12 @@ class Store:
                 return None, [_not_one(entry.id, entry.kind, len(found))], None
             old, _ = parse_entry(entry.kind, rule_file.blocks[found[0]].raw, self.settings)
             replaced.extend([old] if old is not None else [])
-            new = history.superseded(old, entry) if old is not None else entry
+            if old is None:
+                new = entry
+            elif absorbed:
+                new = history.merged(old, entry, absorbed)
+            else:
+                new = history.superseded(old, entry)
             return blocks.replaced(rule_file, found[0], render_entry(new)), [], new
 
         result = self._edit(entry.kind, change, entry.id)

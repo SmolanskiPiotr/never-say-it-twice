@@ -4,7 +4,17 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
-## Status (2026-12-05, 15:20 UTC): start here next session
+## Status (2026-12-05, after the Java trial): start here next session
+
+- **On `main`, plugin 0.12.0, nothing pushed** (the person pushes). The `trials/01`–`05` steps are merged:
+  - a Java heavy-rule trial (15 Sonnet sessions, 31 seeded rules, $1.99), in [trials/java-heavy.md](trials/java-heavy.md);
+  - its five bugs fixed: merges aren't flips (`mem replace --merged-from`); command rules see through `time`/`env`/`VAR=x`/`(`; `paths` + `content` mean both; files written through Bash get their rules, and a broken block is reported to undo; a command the person wrote out isn't a break;
+  - a haiku regression pass on 0.12.0: no regressions ([scenario-results.md](scenario-results.md)).
+- **Next:** the Python trial (medium rule load), then the Node trial, one at a time, fixing what each finds. Then the person's own try and packaging.
+- **Follow-ups from the Java trial:** check scripts don't run after Bash writes; reads through `cat` don't bring up path rules; the `-ea` silent pass was understood but never proposed as a gotcha; the stale check doesn't narrow content patterns to the entry's paths; `times_shown` misses digest principles and `mem show` reads.
+- **Left for the person:** pushing.
+
+## Status (2026-12-05, 15:20 UTC)
 
 - **On `main`, plugin 0.11.5, nothing pushed** (the person pushes). `wrapup/05-review` is merged:
   - Codex code review and security audit, all fixed or documented in [code-review.md](code-review.md) (0.11.2–0.11.4);

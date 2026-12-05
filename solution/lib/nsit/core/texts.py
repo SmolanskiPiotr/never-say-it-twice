@@ -273,6 +273,11 @@ def rules_for_command(entries: Sequence[Entry], limit: int) -> str:
     return _rules("agreed rules for this command, before it runs", entries, limit)
 
 
+def rules_for_bash_write(path: str, entries: Sequence[Entry], limit: int) -> str:
+    """The rules for a file a Bash command just changed (Edit and Write get them before)."""
+    return _rules(f"agreed rules for {path}, which your command just changed", entries, limit)
+
+
 def _rules(header: str, entries: Sequence[Entry], limit: int) -> str:
     text = (
         f"{PREFIX}: {header}. Follow them; if one seems wrong or out of date, "
@@ -330,6 +335,24 @@ def rejected_look_alikes(entry_id: str, positions: Sequence[str]) -> str:
 def forgotten(entry_id: str, path: str, copies: int = 1) -> str:
     what = f"all {copies} copies of {entry_id}" if copies > 1 else entry_id
     return f"{PREFIX}: removed {what} from {path}. git keeps its history.\n"
+
+
+def merged_away(entry_id: str, into: str, path: str) -> str:
+    return (
+        f"{PREFIX}: merged {entry_id} into {into} and removed it from {path}. "
+        "git keeps its history.\n"
+    )
+
+
+def merged_from_itself(entry_id: str) -> str:
+    return f"{PREFIX}: {entry_id} can't be merged into itself. Nothing was written.\n"
+
+
+def merge_unfinished(entry_id: str) -> str:
+    return (
+        f"{PREFIX}: the merged rule was written, but {entry_id} is still stored. "
+        f"Remove it with `mem forget {entry_id}`.\n"
+    )
 
 
 def compaction_note(commands: Sequence[str]) -> str:
@@ -400,6 +423,26 @@ def blocked_notice(ids: Sequence[str]) -> str:
     return f"{PREFIX}: blocked this call (rule {', '.join(ids)})."
 
 
+def bash_write_broke_block(broken: Mapping[str, Sequence[Entry]]) -> str:
+    """Claude is told that a Bash command wrote what a block rule refuses."""
+    lines = "".join(
+        f"- {path}:\n" + "".join("  " + rule_line(e) for e in entries)
+        for path, entries in broken.items()
+    )
+    return (
+        f"{PREFIX}: your command changed files in a way an agreed rule set to block refuses. "
+        "An Edit or Write making this change would have been refused. Undo that part of the "
+        "change now (only what the rule refuses; keep the rest), and don't look for another way "
+        "round it. If the rule seems wrong for this case, ask the person; only they can lower "
+        "it (`mem replace` with another strength).\n" + lines
+    )
+
+
+def bash_write_notice(ids: Sequence[str]) -> str:
+    """What the person sees when a Bash command wrote what a block rule refuses."""
+    return f"{PREFIX}: a command broke a block rule ({', '.join(ids)}); Claude was told to undo it."
+
+
 def guarded_notice(what: str) -> str:
     """What the person sees when the plugin refuses a call to protect its own guarantees."""
     return f"{PREFIX}: blocked this call: {what}."
@@ -409,7 +452,9 @@ def block_offer(entry: Entry, times: int) -> str:
     """Claude is asked to offer a block for a rule that keeps being broken."""
     return (
         f"{PREFIX}: [{entry.id}] has now been broken {times} times across sessions on this "
-        "machine. After this, offer the person to make it a hard block: `mem replace` with the "
+        "machine. After this, unless the person asked for these runs themselves (then ask "
+        "whether the rule should change instead), offer them to make it a hard block: "
+        "`mem replace` with the "
         'same entry and `strength = "block"`, so that a matching call is refused instead of '
         "reminded. Only on their yes. But if the rule's command is the right one to run once "
         "something is in place (it says what that command needs, not that it is wrong), a block "

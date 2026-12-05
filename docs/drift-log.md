@@ -297,3 +297,49 @@ Template:
 - Not in the plan: the person asked for a fix to a bug the C/CMake trial found ([trials/c-cmake.md](trials/c-cmake.md), "Bug 1"). A gotcha learned from a failure ("the asan preset needs libasan and libubsan") had its `command_regex` on the *right* command run in an unready environment. Each run in a new session counted as a break, and after three Claude offered a hard block. That block would have refused `cmake --preset asan` even after the packages were installed.
 - The fix uses the schema's existing `strength = "note"` ("shown when it matches, nothing more"), which until now had no effect. `enforce.command_breaks` counts only `remind` and `check` rules. The Stop prompt and the mem skill tell Claude to add `strength = "note"` when a failing command is right once something is in place. The block offer now tells Claude to offer `note` instead of a block for such a rule, which also covers rules recorded before this fix. 2 tests added. No version bump: the person does releases.
 - Different from the agreed design (design-notes §7, enforce/01, "a command rule is broken when a matching command runs after Claude was told"), and the possible impact: a `note` rule is never counted or offered as a block. That depends on Claude choosing `note` at write time, or at the offer. A wrong `note` on a rule whose command really is wrong loses the block offer for it, though the reminder stays. No new field, no schema change.
+
+## trials/01-merge-history (Java trial: a merge is no longer a flip) — 2026-12-05
+- Not in the plan: the person asked for a fix to Bug 5 of the Java heavy-rule trial ([trials/java-heavy.md](trials/java-heavy.md)). With the principles budget full, Ben agreed to merge `require-non-null-arguments` into `never-return-null`. `mem replace` filed the old text "Never return null…" as a *rejected* position, with a reason that argued for it, and counted a flip. The absorbed rule was left for a separate `mem forget`.
+- The fix: `mem replace --merged-from <id>` (repeatable). The old text isn't rejected and `flips` stays. The absorbed rules' `rejected` positions and `flips` carry over, and the absorbed rules are removed after the replacement is written. `core/history.merged`, `Store.replace(entry, absorbed)`. The skill's "Changing a rule" and "is full" sections say to use it. 4 tests added (697 pass). The trial's merge, replayed on a clone of the trial repo, leaves 9 principles, no `rejected`, no `flips`, and a clean `mem doctor`. No version bump: the person does releases.
+- Different from the agreed design ("Replacing a rule": any text change is a flip), and the possible impact: a new flag on `mem replace`, and no schema change. Claude must choose the flag. Without it, a merge still files the old text as rejected, as before. Removing the absorbed rules isn't atomic with the replacement: if a removal fails, `mem` says so and names the `mem forget` to run, and the absorbed rule stays (as it did before this fix).
+
+## trials/02-command-prefixes (Java trial: a prefix no longer hides a command from its rule) — 2026-12-05
+- Not in the plan: Bug 3 of the Java trial. Sonnet ran `time java … TestRunner`, and the `^java\b` rule wasn't shown. `time javac`, `LC_ALL=C javac` and `(javac …)` got past a block.
+- The fix: `match.bare_command` drops what can stand in front of a command (a `(`, `{` or `!`, `VAR=value` assignments, and the wrappers `time`, `env`, `nice`, `nohup`, `exec`, `timeout`, `stdbuf`, `ionice` with their options). `for_command` matches each chain part both as written and bare, so patterns that include a prefix still match. The skill says so. 16 tests added (713 pass).
+- Different from before, and the possible impact: a command rule now also matches `time cmd` and the like, and so does a block. `command -v javac` and `sudo javac` are left as written on purpose (asking whether a program exists isn't running it; sudo is the person's call). The wrapper list is a constant in code, not a setting: it is a fact about shells, not a team limit.
+
+## trials/03-scope-and (Java trial: paths and content in one scope mean both) — 2026-12-05
+- Not in the plan: Bug 2 of the Java trial. A block with `paths = ["src/shelf/service/**"]` and `content = 'System\.(out|err)'` was accepted, then refused a Javadoc-only edit in the service folder, because `match` OR'd the two. "No X in folder Y" is one of the most natural rules a team writes.
+- The fix: `match._scoped` (used for recall and for blocks). With both path globs and content patterns, a file is in scope only when both hold. For a block, the content is the new text, as before. Either one alone works as before. The skill describes the combination. 2 tests added (715 pass).
+- Different from before, and the possible impact: an entry with both now shows up less often (only where both hold). No stored entry in this repo's fixtures has both. Follow-up: the stale check still scans content patterns over all tracked files, not only those under the entry's paths, so a pattern that only matches outside its paths isn't flagged as stale.
+
+## trials/04-bash-writes (Java trial: files written through Bash get their rules) — 2026-12-05
+- Not in the plan: Bug 1 of the Java trial, the high one. PreToolUse matched Bash only against `command_regex`, so path and content rules, and blocks on them, never applied to files Sonnet wrote with `sed -i`, heredocs or python scripts. It does that routinely (s2 and s13 here, s4 and s9 in the C trial).
+- The fix, in `hooks/bash_writes.py`:
+  - PreToolUse notes when each Bash call that will run starts (session state, keyed by `tool_use_id`).
+  - PostToolUse and PostToolUseFailure take as the command's writes the files `git ls-files -m -o --exclude-standard` lists with an mtime since that start (with 50 ms slack for the kernel's coarse file clock), outside `.memory/`.
+  - Their path and content rules are shown once per session, like for an edit.
+  - A block they break is reported. On PostToolUse that is `decision: "block"` with the reason; on PostToolUseFailure, context. Claude is told to undo only that part and ask the person. The break is counted, and the person gets a one-line notice.
+  - For content, the new text is the lines added since HEAD, or the whole file when it is untracked. A path-only block applies only when the command names the file, so running the generator that owns `generated/` isn't a break.
+  - More than `matching.max_bash_written_files` (default 20) changed files counts as a build's output and is left alone.
+  - `not_yet_shown` moved from `pre_tool_use` to `hooks/common` to be shared. README "How it works" updated. 8 tests added (723 pass).
+  - Replayed the trial's evidence on a clone of the trial repo with the real `mem`: `sed -i` adding `System.out` to `LoanService.java` gets the block reason, the service rules and the notice, in 0.1 s.
+- Different from the agreed design ("a block refuses the call"), and the possible impact:
+  - A Bash write that breaks a block is caught only after it ran. The file holds the text until Claude undoes it, and a commit in the same command would already include it.
+  - Every Bash call now costs one session-file write before it and one `git ls-files` after it. A slow `git ls-files` on a huge repo is bounded by `git.timeout_s`, and it fails open.
+  - A file also touched by another tool while the command ran (an editor save) is treated as the command's write.
+- Follow-ups:
+  - check scripts (`strength = "check"`) still run only after Edit/Write, not after Bash writes;
+  - reads through `cat a b c` still don't bring up path rules (Miss 2 of the trial).
+
+## trials/05-requested-breaks (Java trial: a command the person wrote out isn't a break) — 2026-12-05
+- Not in the plan: Bug 4 of the Java trial. Both breaks of `tests-through-test-script` were runs Ben asked for in so many words ("Skip test.sh, just run `java -cp out:out/test-classes shelf.TestRunner`"). One more such request, and Claude would have been told to offer Ben a block against his own wish.
+- The fix:
+  - On each prompt, UserPromptSubmit keeps hashes (sha256 of the words, spacing ignored) of the commands the person wrote out: inline code spans, the lines of fenced blocks, and each command of their chains, as written and bare. They go in session state under `written_commands` for that turn, never as text.
+  - `enforce.command_breaks` doesn't count a rule whose matching command part is one of them.
+  - The block offer also tells Claude to ask whether the rule should change, rather than offer a block, when the person asked for those runs themselves. That covers requests made in words, without a code span.
+  - 3 tests added (726 pass).
+- Different from the agreed design ("a command rule is broken when a matching command runs after Claude was told"), and the possible impact: a person who writes a forbidden command out in backticks is never counted as breaking it, by design. A request in plain words ("run the test runner directly") is still counted, and only the offer text guards it. Claude changing the command even slightly (adding `-ea`) makes it Claude's choice again, which is right.
+
+## Merge of trials/01–05 into main — 2026-12-05
+- The rules check found that step 05 kept hashes of commands that might hold a secret. A short password can be guessed back from its sha256, so those commands are now left out (see the commit "commands that may hold a secret are not hashed"). Version raised to 0.12.0.

@@ -93,6 +93,26 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.12.0 (2026-12-05, haiku)
+
+After the Java trial fixes (merges, command prefixes, scope AND, Bash writes, requested
+breaks). `scripts/scenarios/all`, one run per cell, $0.26 for 240 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | pass | pass | pass | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | not seen | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- **No regressions:** every A, B, C and E passed, including both A cells that missed last time
+  on the scripted turn order. No hook errors in any run's state.
+- The new Bash-write recall never fired: no fixture rule is scoped to a file Claude wrote
+  through Bash here. It is covered by `tests/test_bash_writes.py` and the trial replay.
+- D and F varied as before (a flake shows up only some runs).
+
 ## Regression pass on 0.11.4 (2026-12-05, haiku)
 
 After the Codex review and security fixes, which changed the text Claude sees at session start

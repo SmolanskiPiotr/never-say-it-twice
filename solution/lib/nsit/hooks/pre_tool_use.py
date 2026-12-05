@@ -27,8 +27,8 @@ from typing import TYPE_CHECKING, Any, Mapping
 from nsit.core import match, texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.core.select import CHARS_PER_TOKEN
-from nsit.hooks import capture, common, enforce
-from nsit.io import clock, session, stats, trust
+from nsit.hooks import bash_writes, capture, common, enforce
+from nsit.io import trust
 from nsit.io.files import read_head
 from nsit.io.store import MEMORY_DIR
 
@@ -70,7 +70,7 @@ def _for_file(ctx: HookContext, tool: str, tool_input: Mapping[str, Any]) -> dic
     if blocks:
         return enforce.deny(ctx, blocks)
     text = read_head(ctx.root / path, max_bytes) + "\n" + new
-    matched = _not_yet_shown(ctx, match.for_file(candidates, path, text))
+    matched = common.not_yet_shown(ctx, match.for_file(candidates, path, text))
     if not matched:
         return {}
     return _context(texts.rules_for_file(path, matched, _limit(ctx)))
@@ -98,8 +98,11 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     blocks = [e for e in found if e.strength is Strength.BLOCK]
     if blocks:
         return enforce.deny(ctx, blocks)
-    offers = enforce.command_breaks(ctx, found)  # before marking shown: a first showing isn't one
-    matched = _not_yet_shown(ctx, found)
+    bash_writes.started(ctx)
+    offers = enforce.command_breaks(
+        ctx, found, command
+    )  # before marking shown: a first showing isn't one
+    matched = common.not_yet_shown(ctx, found)
     parts = [texts.rules_for_command(matched, _limit(ctx))] if matched else []
     return _context("\n".join(parts + offers)) if parts or offers else {}
 
@@ -117,16 +120,6 @@ def _in_state_dir(ctx: HookContext, raw_path: str) -> bool:
     folder = ctx.state_dir.resolve()
     resolved = target.resolve()
     return resolved == folder or folder in resolved.parents
-
-
-def _not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:
-    """The entries not shown yet this session, now marked as shown and counted in the stats."""
-    current = ctx.session
-    if current is None or not matched:
-        return matched
-    fresh = current.add(session.SHOWN, [common.key(e) for e in matched])
-    stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
-    return [e for e in matched if common.key(e) in fresh]
 
 
 def _limit(ctx: HookContext) -> int:

@@ -58,6 +58,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     replace = sub.add_parser("replace", help="replace an entry with the same id (TOML on stdin)")
     replace.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
+    replace.add_argument(
+        "--merged-from",
+        metavar="ID",
+        action="append",
+        help="a rule this one now covers: removed, its history kept here, and no flip counted",
+    )
     _gate_options(replace)
 
     sub.add_parser("status", help="counts per kind and problems (the default)")

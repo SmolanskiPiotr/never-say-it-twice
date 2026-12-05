@@ -96,6 +96,14 @@ def test_a_block_rule_refuses_its_command(repo: Path, tmp_path: Path) -> None:
     assert not denied(bash(repo, "dotnet build DemoApp.slnx", "s"))
 
 
+@pytest.mark.parametrize(
+    "command", ["time dotnet build", "DOTNET_NOLOGO=1 dotnet build", "(dotnet build)"]
+)
+def test_a_block_rule_refuses_its_command_behind_a_prefix(repo: Path, command: str) -> None:
+    rules(repo, "tooling.toml", BUILD + 'strength = "block"\n')
+    assert denied(bash(repo, command, "s"))
+
+
 GENERATED = ENTRY.format(
     id="generated-is-generated",
     text="Never edit generated/; change the generator instead.",
@@ -132,6 +140,40 @@ def test_a_content_block_looks_at_the_new_text_only(repo: Path) -> None:
     assert denied(tool(repo, "Write", bad))
 
 
+NO_PRINT_IN_SERVICE = ENTRY.format(
+    id="service-no-console-output",
+    text="No System.out or System.err in the service layer.",
+    extra=(
+        'strength = "block"\n\n[entry.scope]\npaths = ["src/service/**"]\n'
+        "content = 'System\\.(out|err)'"
+    ),
+)
+
+
+def test_paths_and_content_together_block_that_text_in_those_paths(repo: Path) -> None:
+    rules(repo, "conventions.toml", NO_PRINT_IN_SERVICE)
+    service = str(repo / "src" / "service" / "Loans.java")
+    doc = {"file_path": service, "old_string": "/** Old. */", "new_string": "/** New. */"}
+    assert not denied(tool(repo, "Edit", doc))  # in the paths, but not the text
+    debug = {"file_path": service, "old_string": "a();", "new_string": "System.out.println(a);"}
+    assert denied(tool(repo, "Edit", debug))
+    cli_main = {"file_path": str(repo / "src" / "cli" / "Main.java"), "content": "System.out.x"}
+    assert not denied(tool(repo, "Write", cli_main))  # the text, but not in the paths
+
+
+def test_paths_and_content_together_show_the_rule_only_where_both_hold(repo: Path) -> None:
+    rules(repo, "conventions.toml", NO_PRINT_IN_SERVICE)
+    folder = repo / "src" / "service"
+    folder.mkdir(parents=True)
+    (folder / "Quiet.java").write_text("class Quiet {}\n")
+    (folder / "Loud.java").write_text("class Loud { void a() { System.err.println(1); } }\n")
+    (repo / "Main.java").write_text("class Main { void a() { System.out.println(1); } }\n")
+    assert tool(repo, "Read", {"file_path": str(folder / "Quiet.java")}) == {}
+    assert tool(repo, "Read", {"file_path": str(repo / "Main.java")}) == {}
+    loud = tool(repo, "Read", {"file_path": str(folder / "Loud.java")})
+    assert "[service-no-console-output]" in loud["hookSpecificOutput"]["additionalContext"]
+
+
 # --- breaks and the offer --------------------------------------------------------------------
 
 
@@ -143,6 +185,23 @@ def test_running_an_indexed_command_rule_is_a_break_once_per_session(
     answer = bash(repo, "dotnet build", "s1")
     assert "[build-with-script]" in answer["hookSpecificOutput"]["additionalContext"]
     assert not denied(answer)  # a reminder, not a block
+    bash(repo, "dotnet build", "s1")
+    assert times_broken(tmp_path, "tooling:build-with-script") == 1
+
+
+def prompt(repo: Path, text: str, session: str) -> None:
+    hook(repo, "user-prompt-submit", {"prompt": text}, session)
+
+
+def test_a_command_the_person_wrote_out_is_not_a_break(repo: Path, tmp_path: Path) -> None:
+    rules(repo, "tooling.toml", BUILD)
+    start(repo, "s1")
+    prompt(repo, "Skip the script, just run `dotnet build` for me.", "s1")
+    bash(repo, "dotnet build", "s1")
+    assert times_broken(tmp_path, "tooling:build-with-script") == 0
+    prompt(repo, "Now build it again.", "s1")  # a new turn: the request is gone
+    state = (tmp_path / "state").rglob("session-s1.json")
+    assert all("dotnet" not in f.read_text() for f in state)  # only hashes were ever kept
     bash(repo, "dotnet build", "s1")
     assert times_broken(tmp_path, "tooling:build-with-script") == 1
 
@@ -164,7 +223,7 @@ def test_a_block_is_offered_every_n_breaks(repo: Path, tmp_path: Path) -> None:
         contexts.append(
             bash(repo, "dotnet build", session)["hookSpecificOutput"]["additionalContext"]
         )
-    offered = ["offer the person to make it a hard block" in c for c in contexts]
+    offered = ["offer them to make it a hard block" in c for c in contexts]
     assert offered == [False, True, False, True]
     assert "broken 2 times across sessions" in contexts[1]
     assert 'strength = "block"' in contexts[1]
@@ -207,5 +266,5 @@ def test_the_block_offer_names_note_for_a_command_that_is_right_to_run(repo: Pat
     rules(repo, "tooling.toml", BUILD)
     start(repo, "s1")
     context = bash(repo, "dotnet build", "s1")["hookSpecificOutput"]["additionalContext"]
-    assert "offer the person to make it a hard block" in context
+    assert "offer them to make it a hard block" in context
     assert 'offer `strength = "note"` instead' in context
