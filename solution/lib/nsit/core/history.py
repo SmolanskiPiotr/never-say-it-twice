@@ -7,6 +7,8 @@ goes up by one. The list isn't a chain:
 - a position that becomes the rule again leaves the list.
 So the list grows with the number of distinct alternatives, never with the number of changes,
 and a high `flips` count shows a contested topic.
+
+A merge (`mem replace --merged-from`) is not a change of mind: see `merged`.
 """
 
 from __future__ import annotations
@@ -34,6 +36,22 @@ def superseded(old: Entry, new: Entry) -> Entry:
     positions = _put(positions, new.rejected)
     kept = tuple(p for p in positions if not same_position(p.text, new.text))
     return dataclasses.replace(new, rejected=kept, flips=old.flips + (1 if changed else 0))
+
+
+def merged(old: Entry, new: Entry, absorbed: Iterable[Entry]) -> Entry:
+    """`new` as it should be stored when it replaces `old` by taking in the `absorbed` rules.
+
+    A merge widens the rule; it doesn't reverse it. So the old text is not a rejected position
+    and `flips` doesn't go up. What each absorbed rule had set aside still holds, so its
+    positions and flips carry over."""
+    taken = list(absorbed)
+    positions = list(old.rejected)
+    for rule in taken:
+        positions = _put(positions, rule.rejected)
+    positions = _put(positions, new.rejected)
+    kept = tuple(p for p in positions if not same_position(p.text, new.text))
+    flips = old.flips + sum(rule.flips for rule in taken)
+    return dataclasses.replace(new, rejected=kept, flips=flips)
 
 
 def look_alikes(old: Entry, new: Entry, limits: Similar) -> list[Rejected]:

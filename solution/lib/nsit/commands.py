@@ -159,8 +159,16 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     entry, code = _prepare(ctx, kind, args, io)
     if entry is None:
         return code
-    result = _write(lambda: ctx.store.replace(entry), texts.replaced, ctx, io)
+    absorbed = _absorbed(ctx, entry, args.merged_from or [], io.err)
+    return EXIT_REFUSED if absorbed is None else _replace(ctx, entry, absorbed, io)
+
+
+def _replace(ctx: Context, entry: Entry, absorbed: tuple[Entry, ...], io: Streams) -> int:
+    """Write the replacement, remove what it merged in, and say what else to look at."""
+    result = _write(lambda: ctx.store.replace(entry, absorbed), texts.replaced, ctx, io)
     if result is None or result.entry is None:
+        return EXIT_REFUSED
+    if not _remove_absorbed(ctx, entry.id, absorbed, io):
         return EXIT_REFUSED
     _check_anchors(entry, ctx, io)
     old = result.previous
@@ -168,6 +176,35 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if alike:
         io.out.write("\n" + texts.rejected_look_alikes(entry.id, [p.text for p in alike]))
     return EXIT_OK
+
+
+def _absorbed(ctx: Context, entry: Entry, ids: list[str], err: TextIO) -> tuple[Entry, ...] | None:
+    """The rules a merge takes in (`--merged-from`), as stored; None if one can't be."""
+    found: list[Entry] = []
+    for entry_id in dict.fromkeys(ids):
+        if entry_id == entry.id:
+            err.write(texts.merged_from_itself(entry_id))
+            return None
+        kind = _kind_of(ctx, entry_id, None, err)
+        if kind is None:
+            return None
+        found.extend(e for e in ctx.store.load(kind).entries if e.id == entry_id)
+    return tuple(found)
+
+
+def _remove_absorbed(ctx: Context, into: str, absorbed: tuple[Entry, ...], io: Streams) -> bool:
+    """Remove each merged rule; the merged one already holds what they said."""
+    for rule in absorbed:
+        try:
+            result = ctx.store.remove(rule.kind, rule.id)
+        except LockTimeout:
+            io.err.write(texts.busy() + texts.merge_unfinished(rule.id))
+            return False
+        if not result.ok:
+            io.err.write(texts.invalid(result.problems) + texts.merge_unfinished(rule.id))
+            return False
+        io.out.write(texts.merged_away(rule.id, into, str(result.path.relative_to(ctx.root))))
+    return True
 
 
 def _check_anchors(entry: Entry, ctx: Context, io: Streams) -> None:

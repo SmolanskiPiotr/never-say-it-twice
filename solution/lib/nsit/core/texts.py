@@ -332,6 +332,24 @@ def forgotten(entry_id: str, path: str, copies: int = 1) -> str:
     return f"{PREFIX}: removed {what} from {path}. git keeps its history.\n"
 
 
+def merged_away(entry_id: str, into: str, path: str) -> str:
+    return (
+        f"{PREFIX}: merged {entry_id} into {into} and removed it from {path}. "
+        "git keeps its history.\n"
+    )
+
+
+def merged_from_itself(entry_id: str) -> str:
+    return f"{PREFIX}: {entry_id} can't be merged into itself. Nothing was written.\n"
+
+
+def merge_unfinished(entry_id: str) -> str:
+    return (
+        f"{PREFIX}: the merged rule was written, but {entry_id} is still stored. "
+        f"Remove it with `mem forget {entry_id}`.\n"
+    )
+
+
 def compaction_note(commands: Sequence[str]) -> str:
     """PreCompact: plain text that becomes part of the compaction instructions."""
     listed = "; ".join(f"`{c}`" for c in commands)

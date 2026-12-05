@@ -12,7 +12,7 @@ import pytest
 
 from nsit import cli
 from nsit.core import tomlread
-from nsit.core.history import look_alikes, same_position, superseded
+from nsit.core.history import look_alikes, merged, same_position, superseded
 from nsit.core.model import Entry, Kind, Rejected
 from nsit.core.settings import Settings
 from nsit.core.validate import parse_entry
@@ -114,6 +114,24 @@ def test_same_position_ignores_spacing_case_and_a_final_stop(a: str, b: str, sam
     assert same_position(a, b) is same
 
 
+def test_a_merge_is_not_a_change_of_mind() -> None:
+    old = superseded(make(TABS, START), make(SPACES, START + DAY))
+    other = superseded(
+        make("Wrap at 100.", START, id="wrap"), make("Wrap at 120.", START + DAY, id="wrap")
+    )
+    both = "Indent with four spaces and wrap at 120."
+    new = merged(old, make(both, START + 2 * DAY), [other])
+    assert new.text == both
+    assert new.flips == 2  # one from each rule's own past, none for the merge
+    assert texts(new) == [TABS, "Wrap at 100."]  # neither merged text is "rejected"
+
+
+def test_a_merge_back_to_a_rejected_position_takes_it_off_the_list() -> None:
+    old = superseded(make(TABS, START), make(SPACES, START + DAY))
+    new = merged(old, make(TABS, START + 2 * DAY), [make("Wrap at 100.", START, id="wrap")])
+    assert texts(new) == []
+
+
 # --- through mem replace -----------------------------------------------------------------------
 
 RULE = """\
@@ -197,3 +215,33 @@ def test_look_alikes_are_earlier_positions_sharing_most_words() -> None:
     assert [p.text for p in look_alikes(old, back, SETTINGS.similar)] == [TABS]
     new = superseded(old, make("Keep lines under 100 characters.", START + 2 * DAY))
     assert look_alikes(old, new, SETTINGS.similar) == []
+
+
+def test_mem_replace_merged_from_removes_the_other_rule_and_counts_no_flip(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wrap = RULE.format(text="Wrap at 120.", why="B.").replace('"indent"', '"wrap"')
+    code, _, err = mem(
+        repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap
+    )
+    assert code == 0, err
+    both = "Indent with four spaces and wrap at 120."
+    code, out, err = mem(
+        repo, "replace", "--merged-from", "wrap", stdin=RULE.format(text=both, why="A and B.")
+    )
+    assert code == 0, err
+    entry = stored(repo)  # exactly one entry left in the file
+    assert entry["text"] == both
+    assert "flips" not in entry
+    assert "rejected" not in entry
+    assert "merged wrap into indent" in out
+
+
+def test_mem_replace_refuses_a_merge_from_an_unknown_or_the_same_rule(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    for other, says in (("nope", "nope"), ("indent", "into itself")):
+        code, _, err = mem(
+            repo, "replace", "--merged-from", other, stdin=RULE.format(text=TABS, why="B.")
+        )
+        assert code == cli.EXIT_REFUSED
+        assert says in err
+    assert stored(repo)["text"] == SPACES

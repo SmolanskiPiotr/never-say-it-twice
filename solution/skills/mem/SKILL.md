@@ -197,6 +197,11 @@ entry (the id is in the entry; no id or kind argument).
   again leaves the list, but only when the text is the same, so **bring a position back with
   its exact text** (reword only if the person asks). If the person gave a different reason for
   dropping the old rule, add a `[[rejected]]` table for the old text with that `why`.
+- **Merging rules** (one rule now says what another said, often to make room in a full kind):
+  `mem replace --merged-from <other-id> <<'EOF'` with the whole merged entry. That is not a
+  change of mind: the old text isn't rejected, `flips` stays, the other rule's history moves
+  into this one, and the other rule is removed. Without the flag, the old text would be filed
+  as rejected.
 - If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
   same thing. If it does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
@@ -271,7 +276,7 @@ they agree to, through `mem` (or git, to put back one side of a merge).
     again with `--secret-reviewed "<why this is not a secret>"`.
 - **"similar to existing entries"**: propose replacing the existing rule. Only if it's truly
   different, run again with `--different-because "<how>"`.
-- **"is full"**: propose merging it into an existing rule (`mem replace`) or retiring one
-  (`mem forget`), and let the person choose.
+- **"is full"**: propose merging two rules of that kind into one (`mem replace --merged-from`)
+  or retiring one (`mem forget`), and let the person choose.
 - **"now holds N of M"**: tell the person the kind is nearly full.
 - **"git config user.name is not set"**: ask the person to set it; don't set it yourself.
