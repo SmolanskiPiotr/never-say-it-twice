@@ -93,6 +93,29 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.13.0 (2026-12-05, haiku)
+
+After the Python trial fixes (`committed_only`, assignment patterns matched as written, two
+capture keywords dropped, the failure sweep's wording). `scripts/scenarios/all`, one run per
+cell, $0.25 for 228 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | pass | pass | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions: B, C and E pass everywhere, and D was caught on both stacks.
+- **Python A missed the same way as on 0.12.1** (before these changes). The s1 failure sweep
+  asked about the plain `pytest` run, but Claude's answer was about the flaky cache test, which
+  shares the fixture. The `pytest-needs-pythonpath-src` proposal came in s2 and s3, out of step
+  with the scripted yes. **Watch:** the sweep now says "your own wrong use of a tool is not a
+  lesson". If Python A keeps missing on later passes, check whether Claude reads a plain
+  `pytest` as its own misuse.
+
 ## Regression pass on 0.12.1 (2026-12-05, haiku)
 
 After the capture fixes (slash-command names skipped; only `mem` writes clear the flag).
