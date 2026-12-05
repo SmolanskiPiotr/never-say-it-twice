@@ -104,6 +104,37 @@ def test_a_block_rule_refuses_its_command_behind_a_prefix(repo: Path, command: s
     assert denied(bash(repo, command, "s"))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        'git commit -m "wip; dotnet build"',  # a separator inside quotes
+        "echo 'run: && dotnet build'",
+        "cat > notes.md <<'EOF'\ndotnet build\nEOF",  # a here-document's body is text
+    ],
+)
+def test_a_block_rule_ignores_its_command_inside_quoted_text(repo: Path, command: str) -> None:
+    # docs/consolidation-review.md, section 2, defect 1
+    rules(repo, "tooling.toml", BUILD + 'strength = "block"\n')
+    assert not denied(bash(repo, command, "s"))
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["mem status && dotnet build", "dotnet build; mem list", "bash <<'EOF'\ndotnet build\nEOF"],
+)
+def test_a_mem_command_in_the_chain_does_not_lift_a_block(repo: Path, command: str) -> None:
+    # docs/consolidation-review.md, section 2, defect 3
+    rules(repo, "tooling.toml", BUILD + 'strength = "block"\n')
+    assert denied(bash(repo, command, "s"))
+
+
+def test_a_mem_write_naming_the_blocked_command_is_not_refused(repo: Path) -> None:
+    rules(repo, "tooling.toml", BUILD + 'strength = "block"\n')
+    command = 'mem replace <<\'EOF\'\nid = "build-with-script"\ntext = "dotnet build fails"\nEOF'
+    assert not denied(bash(repo, command, "s"))
+    assert not denied(bash(repo, "mem show build-with-script && mem list", "s"))
+
+
 GENERATED = ENTRY.format(
     id="generated-is-generated",
     text="Never edit generated/; change the generator instead.",

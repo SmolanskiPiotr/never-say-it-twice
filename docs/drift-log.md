@@ -478,3 +478,19 @@ Template:
   - While checking that the new tests fail without the fix, I used a path-limited `git stash` of `history.py` and popped it at once; the side-session brief says never to stash. Nothing was lost.
 - Left as follow-ups (in the write-up): Stop rounds hiding answers; silent quirks start no sweep; sweeps over Claude's own slips; reads through `cat`; a lookahead trigger after prefix stripping; proposals over the length limit; whole commands as `failed_runs.json` keys; `times_shown` missing `mem show`; a rename resetting `when_utc`.
 - Version 0.15.5 (`look_alikes` skips an unchanged text), on the branch; not merged.
+
+## consolidate/01-shell-chains (consolidation, step 1: one shell reader) — 2026-12-06
+- Not in the plan: step 1 of [consolidation-review.md](consolidation-review.md), asked for by the person after the review. New `core/shell.py` is now the only code that splits a command line. It is used by `match`, `suspicions`, `capture`, `failures` and `turns`, and replaces 3 regex splitters. `match.bare_command` and the prefix regexes moved into it.
+- Fixed the three live defects from the review, each with a test that fails on 0.15.5:
+  1. A quoted `;` or `&&`, or a here-document body, no longer splits off a "command". A block on `^dotnet build` no longer refuses `git commit -m "wip; dotnet build"` or `cat > x.sh <<'EOF'`.
+  2. `export NAME=value` is put in front of the later commands of the chain, as the shell does. A rule asking for `TZ=UTC` no longer counts `export TZ=UTC && mvn test` as a break. This closes run 8's follow-up "a lookahead trigger after prefix stripping" for exported variables.
+  3. A `mem` command in a chain no longer lifts the rules from the rest of it. Only the `mem` parts are left out, so an entry's own text still can't trigger or block its rule. `mem` is now matched by program name, so `mem-server` and quoted text don't count.
+- Different from what the review proposed, and the possible impact:
+  - The review named `shlex`. I wrote a small character reader instead, because `shlex` returns tokens and loses the text as written, and it knows nothing of here-documents. Rules are regexes over what Claude typed, so parts must keep their quotes and spacing. Impact: about 150 lines to maintain, with 50 cases in `tests/test_shell.py`.
+  - A here-document read by a shell (`bash <<'EOF'`) still has its lines matched as commands, as before. Any other here-document body is no longer matched. A rule whose `command_regex` targets text in such a body stops matching. I know of no such rule.
+  - `Suspicion.matches` now also splits at `|` and `&`, like the rule matcher. A failed piped command can match a ledger regex on one of its pipe parts. Clean runs are unchanged, because pipelines never count.
+  - `failures.bare` (the display wrappers) is left as it was. Its output is the key in `failed_runs.json` and in same-code suspicion ids, so changing it would orphan local state.
+  - To check that the new tests fail without the fix, I used a path-limited `git stash` of `solution/` and popped it at once.
+- Tests: 857 pass, also on Python 3.8 (`scripts/dev-check`). `./check` has no FAIL. Not tried in a real Claude session yet.
+- Left as follow-ups: `failures.bare` onto `shell` (with a state migration); the `TRUST_BY_CLAUDE` guard is still a raw regex (deliberately wide); replace semantics, the secret gate in the io layer, and the skill's size (review sections 1, 3 and 4).
+- Version 0.15.6, on the branch; not merged.

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 from nsit.core import failures, texts
 from nsit.core.secrets import Scanner
 from nsit.hooks import same_code, suspects
-from nsit.hooks.capture import MEM_COMMAND
+from nsit.hooks.capture import runs_mem
 from nsit.io import clock, session
 
 if TYPE_CHECKING:
@@ -33,7 +33,7 @@ def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
     current = ctx.session
     if command is None or not isinstance(error, str) or current is None:
         return {}
-    if ctx.payload.get("is_interrupt") or MEM_COMMAND.search(command):
+    if ctx.payload.get("is_interrupt") or runs_mem(command):
         return {}
     notice = suspects.guarded(ctx, lambda: same_code.failed(ctx, command))
     recorder = _recorder(ctx)
@@ -46,7 +46,7 @@ def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
 def post_tool_use(ctx: HookContext) -> dict[str, Any]:
     command = _bash_command(ctx)
     current = ctx.session
-    if command is None or current is None or MEM_COMMAND.search(command):
+    if command is None or current is None or runs_mem(command):
         return {}
     if _printed_failure(ctx, command):
         # it failed after all: recorded, and not counted as a clean run

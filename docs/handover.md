@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-06, consolidation step 1): branch `consolidate/01-shell-chains`, not merged
+
+- **Plugin 0.15.6 on the branch** (main is 0.15.5 after the run 8 merge). A consolidation review ([consolidation-review.md](consolidation-review.md)) found fixes orbiting three root causes. Step 1 is done here: `core/shell.py` is now the one shell reader (quotes, `$( )`, here-documents, redirections, exports). It fixes three live defects in command matching: quoted separators, exported variables, and `mem` in a chain lifting blocks. Next steps from the review, in order: replace semantics with separate flags and a trimmed skill, the secret gate in the io layer, then trials aimed at matching and blocks. Merge after the rules check.
+
 ## Status (2026-12-05, trial loop run 8): branch `trials/16-java-loop-8`, not merged
 
 - **Plugin 0.15.5 on the branch** (main is 0.15.4). The Java loop trial, run 8 ([trials/java-loop-8.md](trials/java-loop-8.md)): 15 Sonnet sessions, $1.70, an everyday store and mostly ordinary work. No false proposals; the block held; a stated rule and a failure (statement tests need UTC) were learned and followed, the gotcha on a fresh clone; a plain rename used `mem replace --renamed-from`. One low bug, fixed with tests and rerun with Sonnet on a clone: a replace that kept the text (the rename) made `mem` name the rule's own rejected alternative as a look-alike and say how to flip to it. `look_alikes` now skips an unchanged text. The supervising session merges after its rules check.

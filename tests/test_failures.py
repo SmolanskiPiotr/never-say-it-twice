@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from nsit import cli
-from nsit.core import failures, match
+from nsit.core import failures
 from nsit.core.secrets import Scanner
 from nsit.core.settings import Failures
 from nsit.hooks import events
@@ -363,16 +363,3 @@ def test_a_command_rule_is_in_the_session_start_index(repo: Path) -> None:
     context = json.loads(run(repo, "session-start", payload))["hookSpecificOutput"]
     assert "- [build-with-script] tooling: " in context["additionalContext"]
     assert "(for commands matching `^dotnet build\\s*$`)" in context["additionalContext"]
-
-
-@pytest.mark.parametrize(
-    ("command", "parts"),
-    [
-        ("dotnet build", ["dotnet build"]),
-        ("cd src && dotnet build || echo no", ["cd src", "dotnet build", "echo no"]),
-        ("a; b | c & d\ne", ["a", "b", "c", "d", "e"]),
-        ("  ", []),
-    ],
-)
-def test_command_parts(command: str, parts: list[str]) -> None:
-    assert match.command_parts(command) == parts
