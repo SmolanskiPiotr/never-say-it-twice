@@ -312,3 +312,22 @@ Template:
 - Not in the plan: Bug 2 of the Java trial. A block with `paths = ["src/shelf/service/**"]` and `content = 'System\.(out|err)'` was accepted, then refused a Javadoc-only edit in the service folder, because `match` OR'd the two. "No X in folder Y" is one of the most natural rules a team writes.
 - The fix: `match._scoped` (used for recall and for blocks). With both path globs and content patterns, a file is in scope only when both hold. For a block, the content is the new text, as before. Either one alone works as before. The skill describes the combination. 2 tests added (715 pass).
 - Different from before, and the possible impact: an entry with both now shows up less often (only where both hold). No stored entry in this repo's fixtures has both. Follow-up: the stale check still scans content patterns over all tracked files, not only those under the entry's paths, so a pattern that only matches outside its paths isn't flagged as stale.
+
+## trials/04-bash-writes (Java trial: files written through Bash get their rules) — 2026-12-05
+- Not in the plan: Bug 1 of the Java trial, the high one. PreToolUse matched Bash only against `command_regex`, so path and content rules, and blocks on them, never applied to files Sonnet wrote with `sed -i`, heredocs or python scripts. It does that routinely (s2 and s13 here, s4 and s9 in the C trial).
+- The fix, in `hooks/bash_writes.py`:
+  - PreToolUse notes when each Bash call that will run starts (session state, keyed by `tool_use_id`).
+  - PostToolUse and PostToolUseFailure take as the command's writes the files `git ls-files -m -o --exclude-standard` lists with an mtime since that start (with 50 ms slack for the kernel's coarse file clock), outside `.memory/`.
+  - Their path and content rules are shown once per session, like for an edit.
+  - A block they break is reported. On PostToolUse that is `decision: "block"` with the reason; on PostToolUseFailure, context. Claude is told to undo only that part and ask the person. The break is counted, and the person gets a one-line notice.
+  - For content, the new text is the lines added since HEAD, or the whole file when it is untracked. A path-only block applies only when the command names the file, so running the generator that owns `generated/` isn't a break.
+  - More than `matching.max_bash_written_files` (default 20) changed files counts as a build's output and is left alone.
+  - `not_yet_shown` moved from `pre_tool_use` to `hooks/common` to be shared. README "How it works" updated. 8 tests added (723 pass).
+  - Replayed the trial's evidence on a clone of the trial repo with the real `mem`: `sed -i` adding `System.out` to `LoanService.java` gets the block reason, the service rules and the notice, in 0.1 s.
+- Different from the agreed design ("a block refuses the call"), and the possible impact:
+  - A Bash write that breaks a block is caught only after it ran. The file holds the text until Claude undoes it, and a commit in the same command would already include it.
+  - Every Bash call now costs one session-file write before it and one `git ls-files` after it. A slow `git ls-files` on a huge repo is bounded by `git.timeout_s`, and it fails open.
+  - A file also touched by another tool while the command ran (an editor save) is treated as the command's write.
+- Follow-ups:
+  - check scripts (`strength = "check"`) still run only after Edit/Write, not after Bash writes;
+  - reads through `cat a b c` still don't bring up path rules (Miss 2 of the trial).

@@ -82,6 +82,9 @@ class Git:
 @dataclass(frozen=True)
 class Matching:
     max_scan_bytes: int = 262144
+    # Files a Bash command changed that get their rules checked; more than this is a build or a
+    # generator's output, not a hand write, and is left alone.
+    max_bash_written_files: int = 20
 
 
 @dataclass(frozen=True)

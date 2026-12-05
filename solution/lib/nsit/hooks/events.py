@@ -8,7 +8,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Dict
 
-from nsit.hooks import capture, checks, failures, pre_tool_use, session_start, stop, turns
+from nsit.hooks import (
+    bash_writes,
+    capture,
+    checks,
+    failures,
+    pre_tool_use,
+    session_start,
+    stop,
+    turns,
+)
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -32,7 +41,7 @@ def nothing(ctx: HookContext) -> dict[str, Any]:
 def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
     """A failed call counts towards the turn too; Bash failures are recorded for the sweep."""
     turns.count_call(ctx)
-    return failures.post_tool_use_failure(ctx)
+    return _with_bash_writes(ctx, failures.post_tool_use_failure(ctx))
 
 
 def post_tool_use(ctx: HookContext) -> dict[str, Any]:
@@ -40,9 +49,23 @@ def post_tool_use(ctx: HookContext) -> dict[str, Any]:
     call for the gotcha sweep."""
     turns.count_call(ctx)
     if ctx.payload.get("tool_name") == "Bash":
-        return failures.post_tool_use(ctx)
+        return _with_bash_writes(ctx, failures.post_tool_use(ctx))
     failures.after_edit(ctx)
     return checks.after_edit(ctx)
+
+
+def _with_bash_writes(ctx: HookContext, answer: dict[str, Any]) -> dict[str, Any]:
+    """Add what bash_writes has to say about the files a Bash command changed."""
+    tool_input = ctx.payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if ctx.payload.get("tool_name") != "Bash" or not isinstance(command, str):
+        return answer
+    extra = bash_writes.after(ctx, command)
+    merged = {**answer, **{k: v for k, v in extra.items() if k != "systemMessage"}}
+    notices = [n for n in (answer.get("systemMessage"), extra.get("systemMessage")) if n]
+    if notices:
+        merged["systemMessage"] = "\n".join(notices)
+    return merged
 
 
 Handler = Callable[["HookContext"], Dict[str, Any]]  # a runtime alias: 3.8 needs typing.Dict
