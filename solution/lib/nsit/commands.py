@@ -154,18 +154,20 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if raw is None:
         io.err.write(texts.bad_input(problem))
         return EXIT_USAGE
-    kind = _kind_of(ctx, str(raw.get("id", "")), args.kind, io.err)
+    renamed_from: str | None = args.renamed_from
+    kind = _kind_of(ctx, renamed_from or str(raw.get("id", "")), args.kind, io.err)
     if kind is None:
         return EXIT_REFUSED
     entry, code = _prepare(ctx, kind, args, io)
     if entry is None:
         return code
     absorbed = _absorbed(ctx, entry, args.merged_from or [], io.err)
-    if absorbed is None:
+    if absorbed is None or not _can_rename(ctx, renamed_from, entry, io.err):
         return EXIT_REFUSED
     given = entry.said_by
     said_by = history.merged_said_by(entry, absorbed, ctx.settings.limits.name_max_chars)
-    code = _replace(ctx, dataclasses.replace(entry, said_by=said_by), absorbed, args.widened, io)
+    entry = dataclasses.replace(entry, said_by=said_by)
+    code = _replace(ctx, entry, absorbed, args, io)
     if code == EXIT_OK:
         unnamed = [r for r in absorbed if not history.named(r.said_by) <= history.named(said_by)]
         if said_by != given:
@@ -175,15 +177,38 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     return code
 
 
+def _can_rename(ctx: Context, old_id: str | None, entry: Entry, err: TextIO) -> bool:
+    """A rename (`--renamed-from`) needs a new id that no rule has yet, in any kind. True when
+    there is no rename."""
+    if old_id is None:
+        return True
+    if entry.id == old_id:
+        err.write(texts.renamed_to_itself(old_id))
+        return False
+    taken = sorted(
+        {kf.kind.value for kf in ctx.store.load_all() for e in kf.entries if e.id == entry.id}
+    )
+    if taken:
+        err.write(texts.rename_id_taken(entry.id, taken))
+        return False
+    return True
+
+
 def _replace(
-    ctx: Context, entry: Entry, absorbed: tuple[Entry, ...], widened: bool, io: Streams
+    ctx: Context, entry: Entry, absorbed: tuple[Entry, ...], args: argparse.Namespace, io: Streams
 ) -> int:
     """Write the replacement, remove what it merged in, and say what else to look at."""
-    result = _write(lambda: ctx.store.replace(entry, absorbed, widened), texts.replaced, ctx, io)
+    widened: bool = args.widened
+    renamed_from: str | None = args.renamed_from
+    result = _write(
+        lambda: ctx.store.replace(entry, absorbed, widened, renamed_from), texts.replaced, ctx, io
+    )
     if result is None or result.entry is None:
         return EXIT_REFUSED
     if not _remove_absorbed(ctx, entry.id, absorbed, io):
         return EXIT_REFUSED
+    if renamed_from is not None:
+        io.out.write("\n" + texts.renamed(renamed_from, entry.id))
     _check_anchors(entry, ctx, io)
     old = result.previous
     if widened and old is not None and entry.source != old.source:

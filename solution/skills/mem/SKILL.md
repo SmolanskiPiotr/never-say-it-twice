@@ -231,6 +231,11 @@ entry (the id is in the entry; no id or kind argument).
   reversed. A part that was right when agreed and **no longer holds** ("that part is dead", "we
   don't do that any more") is not a correction but a change of mind about that part: plain
   `mem replace`, so the dropped part is kept under `rejected` and `flips` shows the topic moved.
+- **Renaming a rule**: keep the id unless the person asks for a new one (say, the old name now
+  says the opposite). Then `mem replace --renamed-from <old-id> <<'EOF'` with the whole entry
+  under its new id: it replaces the rule in place and keeps its history as above (a changed
+  text is filed as rejected and counts a flip; add `--widened` if the position stands). Not
+  `mem add` and `mem forget`: that loses the history and passes a renamed rule off as a new one.
 - If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
   same thing. If it does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
@@ -304,8 +309,9 @@ they agree to, through `mem` (or git, to put back one side of a merge).
   - If it only mentions one (where it's kept, a column or variable name): run the same command
     again with `--secret-reviewed "<why this is not a secret>"`.
 - **"similar to existing entries"**: propose replacing the existing rule; if the new rule
-  combines several into one, it is a merge (`mem replace --merged-from`, under one of their ids).
-  Only if it's truly different, run again with `--different-because "<how>"`.
+  combines several into one, it is a merge (`mem replace --merged-from`, under one of their ids);
+  if it replaces one under a new id, it is a rename (`mem replace --renamed-from <old-id>`). Only
+  if it's truly different, run again with `--different-because "<how>"`.
 - **"is full"**: propose merging two rules of that kind into one (`mem replace --merged-from`)
   or retiring one (`mem forget`), and let the person choose.
 - **"now holds N of M"**: tell the person the kind is nearly full.

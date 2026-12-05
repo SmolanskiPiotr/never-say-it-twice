@@ -419,3 +419,13 @@ def test_replace_checks_anchors_too(repo: Path) -> None:
     run = mem(repo, "replace", stdin=CONSTRAINT.format(anchor="void Draw("))
     assert run.code == 0
     assert '`anchor_gone = "void Draw("`' in run.out
+
+
+def test_the_similar_refusal_says_how_to_rename(repo: Path) -> None:
+    """A rename went through --different-because and a forget (python-loop-7, Bug 1)."""
+    assert mem(repo, "add", "--kind", "gotcha", stdin=GOTCHA).code == cli.EXIT_OK
+    lookalike = GOTCHA.replace("build-needs-solution", "use-build-script")
+    refused(
+        mem(repo, "add", "--kind", "gotcha", stdin=lookalike),
+        "mem replace --renamed-from <old-id>",
+    )

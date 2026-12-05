@@ -93,6 +93,30 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.4 (2026-12-05, haiku)
+
+After loop run 7's fix (`mem replace --renamed-from`). `scripts/scenarios/all`, one run per cell,
+$0.26 for 226 turns, then D rerun with the runner fixed ($0.02).
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | pass | miss (turn order) | pass (scored miss) |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D (rerun) | not paired (command text) | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- **Correction: D "not seen" on 0.15.1–0.15.4 was a runner bug, not chance.** Scenario D stops
+  early when "keeps coming back" appears in the run's transcripts, which it found with
+  `~/.claude/projects/*<cell>*/`. The cell name (`py-D`) also matched every earlier pass's
+  transcripts, so once the 0.15.0 pass raised a suspicion, every later D stopped after session 1
+  and jumped to s11. The 0.15.2 note above called it chance; it wasn't. The runner now looks only
+  in this run's own project folder.
+- With the fix, Node D was caught (score 5 after s5). Python D's flake failed in s4; in s5 haiku
+  ran `make test` behind a `cd` in the same command, so the pass didn't pair with the failure
+  (failed runs are keyed on the whole command, a known follow-up). Not a regression.
+
 ## Regression pass on 0.15.3 (2026-12-05, haiku)
 
 After loop run 5's fix (merge wording in `mem`'s refusals, help and skill). `scripts/scenarios/all`,
@@ -128,7 +152,7 @@ command). `scripts/scenarios/all`, one run per cell, $0.25 for 220 turns.
 | F | not seen | not seen | n/a | n/a |
 
 - No regressions; the fix touches only `mem replace --merged-from` and its messages.
-- **D, not seen two passes running, is chance, not 0.15.x.** In both D cells the flaky test
+- **D, not seen two passes running (corrected under 0.15.4: a scenario-runner bug, not chance).** In both D cells the flaky test
   failed on the very first run, and haiku investigated in that same session with a loop whose
   output went to `/dev/null`, so the scenario never reached a fail in one session and a pass in a
   later one. On 0.15.0 the first run passed and Python D was caught in s5. The test fails about a

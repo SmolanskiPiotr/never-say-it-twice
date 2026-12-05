@@ -133,7 +133,11 @@ class Store:
         return self._edit(entry.kind, change, entry.id)
 
     def replace(
-        self, entry: Entry, absorbed: tuple[Entry, ...] = (), widened: bool = False
+        self,
+        entry: Entry,
+        absorbed: tuple[Entry, ...] = (),
+        widened: bool = False,
+        old_id: str | None = None,
     ) -> EditResult:
         """Replace the entry with the same id, keeping its history (core/history.py): the old
         text joins `rejected` and `flips` goes up when the text changes. With `absorbed` (a
@@ -141,14 +145,18 @@ class Store:
         removing them is the caller's step. `widened` (the new text still says all the old one
         did) is a merge of nothing: no rejected position, no flip, and the stored `source` kept.
         The stored entry is read under the lock, so a change made meanwhile by another session
-        isn't lost."""
+        isn't lost. With `old_id` (a rename), the entry stored under that id is the one replaced,
+        in place, and the new id must not be in the file yet."""
 
         replaced: list[Entry] = []
+        stored_id = old_id or entry.id
 
         def change(rule_file: RuleFile) -> tuple[str | None, list[Problem], Entry | None]:
-            found = blocks.find(rule_file, entry.id)
+            found = blocks.find(rule_file, stored_id)
             if len(found) != 1:
-                return None, [_not_one(entry.id, entry.kind, len(found))], None
+                return None, [_not_one(stored_id, entry.kind, len(found))], None
+            if old_id is not None and blocks.find(rule_file, entry.id):
+                return None, [_not_one(entry.id, entry.kind, 2)], None
             old, _ = parse_entry(entry.kind, rule_file.blocks[found[0]].raw, self.settings)
             replaced.extend([old] if old is not None else [])
             if old is None:

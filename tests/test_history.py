@@ -362,3 +362,96 @@ def test_mem_replace_merged_from_says_when_an_author_did_not_fit(repo: Path) -> 
     assert code == 0, err
     assert stored(repo)["said_by"] == "Ann"
     assert "wrap: said by Bo" in out
+
+
+# --- renaming ----------------------------------------------------------------------------------
+# Asked to rename round-eighths to round-quarters as its text changed, Claude went through
+# `mem add --different-because` and `mem forget`: the flip was lost and the escape hatch was used
+# for a rule that wasn't different (docs/trials/python-loop-7.md, Bug 1).
+
+
+def renamed(text: str, why: str, new_id: str = "indentation") -> str:
+    return RULE.format(text=text, why=why).replace('"indent"', f'"{new_id}"')
+
+
+def test_mem_replace_renamed_from_keeps_the_history_under_the_new_id(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))
+    code, out, err = mem(
+        repo, "replace", "--renamed-from", "indent", stdin=renamed(SPACES, "The formatter.")
+    )
+    assert code == 0, err
+    entry = stored(repo)  # exactly one entry left, under the new id
+    assert entry["id"] == "indentation"
+    assert entry["flips"] == 1
+    assert [r["text"] for r in entry["rejected"]] == [TABS]
+    assert "renamed indent to indentation" in out
+    assert "git log -S 'id = \"indent\"' -- .memory" in out
+
+
+def test_mem_replace_renamed_from_with_widened_counts_no_flip(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wider = "Indent with four spaces, and wrap at 120."
+    code, _, err = mem(
+        repo,
+        "replace",
+        "--renamed-from",
+        "indent",
+        "--widened",
+        stdin=renamed(wider, "A, B."),
+    )
+    assert code == 0, err
+    entry = stored(repo)
+    assert (entry["id"], entry["text"], entry["source"]) == ("indentation", wider, "said in review")
+    assert "flips" not in entry
+
+
+def test_mem_replace_renamed_from_keeps_the_rules_place_in_the_file(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))
+    wrap = RULE.format(text="Wrap at 120.", why="B.").replace('"indent"', '"wrap"')
+    mem(repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap)
+    code, _, err = mem(repo, "replace", "--renamed-from", "indent", stdin=renamed(SPACES, "C."))
+    assert code == 0, err
+    text = (repo / MEMORY_DIR / Kind.CONVENTION.file_name).read_text(encoding="utf-8")
+    ids = [e["id"] for e in tomlread.loads(text)["entry"]]
+    assert ids == ["indentation", "wrap"]
+
+
+def test_mem_replace_renamed_from_refuses_an_unknown_same_or_taken_id(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))
+    wrap = RULE.format(text="Wrap at 120.", why="B.").replace('"indent"', '"wrap"')
+    mem(repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap)
+    for old, new_id, says in (
+        ("nope", "indentation", "No entry has the id nope"),
+        ("indent", "indent", "already its id"),
+        ("indent", "wrap", "already a rule"),
+    ):
+        code, _, err = mem(
+            repo, "replace", "--renamed-from", old, stdin=renamed(SPACES, "C.", new_id)
+        )
+        assert code == cli.EXIT_REFUSED, (old, new_id)
+        assert says in err, err
+    text = (repo / MEMORY_DIR / Kind.CONVENTION.file_name).read_text(encoding="utf-8")
+    assert [e["text"] for e in tomlread.loads(text)["entry"]] == [TABS, "Wrap at 120."]
+
+
+def test_mem_replace_renamed_from_refuses_an_id_in_another_kind(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))
+    gotcha = RULE.format(text="Make fails here.", why="B.").replace('"indent"', '"indentation"')
+    mem(repo, "add", "--kind", "gotcha", "--different-because", "a gotcha", stdin=gotcha)
+    code, _, err = mem(repo, "replace", "--renamed-from", "indent", stdin=renamed(SPACES, "C."))
+    assert code == cli.EXIT_REFUSED
+    assert "already a rule in gotcha" in err
+
+
+def test_renamed_from_and_merged_from_are_one_at_a_time(repo: Path) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=TABS, why="A."))
+    with pytest.raises(SystemExit):
+        mem(
+            repo,
+            "replace",
+            "--renamed-from",
+            "indent",
+            "--merged-from",
+            "x",
+            stdin=renamed(SPACES, "C."),
+        )
