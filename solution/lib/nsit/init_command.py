@@ -37,7 +37,8 @@ This project keeps agreed rules in `.memory/`: why each exists, who said it, and
 The plugin brings each rule up when it matters, so there is no need to read those files.
 To add, change or remove a rule, propose it to the person first, then use `mem`. `/mem` shows the
 status. When you confirm a gotcha (a non-obvious quirk of this environment that will bite again,
-every time or only sometimes), propose it then, with the mem skill."""
+every time or only sometimes), propose it then, with the mem skill. Run builds and tests without
+piping them into `tail` or `head`: a pipe hides a failure, so nothing can be learned from it."""
 
 SETTINGS_HEADER = """\
 # never-say-it-twice settings, shared by the team through git.

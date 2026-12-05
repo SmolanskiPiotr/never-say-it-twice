@@ -131,6 +131,11 @@ wrong assumption, a one-off blip with no lasting cause, a bug you fixed in the c
 
 ### Learning from a failure
 
+Run builds and tests **without piping their output into `tail` or `head`**: Claude Code already
+shortens long output, and a pipe reports the last command's exit code, so a failed build looks
+like a success and nothing can be learned from it. If you must pipe, keep the real exit code
+(`set -o pipefail;` in front).
+
 At the end of a turn you may be shown commands that failed and what ran successfully after them.
 Judge them yourself: was one of the later commands the fix, and would a later session make the
 same mistake? A wrong way to build or test, a missing step or an environment quirk is worth

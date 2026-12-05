@@ -84,5 +84,6 @@ def test_the_mem_skill_defines_a_gotcha_by_its_lasting_cause() -> None:
         "with no failing command at all",
         "One passing run proves nothing.",
         "Not a gotcha: a typo",
+        "without piping their output into `tail` or `head`",
     ):
         assert phrase in text, phrase
