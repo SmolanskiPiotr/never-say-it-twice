@@ -134,6 +134,16 @@ def bad_input(reason: str) -> str:
     return f"{PREFIX}: {reason}\n"
 
 
+def secrets_withheld(what: Sequence[str]) -> str:
+    """For `mem list` and `mem show`: entries left out because they look like they hold a
+    secret. Names the file, the entry and the kind of secret, never the value."""
+    return (
+        f"{PREFIX}: withheld, as they look like they hold a secret: {'; '.join(what)}. Don't "
+        "open the file to read them. Tell the person: they remove the secret from the file "
+        "(and from git history if it was pushed), then rotate it.\n"
+    )
+
+
 def not_found(entry_id: str) -> str:
     return f"{PREFIX}: refused. {NOTHING_WRITTEN} No entry has the id {entry_id}.\n"
 

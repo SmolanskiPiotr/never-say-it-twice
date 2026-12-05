@@ -283,3 +283,7 @@ Template:
 - Follow-ups:
   - `mem show <id>` prints an entry the hooks hide for holding a hard-tier secret;
   - at SessionStart, tell the person which rules changed since their last session on this machine.
+
+## wrapup/05-review (Codex recheck: secrets in mem list and mem show) — 2026-12-05
+- Planned (the follow-up noted with the security fixes, which Codex's recheck also raised). `mem list` and `mem show` now withhold an entry with a hard-tier secret, as the hooks already did. The filter is shared as `Store.holding_secrets`, moved from `hooks/common.py`. Version 0.11.4. 2 tests added. Details: [code-review.md](code-review.md), "Codex recheck".
+- Different from before, and the possible impact: `mem list` can now end with a "withheld" line, and `mem show <id>` of such an entry now exits 1. The person still sees the entry at SessionStart and in `/mem doctor`. Claude can still read `.memory/*.toml` directly. That is not blocked, because reading the repo's own files is ordinary work; the withheld line tells it not to.

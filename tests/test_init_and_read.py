@@ -232,3 +232,37 @@ def test_show_a_missing_id(repo: Path) -> None:
     run = mem(repo, "show", "nope")
     assert run.code == cli.EXIT_REFUSED
     assert "No entry has the id nope" in run.err
+
+
+FAKE_GITHUB_TOKEN = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"  # split so no scanner flags it
+
+
+def committed_secret(repo: Path) -> None:
+    """A rule that got a token past the write gate (a hand edit, a teammate's commit)."""
+    mem(repo, "add", "--kind", "gotcha", stdin=GOTCHA)
+    path = repo / ".memory" / "gotchas.toml"
+    text = path.read_text(encoding="utf-8")
+    path.write_text(text.replace("The root holds two solutions.", FAKE_GITHUB_TOKEN))
+
+
+def test_list_withholds_an_entry_holding_a_secret(repo: Path) -> None:
+    committed_secret(repo)
+    mem(repo, "add", "--kind", "principle", stdin=PRINCIPLE)
+    for argv in (["list"], ["list", "--full"], ["list", "--kind", "gotcha", "--full"]):
+        run = mem(repo, *argv)
+        assert run.code == cli.EXIT_OK
+        assert FAKE_GITHUB_TOKEN not in run.out + run.err
+        assert "gotcha build-needs-solution:" not in run.out
+        assert "withheld" in run.out
+        assert "gotchas.toml: build-needs-solution (a GitHub token)" in run.out
+    assert "utc-everywhere" in mem(repo, "list").out
+    assert "withheld" not in mem(repo, "list", "--kind", "principle").out
+
+
+def test_show_refuses_an_entry_holding_a_secret(repo: Path) -> None:
+    committed_secret(repo)
+    run = mem(repo, "show", "build-needs-solution")
+    assert run.code == cli.EXIT_REFUSED
+    assert run.out == ""
+    assert FAKE_GITHUB_TOKEN not in run.err
+    assert "gotchas.toml: build-needs-solution (a GitHub token)" in run.err

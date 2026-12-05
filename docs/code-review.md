@@ -63,4 +63,16 @@ Closing these takes isolation the plugin can't provide: a separate OS user or a 
 
 So the hard tier refuses what is near-certain, and the soft tier asks Claude to judge meaning. `--secret-reviewed` can't prove a review happened; it records the reason in the CLI call, and the result is a short rule that shows up in the person's diff.
 
-**Found while checking, not fixed here:** `mem show <id>` prints the stored TOML block as it is, so an entry the hooks hide because it holds a hard-tier secret can still be printed if Claude asks for it by id. A small follow-up: refuse `mem show` for such an entry, naming the kind of secret as `doctor` does.
+**Found while checking, fixed after Codex's recheck (below):** `mem show <id>` printed the stored block as it is, so an entry the hooks hide because it holds a hard-tier secret could still be printed if Claude asked for it by id.
+
+## Codex recheck of the security fixes, 2026-12-05 (`wrapup/05-review` at a0498a3)
+
+Codex confirmed that B is fixed and that C's guards add friction but are not a sandbox, as documented above. It found one remaining gap, which was real:
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| `mem list` and `mem show` print stored entries without the hard-secret filter the hooks use, so a committed credential can reach Claude if it runs them | real (`mem show` was already noted above; `mem list`, including `--full`, had the same gap) | The filter moved from `hooks/common.py` to `Store.holding_secrets`, and the hooks, `mem list` and `mem show` all use it. `mem list` leaves such entries out and ends with one "withheld" line naming the file, the entry and the kind of secret. `mem show` refuses with that line. Neither prints the value. `/principles` and `/gotchas` read through `mem list`, so they are covered too. |
+
+Codex's other points (prompt injection and heuristic secret scanning) restate A and D above, which can't be fully closed.
+
+Still readable by other routes, as with the trust list (C): Claude can open `.memory/*.toml` with Read or `cat`, like any file in the repo. Blocking reads of a repo's own files would break ordinary work, and the person sees the secret at SessionStart and in `/mem doctor` either way. The withheld line tells Claude not to open the file and to tell the person instead.
