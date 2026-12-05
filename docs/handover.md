@@ -6,7 +6,7 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
 
 ## Status (2026-12-05, 23:45 UTC): start here next session
 
-- **On `main`, plugin 0.11.0, nothing pushed** (the person pushes). Since the last status:
+- **On `main`, plugin 0.11.1, nothing pushed** (the person pushes). 0.11.1 fixes a secret-scan gap in the same-code signal, found after the 0.11.0 merge (drift log, wrapup/04b). Since the last status:
   - `wrapup/01` tidy;
   - `wrapup/02` fixtures for Python, Node, Rust and Godot (`scripts/make-stack-fixture`);
   - `wrapup/03` a scenario runner, scorer and summariser in `scripts/scenarios/`, with results on four stacks and three models in [scenario-results.md](scenario-results.md);
