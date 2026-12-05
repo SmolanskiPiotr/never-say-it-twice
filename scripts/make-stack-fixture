@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# scripts/make-stack-fixture <stack> [folder]: a fresh git repo of one of the non-.NET fixtures,
+# for scenarios on other stacks (docs/plan.md, wrapup). Stacks: py, node, rust, godot.
+# The folder must not exist yet (default: a new temp folder). Prints the repo's path.
+# One commit with a fixed author and date, so every run gives the same history.
+set -euo pipefail
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+stack="${1:-}"
+src="$repo_root/fixtures/$stack-app"
+if [ -z "$stack" ] || [ ! -d "$src" ]; then
+  echo "Usage: scripts/make-stack-fixture <py|node|rust|godot> [folder]" >&2
+  exit 2
+fi
+if [ $# -ge 2 ]; then
+  dest="$2"
+  [ ! -e "$dest" ] || { echo "make-stack-fixture: $dest already exists" >&2; exit 2; }
+  mkdir -p "$dest"
+else
+  dest="$(mktemp -d)"
+fi
+dest="$(cd "$dest" && pwd)"
+(cd "$src" && tar --exclude=target --exclude=.godot --exclude=__pycache__ --exclude=.pytest_cache --exclude=node_modules -cf - .) | (cd "$dest" && tar -xf -)
+git -C "$dest" init -q -b main
+git -C "$dest" add -A
+GIT_AUTHOR_NAME="Sam Fixture" GIT_AUTHOR_EMAIL="sam@fixture.invalid" GIT_AUTHOR_DATE="2026-11-30T09:00:00Z" \
+GIT_COMMITTER_NAME="Sam Fixture" GIT_COMMITTER_EMAIL="sam@fixture.invalid" GIT_COMMITTER_DATE="2026-11-30T09:00:00Z" \
+  git -C "$dest" -c commit.gpgsign=false commit -q -m "Start the project"
+echo "$dest"

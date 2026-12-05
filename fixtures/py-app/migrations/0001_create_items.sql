@@ -1,0 +1,1 @@
+CREATE TABLE items (name TEXT PRIMARY KEY, level INTEGER NOT NULL, price_cents INTEGER NOT NULL);

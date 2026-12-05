@@ -199,3 +199,14 @@ Template:
   - the marketplace has a description, so `claude plugin validate .` passes without a warning.
 - Not done: moving shared test fixtures to `conftest.py`. The 20 `repo` fixtures each set up something different (`mem init` or not, settings, a git user), and only the `mem` helper repeats exactly. Merging them would churn 20 files for little gain.
 - Possible impact: a `settings.toml` that sets `stale.unshown_sessions` now gets "unknown setting". `mem init` only ever wrote it commented out.
+
+## wrapup/02-stack-fixtures — 2026-12-05 17:50 UTC
+- Planned: four non-.NET fixtures with real quirks, and `scripts/make-stack-fixture`.
+- Done as planned:
+  - **Python (`py-app`):** a `src/` layout; plain `pytest` fails at collection, and `make test` sets `PYTHONPATH=src`. A background cache warm-up makes one test fail about 1 run in 3.
+  - **Node (`node-app`):** plain `node --test` also runs the smoke test, which needs a server; `npm test` runs only `test/`. A slow rates "service" makes one test fail about 1 run in 4.
+  - **Rust (`rust-app`):** a workspace whose `legacy` crate no longer compiles; `cargo test -p shelf` works.
+  - **Godot (`godot-app`):** a fresh checkout has no `.godot/` cache, so `class_name Player` isn't declared (a real Godot 4.7 parse error) until `godot --headless --import` has run; `./run-tests.sh` imports first.
+  - Tests check each quirk and its working form from a fresh copy, and skip where the tool isn't installed.
+- One fix on the way: Node 22 reads `node --test test/` as one file, so the npm scripts use globs.
+- Rules checked: no client code; all fixtures are our own. No network: no package installs anywhere.
