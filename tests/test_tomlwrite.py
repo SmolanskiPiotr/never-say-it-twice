@@ -177,3 +177,16 @@ def test_each_value_reads_back_the_same(value: object, _: str) -> None:
 def test_unwritable_values_are_an_error() -> None:
     with pytest.raises(TypeError):
         render_value(object())
+
+
+def test_committed_only_is_written_and_read_back() -> None:
+    text = (
+        '[[entry]]\nid = "migrations-frozen"\ntext = "Never edit an old migration."\n'
+        'why = "Shops ran them."\nsaid_by = "Cara"\nrecorded_by = "Cara"\n'
+        'when_utc = 2026-12-05T16:00:00Z\nsource = "said"\n'
+        'scope = { paths = ["migrations/**"], committed_only = true }\nstrength = "block"\n'
+    )
+    entry = parse_block(text, Kind.CONVENTION)
+    assert entry.scope.committed_only
+    assert "committed_only = true" in render_entry(entry)
+    assert parse_block(render_entry(entry), Kind.CONVENTION) == entry

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from nsit.core.model import Entry, Kind
-from nsit.io import clock, session, stats
+from nsit.io import clock, git, session, stats
 from nsit.io.store import KindFile, Store
 
 if TYPE_CHECKING:
@@ -45,6 +45,15 @@ def expired_keys(ctx: HookContext) -> set[str]:
     current = ctx.session
     found = current.load().get(session.EXPIRED) if current is not None else None
     return {str(k) for k in found} if isinstance(found, list) else set()
+
+
+def committed(ctx: HookContext, entries: list[Entry], paths: list[str]) -> set[str]:
+    """Which of `paths` are in HEAD, asked of git only when an entry needs to know (a
+    `committed_only` scope). If git can't say, none is: a broken lookup never refuses a write."""
+    if not any(e.scope.committed_only for e in entries):
+        return set(paths)
+    found = git.committed(ctx.root, paths, ctx.settings.git.timeout_s)
+    return found if found is not None else set()
 
 
 def not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:

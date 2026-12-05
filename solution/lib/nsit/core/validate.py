@@ -49,7 +49,7 @@ KNOWN_FIELDS = frozenset(
         "flips",
     }
 )
-SCOPE_FIELDS = frozenset({"paths", "content", "task"})
+SCOPE_FIELDS = frozenset({"paths", "content", "task", "committed_only"})
 REJECTED_FIELDS = frozenset({"text", "when_utc", "why", "by"})
 
 E = TypeVar("E", bound=Enum)
@@ -106,6 +106,13 @@ class _Reader:
             self.error(key, "must be a list of non-empty strings")
             return ()
         return tuple(value)
+
+    def flag(self, key: str) -> bool:
+        value = self.raw.get(key, False)
+        if not isinstance(value, bool):
+            self.error(key, "must be true or false")
+            return False
+        return value
 
     def table(self, key: str) -> Mapping[str, Any] | None:
         value = self.raw.get(key)
@@ -222,14 +229,17 @@ def _scope(r: _Reader) -> Scope:
     if table is None:
         return Scope()
     for key in table.keys() - SCOPE_FIELDS:
-        r.error(f"scope.{key}", "is not a scope field (paths, content, task)")
+        r.error(f"scope.{key}", "is not a scope field (paths, content, task, committed_only)")
     sub = _Reader(table, r.where, r.problems)
     scope = Scope(
         paths=sub.strings("paths"),
         content=sub.optional_text("content"),
         task=sub.optional_text("task"),
+        committed_only=sub.flag("committed_only"),
     )
     sub.regex("content", scope.content)
+    if scope.committed_only and not scope.paths:
+        r.error("scope.committed_only", "narrows `paths` to committed files, so it needs paths")
     return scope
 
 

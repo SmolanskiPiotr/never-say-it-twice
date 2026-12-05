@@ -83,6 +83,8 @@ def _scope(scope: Scope) -> str:
         table["content"] = scope.content
     if scope.task is not None:
         table["task"] = scope.task
+    if scope.committed_only:
+        table["committed_only"] = True
     return _inline(table)
 
 

@@ -66,11 +66,12 @@ def _for_file(ctx: HookContext, tool: str, tool_input: Mapping[str, Any]) -> dic
     max_bytes = ctx.settings.matching.max_scan_bytes
     new = new_text(tool_input, max_bytes)
     candidates = _candidates(ctx)
-    blocks = match.blocks_for_file(candidates, path, new) if tool != "Read" else []
+    committed = path in common.committed(ctx, candidates, [path])
+    blocks = match.blocks_for_file(candidates, path, new, committed) if tool != "Read" else []
     if blocks:
         return enforce.deny(ctx, blocks)
     text = read_head(ctx.root / path, max_bytes) + "\n" + new
-    matched = common.not_yet_shown(ctx, match.for_file(candidates, path, text))
+    matched = common.not_yet_shown(ctx, match.for_file(candidates, path, text, committed))
     if not matched:
         return {}
     return _context(texts.rules_for_file(path, matched, _limit(ctx)))

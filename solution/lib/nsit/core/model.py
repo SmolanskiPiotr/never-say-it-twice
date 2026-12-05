@@ -55,6 +55,9 @@ class Scope:
     paths: tuple[str, ...] = ()
     content: str | None = None  # a regex over the text of the file being edited
     task: str | None = None  # in words, matched by Claude from the index
+    # Only files already committed (in HEAD): "never edit an old migration" must not refuse a
+    # new one (docs/trials/python-medium.md, Bug 1). New files are out of scope.
+    committed_only: bool = False
 
     @property
     def is_empty(self) -> bool:

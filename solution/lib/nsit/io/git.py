@@ -119,6 +119,17 @@ def tracked_texts_found(
     return answers
 
 
+def committed(cwd: Path, paths: Sequence[str], timeout_s: float) -> set[str] | None:
+    """Which of `paths` (repo-relative) are in HEAD; None if git can't say (no commit yet
+    gives an empty set)."""
+    if not paths:
+        return set()
+    if yes_no(["rev-parse", "--verify", "-q", "HEAD"], cwd, timeout_s) is False:
+        return set()
+    out = run(["ls-tree", "-r", "--name-only", "-z", "HEAD", "--", *paths], cwd, timeout_s)
+    return {f for f in out.split("\0") if f} if out is not None else None
+
+
 def tracked_files(cwd: Path, timeout_s: float) -> list[str] | None:
     """Every tracked file, repo-relative, in POSIX form."""
     out = run(["ls-files", "-z"], cwd, timeout_s)

@@ -389,8 +389,11 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         "something is in place (a package installed, a step done first), add "
         '`strength = "note"`, so running it later isn\'t counted as breaking the rule. A command '
         "that passed when simply run again may still have a lasting cause; say so if you think "
-        "it does. A test that failed until you fixed the code, a typo or a one-off blip is not a "
-        "lesson. If nothing is worth keeping, just finish; don't mention this check."
+        "it does. If an existing rule already names the right command but not why this one "
+        "failed, propose widening it (`mem replace`, same id) rather than adding another. A test "
+        "that failed until you fixed the code, a typo, your own wrong use of a tool (an option "
+        "in the wrong place) or a one-off blip is not a lesson. If nothing is worth keeping, just "
+        "finish; don't mention this check."
     )
 
 

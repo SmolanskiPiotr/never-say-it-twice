@@ -82,7 +82,7 @@ The plugin core knows no language. It only knows **paths, text, commands and exi
 
 ### 3. Schema
 Required: `id` (topic slug), `text` (≤ 200 chars), `why` (≤ 300), `said_by`, `recorded_by`, `when_utc` (TOML datetime ending in `Z`), `source` (short quote, or `commit <sha>`, or `failure`).
-Optional: `scope = { paths = [...], content = "regex", task = "..." }`, `anchors = [...]`, `trigger = { path_glob | content_regex | command_regex }`, `strength = "note" | "remind" | "check" | "block"` (default `remind`), `check = "<command>"`, `expires = { date_after | branch_merged | anchor_gone | file_contains }`, `rejected = [{ text, when_utc, why, by }]`, `flips`.
+Optional: `scope = { paths = [...], content = "regex", task = "...", committed_only = true }` (`committed_only`: the paths cover only files already in HEAD, added 2026-12-05 after the Python trial), `anchors = [...]`, `trigger = { path_glob | content_regex | command_regex }`, `strength = "note" | "remind" | "check" | "block"` (default `remind`), `check = "<command>"`, `expires = { date_after | branch_merged | anchor_gone | file_contains }`, `rejected = [{ text, when_utc, why, by }]`, `flips`.
 
 ### Timestamps (agreed)
 Every stored timestamp, in git or local, is UTC and says so in its name: `*_utc`, with a trailing `Z` (e.g. `when_utc = 2026-12-04T12:13:37Z`). Field names are snake_case, following TOML convention. The validator rejects naive or non-UTC times.

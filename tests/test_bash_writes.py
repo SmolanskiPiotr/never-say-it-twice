@@ -38,6 +38,11 @@ GENERATED = ENTRY.format(
     text="Never edit generated/; change the generator instead.",
     extra='strength = "block"\n\n[entry.scope]\npaths = ["generated/**"]',
 )
+FROZEN = ENTRY.format(
+    id="migrations-frozen",
+    text="Never edit a committed migration; add a new one.",
+    extra='strength = "block"\n\n[entry.scope]\npaths = ["migrations/**"]\ncommitted_only = true',
+)
 RECORDS = ENTRY.format(
     id="domain-records",
     text="Value types in domain/ are records.",
@@ -49,11 +54,13 @@ RECORDS = ENTRY.format(
 def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     path = tmp_path / "repo"
     subprocess.run(["git", "init", "-q", str(path)], check=True)
-    for folder in ("src/service", "src/domain", "generated", ".memory"):
+    for folder in ("src/service", "src/domain", "generated", "migrations", ".memory"):
         (path / folder).mkdir(parents=True)
     (path / "src/service/Loans.java").write_text("class Loans {\n}\n")
     (path / "generated/Api.java").write_text("class Api {}\n")
-    (path / ".memory/conventions.toml").write_text("\n".join([NO_PRINT, GENERATED, RECORDS]))
+    (path / "migrations/0001_start.sql").write_text("CREATE TABLE a (x INTEGER);\n")
+    conventions = "\n".join([NO_PRINT, GENERATED, FROZEN, RECORDS])
+    (path / ".memory/conventions.toml").write_text(conventions)
     subprocess.run(["git", "-C", str(path), "add", "."], check=True)
     subprocess.run(
         [
@@ -202,3 +209,42 @@ def test_too_many_written_files_are_a_build_not_a_write(repo: Path) -> None:
             (repo / f"src/service/Gen{i}.java").write_text("System.out.println(1);\n")
 
     assert "decision" not in bash(repo, "./build.sh", build)
+
+
+# A block on committed files only (docs/trials/python-medium.md, Bug 1): old migrations are
+# frozen, and a new one is the very thing the rule asks for.
+
+
+def test_a_committed_only_block_passes_a_new_file_through_bash(repo: Path) -> None:
+    target = repo / "migrations/0002_more.sql"
+    answer = bash(
+        repo,
+        "printf 'ALTER TABLE a ADD COLUMN y INTEGER;\\n' > migrations/0002_more.sql",
+        lambda: target.write_text("ALTER TABLE a ADD COLUMN y INTEGER;\n"),
+    )
+    assert "decision" not in answer
+    assert "[migrations-frozen]" not in context(answer)
+
+
+def test_a_committed_only_block_still_refuses_a_committed_file_through_bash(repo: Path) -> None:
+    target = repo / "migrations/0001_start.sql"
+    answer = bash(
+        repo,
+        "sed -i 's/x INTEGER/x TEXT/' migrations/0001_start.sql",
+        lambda: target.write_text("CREATE TABLE a (x TEXT);\n"),
+    )
+    assert "[migrations-frozen]" in answer["reason"]
+
+
+def file_call(repo: Path, tool: str, name: str, **fields: str) -> dict[str, Any]:
+    body = {"tool_name": tool, "tool_input": {"file_path": str(repo / name), **fields}}
+    return hook(repo, "pre-tool-use", "PreToolUse", {**body, "tool_use_id": "f1"})
+
+
+def test_a_committed_only_block_passes_a_new_file_through_write(repo: Path) -> None:
+    answer = file_call(repo, "Write", "migrations/0002_more.sql", content="SELECT 1;\n")
+    assert "permissionDecision" not in json.dumps(answer)
+    old = file_call(
+        repo, "Edit", "migrations/0001_start.sql", old_string="x INTEGER", new_string="x TEXT"
+    )
+    assert old["hookSpecificOutput"]["permissionDecision"] == "deny"

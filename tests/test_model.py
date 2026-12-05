@@ -380,3 +380,27 @@ def test_the_approval_command_is_quoted() -> None:
     assert command.endswith(" trust .memory/checks/frees.py")
     # Defence in depth: even a path that slipped past validation stays one argument.
     assert shlex.split(command_for(".memory/checks/a;rm x.py"))[-1] == ".memory/checks/a;rm x.py"
+
+
+# --- committed_only (docs/trials/python-medium.md, Bug 1) --------------------------------------
+
+
+def test_committed_only_narrows_paths() -> None:
+    entry, problems = parse(
+        Kind.CONVENTION, base(scope={"paths": ["migrations/**"], "committed_only": True})
+    )
+    assert errors(problems) == []
+    assert entry is not None
+    assert entry.scope.committed_only
+
+
+@pytest.mark.parametrize(
+    ("scope", "field"),
+    [
+        ({"content": "x", "committed_only": True}, "scope.committed_only"),  # needs paths
+        ({"paths": ["migrations/**"], "committed_only": "yes"}, "committed_only"),
+    ],
+)
+def test_committed_only_must_be_a_flag_on_paths(scope: dict[str, Any], field: str) -> None:
+    _, problems = parse(Kind.CONVENTION, base(scope=scope))
+    assert any(e.startswith(f"{field}:") for e in errors(problems)), errors(problems)
