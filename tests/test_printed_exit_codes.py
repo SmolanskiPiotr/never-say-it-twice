@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 from nsit import cli
-from nsit.core.failures import printed_exit_code
+from nsit.core.failures import bare, printed_exit_code
 
 SESSION = "printed-test"
 
@@ -96,3 +96,28 @@ def test_a_printed_failure_is_not_a_clean_run_for_the_ledger(repo: Path) -> None
     out = io.StringIO()
     cli.main(["suspicions"], out=out, cwd=repo)
     assert "[race] score 5:" in out.getvalue()  # not counted down
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ('./build.sh 2>&1; echo "BUILD EXIT: $?"', "./build.sh"),
+        ('./build.sh 2>&1 | tail -40; echo "E=${PIPESTATUS[0]}"', "./build.sh"),
+        ("./build.sh | head -n 5", "./build.sh"),
+    ],
+)
+def test_a_rerun_without_the_wrapper_is_the_same_command(first: str, second: str) -> None:
+    assert bare(first) == bare(second)
+
+
+def test_different_commands_stay_different() -> None:
+    assert bare("./build.sh; ./run-tests.sh") != bare("./build.sh")
+    assert bare("git log | grep x") == "git log | grep x"
+
+
+def test_a_rerun_without_the_wrapper_counts_as_passed_unchanged(repo: Path) -> None:
+    ran(repo, './build.sh 2>&1; echo "BUILD EXIT: $?"', "stamp: resource busy\nBUILD EXIT: 3\n")
+    ran(repo, "./build.sh", "stamp: version stamped")
+    reason = stop(repo)
+    assert "passed when run again unchanged" in reason
+    assert "it is a suspicion, not a gotcha" in reason

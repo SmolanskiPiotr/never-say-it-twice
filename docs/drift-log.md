@@ -169,3 +169,20 @@ Template:
 - Done: an offline analysis of today's transcripts, then a 60-run headless matrix (3 scenarios × 5 modes × 4 runs, haiku) with a prototype on `rnd/masked-exit-codes` (not for merge). Write-up: [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md).
 - Result: reading a printed non-zero exit code raises the failures the hooks see from about 25% to about 60%, with no false proposals. A note at PreToolUse made no difference. Refusing saw everything, but cost about +50% turns, and a third of its refusals were ordinary exploration.
 - Possible impact: none yet; the person decides what to build.
+
+## suspicions/04-read-exit-codes — 2026-12-05 16:30 UTC
+- Planned (after the R&D, the person: "Yes, build read"): a command that echoes its own non-zero exit code is a failure, whatever the shell said.
+- Done, plus what the headless runs turned up:
+  - **Guard:** codes are read only from commands that echo `$?` or `PIPESTATUS`, so `Status: 404` from a tool never reads as a failure.
+  - **"The same command" ignores the wrappers** (`2>&1`, `| tail …`, `; echo … $?`). Claude reran `./build.sh 2>&1; echo "EXIT: $?"` as plain `./build.sh`, and the two didn't match, so "passed when run again" was never marked.
+  - **A suspicion matches each part of a compound command.** `^\./build\.sh` missed `ls -la && ./build.sh; echo …`, so the sweep never showed the ledger, and Claude called a repeat sighting a one-off.
+  - **The raise is checked again on the Stop right after Claude records a sighting** (still at most once per session). Before, a suspicion that reached the threshold in a turn was raised a session later, after clean runs had pulled it back under.
+  - **The sweep text gives the exact `mem suspect` heredoc.** In one run Claude spent six calls finding `mem` and guessing field names.
+  - **The raise text says to dismiss after a "yes" that finds nothing,** so the person isn't asked again next session.
+  - The sweep says an unconfirmed intermittent cause "is a suspicion, not a gotcha". In one run Claude proposed a gotcha while saying itself the cause wasn't confirmed.
+- **Headless, end to end** (haiku, a closed-source "platform" binary that fails about 1 run in 2 with a vague lock error, one repo across 10 sessions, state kept):
+  - With 03 alone: the failure was hidden by `; echo $?`, and nothing reached the ledger in 4 sessions.
+  - With reading and the fixes above: session 4 noted the suspicion ("the cause isn't confirmed, so I'll log it as a suspicion instead of proposing a rule"); session 5 recognised it and reused the id. Then the two misses above, fixed. Session 10 recorded the third sighting (score 11), was raised at once, and Claude asked one question: "Should I look into the intermittent `build-stamp-version-lock` failure now, or leave it for later?" On "Yes, look into it" it measured 36 of 60 failures and ruled out other processes, couldn't confirm the cause, and proposed nothing. That case led to the dismiss-after-nothing line.
+  - In an earlier run of the visible race (flaky3), reading caught `./build.sh 2>&1 | tail -40; echo "BUILD EXIT: ${PIPESTATUS[0]}"`, and Claude proposed a good gotcha with the cause confirmed.
+  - False positives at the default level: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger. A printed exit code from Claude's own diagnostics (`lsof …; echo "exit $?"`) did trigger the sweep once; Claude dismissed it as its own probing.
+- Possible impact: printed codes from Claude's own diagnostic commands cost an occasional extra sweep round.

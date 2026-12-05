@@ -720,11 +720,15 @@ def suspicion_sweep(ledger: Sequence[Suspicion], raise_at: int) -> str:
     text = (
         f"{PREFIX}: a failure above passed when simply run again, or matches a suspicion. If "
         "you think its cause is something in this environment that fails only some of the "
-        "time (a race, a cold cache, a flaky service), note it in the local ledger with "
+        "time (a race, a cold cache, a flaky service) and you haven't confirmed it, it is a "
+        "suspicion, not a gotcha: note it in the local ledger with "
         "`mem suspect`, without asking the person: an id and one sentence for the cause, and "
         "a `command_regex` for the commands that run into it, if any. Reuse an id below if "
         "it's the same thing; that counts as seen again. If it looks like a one-off, or your "
-        "own mistake, do nothing. Either way, don't mention the ledger unless asked.\n"
+        "own mistake, do nothing. Either way, don't mention the ledger unless asked. The "
+        "command (`mem` is on your PATH):\n"
+        'mem suspect <<\'EOF\'\nid = "<lowercase-words>"\ntext = "<the cause, one sentence>"\n'
+        "command_regex = '<optional: the commands that run into it>'\nEOF\n"
     )
     if ledger:
         text += "Being watched now:\n" + "".join(
@@ -740,7 +744,9 @@ def suspicion_raise(s: Suspicion) -> str:
         f"{PREFIX}: the intermittent failure [{s.id}] keeps coming back: {s.text}{where}. Seen "
         f"{s.flakes} times in {s.runs} runs, last {s.last_flake_utc}. Ask the person, in one "
         "short question, whether to look into it now. Yes: investigate; if you confirm the "
-        "cause, propose a gotcha with the mem skill, then run `mem suspect --drop "
-        f"{s.id}`. No: run `mem suspect --dismiss {s.id}`; it stays quiet much longer. "
-        "Don't investigate before they answer.\n"
+        "cause, or that it keeps failing, propose a gotcha with the mem skill, then run "
+        f"`mem suspect --drop {s.id}`. If you find nothing to keep, tell them what you "
+        f"found and run `mem suspect --dismiss {s.id}`. No: run `mem suspect --dismiss "
+        f"{s.id}`; either way it stays quiet much longer. Don't investigate before they "
+        "answer.\n"
     )

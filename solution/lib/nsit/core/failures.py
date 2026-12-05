@@ -30,6 +30,22 @@ PRINTED_CODE = re.compile(
 )
 
 
+# What Claude wraps around a command to see less of its output or to print its exit code. Two
+# runs of the same command with different wrappers are the same command (core.failures.bare).
+WRAPPERS = (
+    re.compile(r"\s*;\s*echo\b[^;|&]*\$(?:\?|\{?PIPESTATUS)[^;|&]*"),  # ; echo "EXIT: $?"
+    re.compile(r"\s*(?<![|])\|\s*(?:tail|head)\b[^;|&]*"),  # | tail -n 40
+    re.compile(r"\s*2>&1"),
+)
+
+
+def bare(command: str) -> str:
+    """The command without the wrappers that only change what is shown of it."""
+    for wrapper in WRAPPERS:
+        command = wrapper.sub("", command)
+    return " ".join(command.split())
+
+
 PRINTS_CODE = re.compile(r"\$\?|PIPESTATUS")  # the command echoes an exit code itself
 
 
@@ -130,7 +146,7 @@ class Recorder:
         after = list(r.get("after") or [])
         if r.get("prompt_id") != prompt_id or len(after) >= self.limits.commands_after:
             return r
-        if shown == r.get("command") and not r.get("edited_after"):
+        if bare(shown) == bare(str(r.get("command"))) and not r.get("edited_after"):
             r = {**r, "rerun_passed": True}  # the same command, nothing changed: intermittent?
         return r if shown in after else {**r, "after": [*after, shown]}
 

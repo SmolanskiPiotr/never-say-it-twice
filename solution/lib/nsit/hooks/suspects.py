@@ -5,7 +5,8 @@
 - PostToolUse, a Bash command that succeeded: each suspicion it matches loses 1, unless it is the
   identical rerun of a command that failed this turn (that one is a sighting, not a clean run).
 - Stop: the failure sweep gets the ledger index when a failure passed on an identical rerun or
-  matches a suspicion; and at most once per session, a suspicion over its threshold is raised.
+  matches a suspicion; and at most once per session, a suspicion over its threshold is raised,
+  also on the Stop right after Claude recorded the sighting that took it over.
 Hooks never stop for the ledger: a damaged one is left alone here and reported at SessionStart.
 """
 
@@ -13,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
-from nsit.core import suspicions, texts
+from nsit.core import failures, suspicions, texts
 from nsit.core.suspicions import Suspicion
 from nsit.io import session
 from nsit.io import suspicions as ledger_file
@@ -67,18 +68,33 @@ def at_stop(ctx: HookContext, records: Sequence[Mapping[str, Any]]) -> tuple[str
         return "", ""
     related = [r for r in records if r.get("rerun_passed") or _matching(ledger, r)]
     sweep = texts.suspicion_sweep(ledger, ctx.settings.suspicions.raise_at) if related else ""
+    return sweep, _raise(ctx, ledger)
+
+
+def raise_due(ctx: HookContext) -> str:
+    """The raise text for a suspicion over its threshold, once per session; "" otherwise."""
+    if ctx.state_dir is None:
+        return ""
+    try:
+        return _raise(ctx, ledger_file.load(ctx.state_dir))
+    except suspicions.Unreadable:
+        return ""
+
+
+def _raise(ctx: HookContext, ledger: Sequence[Suspicion]) -> str:
+    current = ctx.session
     limits = ctx.settings.suspicions
-    raised = ""
-    if limits.questions == "on" and not current.load().get(session.SUSPICION_RAISED):
-        due = suspicions.due(ledger, limits)
-        if due is not None:
-            current.put(session.SUSPICION_RAISED, due.id)
-            raised = texts.suspicion_raise(due)
-    return sweep, raised
+    if current is None or limits.questions != "on" or current.load().get(session.SUSPICION_RAISED):
+        return ""
+    due = suspicions.due(ledger, limits)
+    if due is None:
+        return ""
+    current.put(session.SUSPICION_RAISED, due.id)
+    return texts.suspicion_raise(due)
 
 
 def _is_rerun(command: str, records: Sequence[Mapping[str, Any]]) -> bool:
-    return any(r.get("command") == command for r in records)
+    return any(failures.bare(str(r.get("command"))) == failures.bare(command) for r in records)
 
 
 def _matching(ledger: Sequence[Suspicion], record: Mapping[str, Any]) -> bool:

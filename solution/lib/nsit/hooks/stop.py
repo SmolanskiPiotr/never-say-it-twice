@@ -30,7 +30,10 @@ def handle(ctx: HookContext) -> dict[str, Any]:
         return {}
     calls = turns.taken(ctx)  # taken every Stop, so a count never runs on into the next turn
     if ctx.payload.get("stop_hook_active"):
-        return {}
+        # Claude is finishing what an earlier block asked; a sighting it just recorded may have
+        # taken a suspicion over its threshold. At most one raise per session ends any loop.
+        raised = suspects.raise_due(ctx)
+        return {"decision": "block", "reason": raised} if raised else {}
     words = current.take(session.CAPTURE)
     records = current.take(session.FAILURES)
     learnable = [r for r in records or [] if isinstance(r, dict) and r.get("after")]

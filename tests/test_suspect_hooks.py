@@ -75,6 +75,7 @@ def test_an_identical_rerun_that_passes_asks_about_the_ledger(repo: Path) -> Non
     reason = stop(repo)
     assert "passed when run again unchanged, with no file edited in between" in reason
     assert "`mem suspect`, without asking the person" in reason
+    assert "mem suspect <<'EOF'\nid = " in reason  # the format, so no guessing
 
 
 def test_an_edit_in_between_is_a_fix_not_a_flake(repo: Path) -> None:
@@ -133,6 +134,7 @@ def test_a_suspicion_over_its_threshold_is_raised_once_per_session(repo: Path) -
     assert "[post-build-race] keeps coming back" in reason
     assert "Seen 2 times in 2 runs" in reason
     assert "mem suspect --dismiss post-build-race" in reason
+    assert "If you find nothing to keep, tell them what you found" in reason
     assert "Don't investigate before they answer" in reason
     assert stop(repo) == ""  # once per session
 
@@ -143,3 +145,22 @@ def test_questions_off_keeps_the_ledger_quiet(repo: Path) -> None:
     mem(repo, "suspect", stdin=RACE)
     assert stop(repo) == ""
     assert score(repo, "post-build-race") == 10
+
+
+def test_a_compound_command_matches_a_suspicion(repo: Path) -> None:
+    mem(repo, "suspect", stdin=RACE)
+    failed(repo, 'ls -la && ./build.sh; echo "EXIT: $?"')
+    passed(repo, "make")
+    assert "- [post-build-race]" in stop(repo)
+
+
+def test_a_sighting_that_reaches_the_threshold_is_raised_at_once(repo: Path) -> None:
+    mem(repo, "suspect", stdin=RACE)
+    failed(repo)
+    passed(repo, "make")
+    assert "keeps coming back" not in stop(repo)  # score 5: the sweep shows the ledger
+    mem(repo, "suspect", stdin=RACE)  # Claude records the sighting: score 10
+    raised = hook(repo, "stop", {"stop_hook_active": True})
+    assert raised["decision"] == "block"
+    assert "[post-build-race] keeps coming back" in raised["reason"]
+    assert hook(repo, "stop", {"stop_hook_active": True}) == {}  # once per session
