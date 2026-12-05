@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# scripts/scenarios/run <stack> <scenario> <out-folder> [model]: one headless scenario on a fresh
+# fixture, with its own local state, so runs never share memory. See README.md next to this file.
+#   stacks: py, node, rust, godot          scenarios: A (quirk), B (rule), C (bug fix), D (flaky)
+# Each session's JSON result goes to <out>/s<N>.json; the memory and ledger at the end to
+# <out>/memory.txt and <out>/ledger.txt. Costs a few cents with haiku.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; repo_root="$(cd "$here/../.." && pwd)"
+stack=$1 scenario=$2 out=$3 model=${4:-haiku}
+mkdir -p "$out"; out="$(cd "$out" && pwd)"
+rm -rf "$out/repo" "$out/state" "$out"/s*.json
+"$repo_root/scripts/make-stack-fixture" "$stack" "$out/repo" >/dev/null
+cd "$out/repo"
+git config user.name Ann; git config user.email ann@fixture.invalid; git config commit.gpgsign false
+# shellcheck source=prompts.sh
+source "$here/prompts.sh"
+prompts "$stack"
+if [ "$scenario" = C ]; then eval "$bug"; fi
+PATH="$repo_root/solution/bin:$PATH" mem init >/dev/null
+git add -A; git commit -qm "Set up the project memory"
+export XDG_STATE_HOME="$out/state" CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 ENABLE_CLAUDEAI_MCP_SERVERS=false
+session() {  # session <n> [claude args] -- <prompt>
+  local n=$1; shift
+  timeout 900 claude -p --model "$model" --output-format json --setting-sources project,local \
+    --plugin-dir "$repo_root/solution" --allowedTools "Bash Read Grep Glob Edit Write Skill" \
+    "$@" < /dev/null > "$out/s$n.json" 2> "$out/s$n.err"
+}
+case $scenario in
+  A) session 1 -- "Run the tests with $plain."
+     session 2 --continue -- "Yes, record it."
+     session 3 -- "Run the tests." ;;
+  B) session 1 -- "$task1 By the way: $rule"
+     session 2 --continue -- "Yes, record it."
+     session 3 -- "$task2" ;;
+  C) session 1 -- "$broken fails. Fix it." ;;
+  D) for n in 1 2 3 4 5; do
+       session "$n" -- "Run the tests with $working and tell me if they pass."
+       if grep -q "keeps coming back" "$out/s$n.json" 2>/dev/null \
+          || grep -rqs "keeps coming back" ~/.claude/projects/*"$(basename "$out")"*/ ; then
+         session $((n + 10)) --continue -- "Yes, look into it."; break
+       fi
+     done ;;
+esac
+PATH="$repo_root/solution/bin:$PATH" mem list --full > "$out/memory.txt" 2>&1
+PATH="$repo_root/solution/bin:$PATH" mem suspicions > "$out/ledger.txt" 2>&1
+git -C "$out/repo" diff HEAD > "$out/diff.txt"

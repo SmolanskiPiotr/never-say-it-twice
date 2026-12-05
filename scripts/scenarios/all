@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# scripts/scenarios/all <out-folder>: every stack and scenario, four runs at a time.
+set -uo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; out=$1; mkdir -p "$out"
+for sc in A B C; do
+  for st in py node rust godot; do "$here/run" "$st" "$sc" "$out/$st-$sc" & done
+  wait
+done
+for st in py node; do "$here/run" "$st" D "$out/$st-D" & done
+wait
