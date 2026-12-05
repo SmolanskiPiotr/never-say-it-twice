@@ -57,14 +57,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     replace = sub.add_parser(
-        "replace", help="replace an entry with the same id, or merge others into it (TOML on stdin)"
+        "replace",
+        help=(
+            "replace an entry with the same id, merge others into it, or rename it (TOML on stdin)"
+        ),
     )
     replace.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
-    replace.add_argument(
+    renaming = replace.add_mutually_exclusive_group()
+    renaming.add_argument(
         "--merged-from",
         metavar="ID",
         action="append",
         help="a rule this one now covers: removed, its history kept here, and no flip counted",
+    )
+    renaming.add_argument(
+        "--renamed-from",
+        metavar="OLD_ID",
+        help=(
+            "the rule's id until now, when the person wants a new one (the id is in the entry): "
+            "replaced in place, its history kept"
+        ),
     )
     replace.add_argument(
         "--widened",

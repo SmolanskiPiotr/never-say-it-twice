@@ -65,8 +65,10 @@ def similar(entries: Sequence[Entry]) -> str:
         + "If the new rule replaces one of these, use `mem replace` with its id. If it "
         "combines rules into one, keep one of their ids and use `mem replace --merged-from "
         "<other-id>` (once for each other rule): it keeps who said each part and removes the "
-        "others. If it is really different, saying something none of these says, run the same "
-        'command again with --different-because "<how>".\n'
+        "others. If it replaces one of them under a new id (the person asked for a rename), use "
+        "`mem replace --renamed-from <old-id>`, which keeps its history. If it is really "
+        "different, saying something none of these says, run the same command again"
+        ' with --different-because "<how>".\n'
     )
 
 
@@ -371,6 +373,30 @@ def merged_authors_missing(entry_id: str, absorbed: Sequence[Entry]) -> str:
         "didn't fit:\n"
         + _lines(f'{r.id}: said by {r.said_by} ("{r.source}")' for r in absorbed)
         + "Tell the person; shorten the names with `mem replace --widened` if they agree.\n"
+    )
+
+
+def renamed(old_id: str, new_id: str) -> str:
+    return (
+        f"{PREFIX}: renamed {old_id} to {new_id}; its history stays with the rule, and `mem "
+        f"history {new_id}` follows it back. Nothing is called {old_id} any more; once this is "
+        f"committed, `git log -S 'id = \"{old_id}\"' -- .memory` finds its commits. Tell the "
+        "person.\n"
+    )
+
+
+def renamed_to_itself(entry_id: str) -> str:
+    return (
+        f"{PREFIX}: refused. {NOTHING_WRITTEN} {entry_id} is already its id: to keep the id, "
+        "leave out --renamed-from.\n"
+    )
+
+
+def rename_id_taken(entry_id: str, kinds: Sequence[str]) -> str:
+    return (
+        f"{PREFIX}: refused. {NOTHING_WRITTEN} The id {entry_id} is already a rule in "
+        f"{' and '.join(kinds)}: a rename needs an id no rule has. To fold the two rules into "
+        "one, use `mem replace --merged-from` instead.\n"
     )
 
 

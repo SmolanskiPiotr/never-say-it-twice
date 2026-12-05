@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, trial loop run 7): branch `trials/15-python-loop-7`, not merged
+
+- **Plugin 0.15.4 on the branch** (main is 0.15.3). The Python loop trial, run 7 ([trials/python-loop-7.md](trials/python-loop-7.md)): 18 Sonnet sessions, $1.95, an everyday store and mostly ordinary work. No false proposals; the block held; a silent quirk and a failure were learned and followed on fresh clones; a `file_contains` constraint ended and was removed; a change of mind was a flip. One low bug, fixed with tests and rerun with Sonnet on a clone: a rule renamed on the person's request went through `mem add --different-because` and `mem forget`, losing the flip. New `mem replace --renamed-from <old-id>`, named in the refusal and the skill. The supervising session merges after its rules check.
+
 ## Status (2026-12-05, trial loop run 5): branch `trials/13-java-loop-5`, not merged
 
 - **Plugin 0.15.3 on the branch** (main is 0.15.2). The Java loop trial, run 5 ([trials/java-loop-5.md](trials/java-loop-5.md)): 16 Sonnet sessions, $1.68, an everyday store and mostly ordinary work. No false proposals, the block held, a learned rule was followed on a fresh clone. One low-medium bug, fixed with tests and rerun with Sonnet on a clone: asked to merge two rules without the skill, Claude used `mem add --different-because` and two forgets. The refusals, `mem --help` and the skill now name `mem replace --merged-from`. The supervising session merges after its rules check.

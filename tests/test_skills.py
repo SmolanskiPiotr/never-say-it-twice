@@ -140,3 +140,13 @@ def test_the_mem_skill_is_used_for_merges() -> None:
     assert "merge or forget one" in frontmatter(text)["description"]
     bullet = text[text.index('- **"similar to existing entries"**') :]
     assert "--merged-from" in bullet[: bullet.index("\n- **", 1)]
+
+
+def test_the_mem_skill_says_how_to_rename_a_rule() -> None:
+    """Asked for a new id, Claude used mem add --different-because and mem forget, losing the
+    flip (docs/trials/python-loop-7.md, Bug 1)."""
+    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
+    section = text[text.index("### Changing a rule") :]
+    section = section[: section.index("\n## ", 1)]
+    assert "--renamed-from <old-id>" in section
+    assert "not `mem add`" in " ".join(section.split()).lower()
