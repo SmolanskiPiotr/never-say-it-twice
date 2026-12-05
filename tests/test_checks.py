@@ -253,3 +253,64 @@ def test_session_start_tells_the_person_which_checks_wait_for_approval(repo: Pat
     assert f"trust {SCRIPT}" in message
     approve(repo, SCRIPT)
     assert "systemMessage" not in hook(repo, "session-start", {"source": "startup"}, "s2")
+
+
+# --- checks on files written through Bash (docs/trials/java-loop-2.md, Bug 1) -----------------
+
+
+def bash_wrote(repo: Path, name: str, text: str, ok: bool = True) -> dict[str, Any]:
+    """PreToolUse for a Bash call, the file written as the command would, then its Post hook."""
+    tool = {"tool_name": "Bash", "tool_input": {"command": f"cat > {name} <<'EOF'"}}
+    call = {**tool, "tool_use_id": "b1"}
+    hook(repo, "pre-tool-use", {**call, "hook_event_name": "PreToolUse"})
+    (repo / name).write_text(text)
+    if ok:
+        post = {**call, "hook_event_name": "PostToolUse", "tool_response": {}}
+        return hook(repo, "post-tool-use", post)
+    failed = {**call, "hook_event_name": "PostToolUseFailure", "error": "Exit code 1"}
+    return hook(repo, "post-tool-use-failure", failed)
+
+
+def test_a_check_runs_on_a_file_written_through_bash(repo: Path) -> None:
+    approve(repo, SCRIPT)
+    answer = bash_wrote(repo, "src/a.py", "x = 1  # TODO\n")
+    assert answer["decision"] == "block"
+    assert "check failed on a file your command just changed" in answer["reason"]
+    assert "check .memory/checks/no-todo.py on src/a.py said:" in answer["reason"]
+    assert "src/a.py: has a TODO" in answer["reason"]
+    stats = json.loads(next((repo.parent / "state").rglob("stats.json")).read_text())
+    assert stats["convention:no-todo"]["times_broken"] == 1
+
+
+def test_a_passing_check_after_bash_says_nothing(repo: Path) -> None:
+    approve(repo, SCRIPT)
+    answer = bash_wrote(repo, "src/a.py", "x = 1\n")
+    assert "decision" not in answer
+    assert "check" not in answer.get("systemMessage", "")
+
+
+def test_a_failing_command_still_gets_its_written_files_checked(repo: Path) -> None:
+    approve(repo, SCRIPT)
+    answer = bash_wrote(repo, "src/a.py", "x = 1  # TODO\n", ok=False)
+    assert "decision" not in answer  # PostToolUseFailure takes context only
+    context = answer["hookSpecificOutput"]["additionalContext"]
+    assert context.startswith("never-say-it-twice: an agreed rule's check failed on a file")
+
+
+def test_an_unapproved_check_after_bash_is_skipped_and_the_person_told(repo: Path) -> None:
+    answer = bash_wrote(repo, "src/a.py", "x = 1  # TODO\n")
+    assert "decision" not in answer
+    assert "no-todo.py" in answer["systemMessage"]
+
+
+def test_a_bash_write_outside_the_checks_scope_runs_nothing(repo: Path) -> None:
+    approve(repo, SCRIPT)
+    answer = bash_wrote(repo, "notes.txt", "TODO later\n")
+    assert "decision" not in answer
+
+
+def test_a_failed_checks_rule_is_said_once_after_bash(repo: Path) -> None:
+    approve(repo, SCRIPT)
+    answer = bash_wrote(repo, "src/a.py", "x = 1  # TODO\n")
+    assert "[no-todo]" in answer["reason"]
+    assert "[no-todo]" not in answer.get("hookSpecificOutput", {}).get("additionalContext", "")

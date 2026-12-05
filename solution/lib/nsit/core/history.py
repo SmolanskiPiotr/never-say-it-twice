@@ -9,7 +9,8 @@ So the list grows with the number of distinct alternatives, never with the numbe
 and a high `flips` count shows a contested topic.
 
 A merge (`mem replace --merged-from`) or a widening (`--widened`: the new text still says all the
-old one did, and more) is not a change of mind: see `merged`.
+old one did, and more, or fixes a wrong detail such as an example) is not a change of mind: see
+`merged`.
 """
 
 from __future__ import annotations

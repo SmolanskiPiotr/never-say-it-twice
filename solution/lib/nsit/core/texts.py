@@ -546,13 +546,32 @@ def checks_need_approval(rows: Sequence[tuple[str, str]], commands: Sequence[str
     )
 
 
-def check_failed(results: Sequence[tuple[Entry, str, Sequence[str], int]]) -> str:
+def check_failed(results: Sequence[tuple[Entry, str, str, Sequence[str], int]]) -> str:
     """For Claude, after an edit: checks that failed, with the end of their output."""
-    text = (
+    head = (
         f"{PREFIX}: an agreed rule's check failed after this edit. Fix the code, not the check.\n"
     )
-    for entry, check, output, withheld in results:
-        text += rule_line(entry) + f"  check {check} said:\n"
+    return head + _check_results(results, name_files=False)
+
+
+def check_failed_after_command(
+    results: Sequence[tuple[Entry, str, str, Sequence[str], int]],
+) -> str:
+    """For Claude, after a Bash command that wrote files: checks that failed on them."""
+    head = (
+        f"{PREFIX}: an agreed rule's check failed on a file your command just changed. Fix "
+        "the code, not the check.\n"
+    )
+    return head + _check_results(results, name_files=True)
+
+
+def _check_results(
+    results: Sequence[tuple[Entry, str, str, Sequence[str], int]], name_files: bool
+) -> str:
+    text = ""
+    for entry, check, path, output, withheld in results:
+        on = f" on {path}" if name_files else ""
+        text += rule_line(entry) + f"  check {check}{on} said:\n"
         text += "".join(f"    {line}\n" for line in output) or "    (no output)\n"
         if withheld:
             text += f"    ({withheld} line(s) withheld: they may hold a secret)\n"

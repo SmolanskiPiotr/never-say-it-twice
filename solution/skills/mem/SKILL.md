@@ -1,6 +1,6 @@
 ---
 name: mem
-description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, or types /mem. Also use it when you work out a gotcha yourself: a non-obvious quirk of this environment that will bite again, every time or only sometimes. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
+description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, asks what the rules are for some part of the code, or types /mem. Also use it when you work out a gotcha yourself: a non-obvious quirk of this environment that will bite again, every time or only sometimes. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
 argument-hint: "[status | doctor | list | show <id> | history <id> | init | forget <id>]"
 allowed-tools: Bash(mem:*)
 ---
@@ -221,9 +221,11 @@ entry (the id is in the entry; no id or kind argument).
   change of mind: the old text isn't rejected, `flips` stays, the other rule's history moves
   into this one, and the other rule is removed. Without the flag, the old text would be filed
   as rejected.
-- **Widening a rule** (the new text still says everything the old one did, and adds to it: a
-  second cause, another command): `mem replace --widened <<'EOF'`. The old text isn't a
-  position set aside, so it isn't filed as rejected and `flips` stays.
+- **Widening or correcting a rule** (the rule's position stands: the new text adds a second
+  cause or another command, or fixes a wrong detail in it, such as an example, a file name or a
+  flag): `mem replace --widened <<'EOF'`. The old text isn't a position set aside, so it isn't
+  filed as rejected and `flips` stays. Keep `source` (what was said); the `why` can say what was
+  corrected. Without the flag, a rule whose example you fixed would read as reversed.
 - If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
   same thing. If it does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`

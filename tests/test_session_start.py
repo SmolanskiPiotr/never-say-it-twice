@@ -138,10 +138,26 @@ def track_a_migration(repo: Path) -> None:
     subprocess.run(["git", "-C", str(repo), "add", "migrations"], check=True)
 
 
-def test_only_path_rules_add_nothing(repo: Path) -> None:
+def test_only_path_rules_still_say_they_exist(repo: Path) -> None:
+    """Asked about the rules, Claude answered from the digest alone and missed every path
+    rule (docs/trials/java-loop-2.md, Bug 2), so the digest says they exist."""
     track_a_migration(repo)
     write(repo, BY_PATH)
-    assert start(repo) == {}
+    text = context_of(start(repo))
+    assert "migrations-append-only" not in text
+    assert "Not listed here: 1 more rule applies to particular files" in text
+    assert "run `mem list` and answer from it" in text
+
+
+def test_the_digest_counts_the_rules_it_leaves_out() -> None:
+    by_content = make(Kind.CONVENTION, "no-print", scope={"content": "print\\("})
+    text = digest([PRINCIPLE, TASK, BY_PATH, by_content, BY_COMMAND], [], SETTINGS)
+    assert (
+        text.rstrip()
+        .splitlines()[-1]
+        .startswith("Not listed here: 2 more rules apply to particular files")
+    )
+    assert "Not listed here" not in digest([PRINCIPLE, TASK, BY_COMMAND], [], SETTINGS)
 
 
 def test_in_digest() -> None:
@@ -174,6 +190,15 @@ def test_two_hundred_entries_stay_within_the_budget() -> None:
     assert "3 stored entries have errors." in text  # notices are never cut
     assert "[task-rule-0]" in text
     assert "more: run `mem list` to see them all." in text
+
+
+def test_the_not_listed_line_fits_in_a_full_budget() -> None:
+    entries = [make(Kind.PRINCIPLE, f"principle-{i}") for i in range(10)]
+    entries += [make(Kind.TOOLING, f"tool-{i}") for i in range(190)]
+    entries += [make(Kind.CONVENTION, f"by-path-{i}", scope={"paths": ["a/**"]}) for i in range(40)]
+    text = digest(entries, [], SETTINGS)
+    assert len(text) <= SETTINGS.session_start.max_tokens * CHARS_PER_TOKEN
+    assert "Not listed here: 40 more rules" in text
 
 
 def test_a_smaller_budget_shows_fewer_index_lines() -> None:

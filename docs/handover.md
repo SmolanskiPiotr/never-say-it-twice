@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, trial loop run 2): branch `trials/10-java-loop-2`, not merged
+
+- **Plugin 0.15.0 on the branch** (main is 0.14.0). The Java loop trial, run 2 ([trials/java-loop-2.md](trials/java-loop-2.md)): 18 Sonnet sessions, $2.23, three bugs, all fixed with tests and replayed on a clone. Check scripts run on files written through Bash; the digest says how many path rules it leaves out and to answer questions with `mem list`; `--widened` also covers a corrected detail. Sonnet picked `--widened` and a command trigger for a gotcha on its own. The supervising session merges after its rules check.
+
 ## Status (2026-12-05, trial loop run 1): branch `trials/09-python-loop-1`, not merged
 
 - **Plugin 0.14.0 on the branch** (main is still 0.13.1). The Python loop trial, run 1 ([trials/python-loop-1.md](trials/python-loop-1.md)): 18 Sonnet sessions, $2.70, three bugs, all fixed with tests and replayed on a clone. Content patterns are never stale (a ban matching nothing is the rule working); the skill asks for a `command_regex` on gotchas that bite through a command; `mem replace --widened` widens without a flip. The supervising session merges after its rules check.
