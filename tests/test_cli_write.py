@@ -218,6 +218,23 @@ def test_a_similar_entry_is_refused_unless_different(repo: Path) -> None:
     assert run.code == cli.EXIT_OK, run.err
 
 
+def test_the_similar_refusal_says_how_to_merge(repo: Path) -> None:
+    """Without the skill, a merge of two rules went through --different-because and two forgets,
+    because the refusal named no merge path (java-loop-5, Bug 1)."""
+    assert mem(repo, "add", "--kind", "gotcha", stdin=GOTCHA).code == cli.EXIT_OK
+    lookalike = GOTCHA.replace("build-needs-solution", "use-build-script")
+    refused(
+        mem(repo, "add", "--kind", "gotcha", stdin=lookalike),
+        "similar to existing entries",
+        "mem replace --merged-from <other-id>",
+        "keep one of their ids",
+    )
+
+
+def test_the_help_names_merging_under_replace() -> None:
+    assert "merge others into it" in " ".join(cli.build_parser().format_help().split())
+
+
 def test_an_id_another_kind_uses_is_refused(repo: Path) -> None:
     mem(repo, "add", "--kind", "gotcha", stdin=GOTCHA)
     run = mem(repo, "add", "--kind", "tooling", "--different-because", "test", stdin=GOTCHA)
@@ -233,7 +250,11 @@ def test_a_full_kind_is_refused(repo: Path) -> None:
     other = GOTCHA.replace("build-needs-solution", "other").replace(
         "Build with ./build.sh, not plain dotnet build.", "Something else entirely."
     )
-    refused(mem(repo, "add", "--kind", "gotcha", stdin=other), "gotchas.toml is full (1 of 1)")
+    refused(
+        mem(repo, "add", "--kind", "gotcha", stdin=other),
+        "gotchas.toml is full (1 of 1)",
+        "mem replace --merged-from <other-id>",
+    )
 
 
 def test_a_nearly_full_kind_is_announced_after_an_add(repo: Path) -> None:

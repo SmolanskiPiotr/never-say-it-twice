@@ -1,6 +1,6 @@
 ---
 name: mem
-description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change or forget one, asks what the rules are for some part of the code, or types /mem. Also use it when you work out a gotcha yourself: a non-obvious quirk of this environment that will bite again, every time or only sometimes. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
+description: The project's memory (never-say-it-twice). Use it when the person states a rule worth keeping ("never…", "always…", "from now on…", "we decided…", "remember that…", "until X, don't…"), asks to change, merge or forget one, asks what the rules are for some part of the code, or types /mem. Also use it when you work out a gotcha yourself: a non-obvious quirk of this environment that will bite again, every time or only sometimes. It proposes the entry, waits for the person's yes, and records it with the `mem` command.
 argument-hint: "[status | doctor | list | show <id> | history <id> | init | forget <id>]"
 allowed-tools: Bash(mem:*)
 ---
@@ -303,8 +303,9 @@ they agree to, through `mem` (or git, to put back one side of a merge).
     offer to record where the secret lives instead.
   - If it only mentions one (where it's kept, a column or variable name): run the same command
     again with `--secret-reviewed "<why this is not a secret>"`.
-- **"similar to existing entries"**: propose replacing the existing rule. Only if it's truly
-  different, run again with `--different-because "<how>"`.
+- **"similar to existing entries"**: propose replacing the existing rule; if the new rule
+  combines several into one, it is a merge (`mem replace --merged-from`, under one of their ids).
+  Only if it's truly different, run again with `--different-because "<how>"`.
 - **"is full"**: propose merging two rules of that kind into one (`mem replace --merged-from`)
   or retiring one (`mem forget`), and let the person choose.
 - **"now holds N of M"**: tell the person the kind is nearly full.

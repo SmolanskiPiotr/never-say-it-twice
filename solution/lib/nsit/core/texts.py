@@ -62,15 +62,19 @@ def similar(entries: Sequence[Entry]) -> str:
     return (
         f"{PREFIX}: refused, similar to existing entries. {NOTHING_WRITTEN}\n"
         + _lines(listed)
-        + "If the new rule replaces one of these, use `mem replace` with its id. If it is "
-        'really different, run the same command again with --different-because "<how>".\n'
+        + "If the new rule replaces one of these, use `mem replace` with its id. If it "
+        "combines rules into one, keep one of their ids and use `mem replace --merged-from "
+        "<other-id>` (once for each other rule): it keeps who said each part and removes the "
+        "others. If it is really different, saying something none of these says, run the same "
+        'command again with --different-because "<how>".\n'
     )
 
 
 def budget_full(kind: Kind, count: int, budget: int) -> str:
     return (
         f"{PREFIX}: refused, {kind.file_name} is full ({count} of {budget}). "
-        f"{NOTHING_WRITTEN} Merge the new rule into an existing one (`mem replace`), or "
+        f"{NOTHING_WRITTEN} Merge the new rule into an existing one (`mem replace`), merge "
+        "two existing ones (`mem replace --merged-from <other-id>` under one of their ids), or "
         "retire one (`mem forget <id>`) first. The budget is in .memory/settings.toml.\n"
     )
 

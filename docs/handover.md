@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-05, trial loop run 5): branch `trials/13-java-loop-5`, not merged
+
+- **Plugin 0.15.3 on the branch** (main is 0.15.2). The Java loop trial, run 5 ([trials/java-loop-5.md](trials/java-loop-5.md)): 16 Sonnet sessions, $1.68, an everyday store and mostly ordinary work. No false proposals, the block held, a learned rule was followed on a fresh clone. One low-medium bug, fixed with tests and rerun with Sonnet on a clone: asked to merge two rules without the skill, Claude used `mem add --different-because` and two forgets. The refusals, `mem --help` and the skill now name `mem replace --merged-from`. The supervising session merges after its rules check.
+
 ## Status (2026-12-05, trial loop run 4): branch `trials/12-python-loop-4`, not merged
 
 - **Plugin 0.15.2 on the branch** (main is 0.15.1). The Python loop trial, run 4 ([trials/python-loop-4.md](trials/python-loop-4.md)): 18 Sonnet sessions, $2.22, one low bug, fixed with tests and rerun with Sonnet on a clone. 0.15.1's change held (a dropped part of a rule went through a plain `mem replace`); a full kind, a stale anchor, an expired constraint and a block under pressure all worked. `mem replace --merged-from` now names both authors in `said_by`, and the merge and `mem history` messages say how to find the removed rule. The supervising session merges after its rules check.

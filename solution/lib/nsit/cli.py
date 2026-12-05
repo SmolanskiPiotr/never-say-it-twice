@@ -56,7 +56,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="add even though similar entries exist, saying how this one differs",
     )
 
-    replace = sub.add_parser("replace", help="replace an entry with the same id (TOML on stdin)")
+    replace = sub.add_parser(
+        "replace", help="replace an entry with the same id, or merge others into it (TOML on stdin)"
+    )
     replace.add_argument("--kind", type=str.lower, choices=KINDS, help="if the id is in two files")
     replace.add_argument(
         "--merged-from",
