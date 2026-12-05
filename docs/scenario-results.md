@@ -93,6 +93,27 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.12.1 (2026-12-05, haiku)
+
+After the capture fixes (slash-command names skipped; only `mem` writes clear the flag).
+`scripts/scenarios/all`, one run per cell, $0.25 for 233 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | pass | pass | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | not seen | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- **B, the scenario that uses the capture flag, passed on every stack.** C and E proposed
+  nothing.
+- **Python A is the scripted-conversation miss** seen before for Node and Godot. Session 1
+  reported the run (and the flaky cache test) without proposing anything. Session 2 proposed
+  `pytest-needs-pythonpath-src` and waited for a yes, but the script's yes had already been
+  used. A learns from failures, not from the keyword flag this change touched.
+
 ## Regression pass on 0.12.0 (2026-12-05, haiku)
 
 After the Java trial fixes (merges, command prefixes, scope AND, Bash writes, requested

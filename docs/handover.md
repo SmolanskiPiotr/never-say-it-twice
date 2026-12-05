@@ -6,7 +6,7 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
 
 ## Status (2026-12-05, after the Java trial): start here next session
 
-- **On `main`, plugin 0.12.0, nothing pushed** (the person pushes). The `trials/01`–`05` steps are merged:
+- **On `main`, plugin 0.12.1, nothing pushed** (the person pushes). The `trials/01`–`06` steps are merged (06: two capture fixes from the Java rerun, [trials/java-heavy-rerun.md](trials/java-heavy-rerun.md)):
   - a Java heavy-rule trial (15 Sonnet sessions, 31 seeded rules, $1.99), in [trials/java-heavy.md](trials/java-heavy.md);
   - its five bugs fixed: merges aren't flips (`mem replace --merged-from`); command rules see through `time`/`env`/`VAR=x`/`(`; `paths` + `content` mean both; files written through Bash get their rules, and a broken block is reported to undo; a command the person wrote out isn't a break;
   - a haiku regression pass on 0.12.0: no regressions ([scenario-results.md](scenario-results.md)).
