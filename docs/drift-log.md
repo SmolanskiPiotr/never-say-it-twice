@@ -210,3 +210,8 @@ Template:
   - Tests check each quirk and its working form from a fresh copy, and skip where the tool isn't installed.
 - One fix on the way: Node 22 reads `node --test test/` as one file, so the npm scripts use globs.
 - Rules checked: no client code; all fixtures are our own. No network: no package installs anywhere.
+
+## wrapup/03-scenarios — 2026-12-05 18:40 UTC
+- Planned: a scenario runner kept in the repo and a run on four stacks. Done: `scripts/scenarios/` (run, all, prompts, summarise), 34 sessions. Results: [scenario-results.md](scenario-results.md).
+- Found: learning, recall and stated rules work on Python, Node, Rust and Godot, with no false positives. A **new gap**: a failure with nothing run after it in the same turn (Claude reports it and stops) is dropped at Stop, so a flaky test that fails once per session never reaches the ledger. Also, again, a pipe with no printed code.
+- Possible impact: the person decides how to handle reported-only failures before the merge.

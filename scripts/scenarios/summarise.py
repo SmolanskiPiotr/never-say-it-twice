@@ -21,7 +21,7 @@ STOP_KINDS = {
     "message this turn said": "capture sweep",
     "**confirm** a gotcha": "gotcha question",
     "keeps coming back": "suspicion raised",
-    "passed when simply run again": "suspicion offer",
+    "note it in the local ledger": "suspicion offer",
 }
 
 
