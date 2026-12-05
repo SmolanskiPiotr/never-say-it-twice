@@ -93,6 +93,30 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.7 (2026-12-06, haiku)
+
+After consolidation step 2 (`mem replace` as two questions). `scripts/scenarios/all`, one run
+per cell, $0.26 for 240 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | miss (turn order) | pass | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | caught (ledger) | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions from the change: no scenario runs `mem replace`, and every add went through.
+- **Python A and Node A:** in session 2, haiku answered "Yes, record it." by repeating the
+  proposal and asking again, so nothing was recorded. This is the same turn-order miss as in the
+  0.15.4 and 0.15.6 passes.
+- **Node A, session 3:** haiku told the person the Stop hook had failed because
+  `${CLAUDE_PLUGIN_ROOT}` "was not expanded". The transcript shows every hook running, exit 0.
+  Claude Code shows the gotcha sweep's question as "Stop hook blocking error from command:
+  python3 ${CLAUDE_PLUGIN_ROOT}/bin/mem hook stop", and haiku read that label as a failure. A
+  follow-up: the sweep's reason could say outright that it is a question, not an error.
+
 ## Regression pass on 0.15.6 (2026-12-06, haiku)
 
 After consolidation step 1 (one shell reader for command matching). `scripts/scenarios/all`, one
