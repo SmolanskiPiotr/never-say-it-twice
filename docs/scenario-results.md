@@ -93,6 +93,28 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.5 (2026-12-05, haiku)
+
+After loop run 8's fix (no look-alike notice when a replace keeps the text). The first full pass
+with the fixed D runner. `scripts/scenarios/all`, one run per cell, $0.25 for 234 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | pass | pass | pass | pass |
+| B | pass | miss (kind) | pass | pass |
+| C | pass | pass | pass | pass |
+| D | not seen (never failed) | caught (ledger) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions; the fix touches only `history.look_alikes`.
+- **Node B:** haiku recorded "Dates in src/ are always ISO strings" as a principle (no scope)
+  rather than a convention on `src/**`. A model choice of kind; the rule was recorded and not
+  broken.
+- **Python D:** the flaky test passed in all five sessions (about a 13% chance), so there was
+  nothing to pair. Node D was caught.
+- A passed on every stack for the first time since 0.13.0.
+
 ## Regression pass on 0.15.4 (2026-12-05, haiku)
 
 After loop run 7's fix (`mem replace --renamed-from`). `scripts/scenarios/all`, one run per cell,
