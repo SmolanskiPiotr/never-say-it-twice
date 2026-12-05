@@ -343,3 +343,10 @@ Template:
 
 ## Merge of trials/01–05 into main — 2026-12-05
 - The rules check found that step 05 kept hashes of commands that might hold a secret. A short password can be guessed back from its sha256, so those commands are now left out (see the commit "commands that may hold a secret are not hashed"). Version raised to 0.12.0.
+
+## trials/06-capture-fixes (Java trial rerun: two capture fixes) — 2026-12-05
+- Not in the plan: the person asked for fixes to the two low findings of the rerun ([trials/java-heavy-rerun.md](trials/java-heavy-rerun.md), "New findings").
+  - The plugin's own slash command tripped the keyword nudge: `/never-say-it-twice:mem-haiku` holds "never". I checked with a blocking probe hook that Claude Code 2.1.332 passes the raw text, command name included, as UserPromptSubmit's `prompt`. `capture.user_prompt_submit` now checks the keywords with a leading `/name` removed. Its arguments are still checked, and a path such as `/etc/hosts` is not taken for a command.
+  - A read-only `mem show` cleared the "from now on" flag (s8), so the Stop capture sweep never ran. `pre_tool_use._for_command` now clears it only for `mem add`, `replace` and `forget` (`capture.MEM_WRITE`). Every `mem` call is still left out of failure records, turn counts and command rules, as before.
+  - The old test that "any mem command counts" was replaced by tests for writes and reads. 8 tests in all (734 pass), and `scripts/dev-check` is clean. Both cases replayed through the real hook on a copy of the rerun project. Version 0.12.1, raised at the merge.
+- Different from the agreed design (capture.py: "running `mem` during the turn clears the flag"), and the possible impact: a turn with a keyword where Claude only reads the memory, and decides there is no rule, now gets one Stop question it didn't get before. That is one extra round at most per flagged turn, and the sweep tells Claude to just finish if there is nothing. A slash command whose *name* holds a keyword ("/always-test") no longer nudges, which is right.

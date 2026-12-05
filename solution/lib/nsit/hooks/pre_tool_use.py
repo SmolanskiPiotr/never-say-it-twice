@@ -92,7 +92,8 @@ def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
             texts.guarded_notice("only you can approve a check script (`mem trust`)"),
         )
     if capture.MEM_COMMAND.search(command):
-        capture.mem_ran(ctx)
+        if capture.MEM_WRITE.search(command):
+            capture.mem_ran(ctx)
         return {}
     found = match.for_command(_candidates(ctx), command)
     blocks = [e for e in found if e.strength is Strength.BLOCK]
