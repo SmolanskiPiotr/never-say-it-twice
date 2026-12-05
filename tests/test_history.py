@@ -218,6 +218,39 @@ def test_look_alikes_are_earlier_positions_sharing_most_words() -> None:
     assert look_alikes(old, new, SETTINGS.similar) == []
 
 
+# A rename that kept the text listed the rule's own rejected alternative as a look-alike and told
+# Claude how to bring it back (docs/trials/java-loop-8.md, Bug 1).
+EVEN = "Round amounts with RoundingMode.HALF_EVEN, once, at the end."
+UP = "RoundingMode.HALF_UP"
+
+
+def test_look_alikes_are_none_when_the_text_is_unchanged() -> None:
+    gone = {"text": UP, "when_utc": START, "why": "Drift.", "by": "Ann"}
+    old = make(EVEN, START, rejected=[gone])
+    same = superseded(old, make(EVEN + "\n", START + DAY, why="Said again."))
+    assert look_alikes(old, same, SETTINGS.similar) == []
+    back = superseded(old, make("Round amounts with RoundingMode.HALF_UP.", START + DAY))
+    assert [p.text for p in look_alikes(old, back, SETTINGS.similar)] == [UP]
+
+
+def test_mem_replace_keeping_the_text_names_no_look_alike(repo: Path) -> None:
+    rule = RULE.format(text=EVEN, why="A.") + (
+        f'\n[[rejected]]\ntext = "{UP}"\nwhen_utc = 2026-10-20T09:00:00Z\n'
+        'why = "Drift."\nby = "Ann"\n'
+    )
+    assert mem(repo, "add", "--kind", "convention", stdin=rule)[0] == 0
+    code, out, err = mem(repo, "replace", stdin=rule.replace('"A."', '"A, said again."'))
+    assert code == 0, err
+    assert "looks like" not in out
+    code, out, err = mem(
+        repo, "replace", "--renamed-from", "indent", stdin=rule.replace('"indent"', '"rounding"')
+    )
+    assert code == 0, err
+    assert "renamed indent to rounding" in out
+    assert "looks like" not in out
+    assert [r["text"] for r in stored(repo)["rejected"]] == [UP]
+
+
 def test_mem_replace_merged_from_removes_the_other_rule_and_counts_no_flip(repo: Path) -> None:
     mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
     wrap = RULE.format(text="Wrap at 120.", why="B.").replace('"indent"', '"wrap"')

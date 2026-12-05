@@ -86,7 +86,12 @@ def widened(old: Entry, new: Entry) -> Entry:
 def look_alikes(old: Entry, new: Entry, limits: Similar) -> list[Rejected]:
     """Positions set aside before this change and still listed, that share most of their words
     with the new rule: it may bring one back in other words. That is a question of meaning, so
-    `mem` only lists them for Claude to judge."""
+    `mem` only lists them for Claude to judge.
+
+    None when the text is unchanged (a rename, a new `why` or scope): the rule already stood
+    beside those positions, so it brings nothing back (docs/trials/java-loop-8.md, Bug 1)."""
+    if same_position(old.text, new.text):
+        return []
     found = []
     for position in new.rejected:
         if not any(same_position(position.text, p.text) for p in old.rejected):
