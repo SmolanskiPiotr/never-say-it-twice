@@ -186,3 +186,7 @@ Template:
   - In an earlier run of the visible race (flaky3), reading caught `./build.sh 2>&1 | tail -40; echo "BUILD EXIT: ${PIPESTATUS[0]}"`, and Claude proposed a good gotcha with the cause confirmed.
   - False positives at the default level: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger. A printed exit code from Claude's own diagnostics (`lsof …; echo "exit $?"`) did trigger the sweep once; Claude dismissed it as its own probing.
 - Possible impact: printed codes from Claude's own diagnostic commands cost an occasional extra sweep round.
+
+## wrapup (planned) — 2026-12-05 17:00 UTC
+- Planned: `handin` next. Done instead: a `wrapup` feature before it, as the person asked ("yes on 1 and 2, not on 3", meaning the follow-ups and the review, but not their own try yet; and "testing this just on .NET loop can skew the project"). The video and its project are deferred until after sign-off.
+- Possible impact: more fixtures in the repo (all ours, no client code); a scenario runner kept in `scripts/`. Headless runs cost little on haiku (about half a cent each).
