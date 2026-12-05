@@ -7,13 +7,12 @@ approving stays a human decision (docs/design-notes.md, "Guardrail: check script
 from __future__ import annotations
 
 import argparse
-import os
 from pathlib import Path
 
-from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, open_context
+from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, open_context, state_dir_of
 from nsit.core import texts
 from nsit.core.validate import is_check_path
-from nsit.io import git, state, trust
+from nsit.io import trust
 
 # bin/mem of this copy of the plugin: the person runs it by full path, since only Claude's Bash
 # tool has the plugin's bin/ on its PATH.
@@ -23,11 +22,6 @@ MEM_BIN = Path(__file__).resolve().parents[2] / "bin" / "mem"
 def command_for(check: str) -> str:
     """The exact command the person runs to approve `check`."""
     return f"python3 {MEM_BIN} trust {check}"
-
-
-def state_dir_of(ctx: Context) -> Path | None:
-    common = git.common_dir(ctx.root, ctx.settings.git.timeout_s)
-    return state.repo_state_dir(common, os.environ) if common else None
 
 
 def checks_in_use(ctx: Context) -> list[str]:

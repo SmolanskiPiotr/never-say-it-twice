@@ -379,6 +379,11 @@ def blocked_notice(ids: Sequence[str]) -> str:
     return f"{PREFIX}: blocked this call (rule {', '.join(ids)})."
 
 
+def guarded_notice(what: str) -> str:
+    """What the person sees when the plugin refuses a call to protect its own guarantees."""
+    return f"{PREFIX}: blocked this call: {what}."
+
+
 def block_offer(entry: Entry, times: int) -> str:
     """Claude is asked to offer a block for a rule that keeps being broken."""
     return (

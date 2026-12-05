@@ -1,0 +1,3 @@
+[workspace]
+members = ["shelf", "legacy"]
+resolver = "2"

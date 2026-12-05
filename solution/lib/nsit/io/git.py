@@ -6,6 +6,7 @@ and the caller carries on without them (docs/architecture.md, failure table).
 
 from __future__ import annotations
 
+import hashlib
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -206,3 +207,33 @@ def file_at(cwd: Path, commit: str, path: str, timeout_s: float) -> str | None:
     """The file's text as `commit` has it; None if it isn't there or git failed."""
     done = _call(["show", f"{commit}:{path}"], cwd, timeout_s)
     return done[1] + "\n" if done is not None and done[0] == 0 else None
+
+
+def _raw(args: Sequence[str], cwd: Path, timeout_s: float) -> bytes | None:
+    """`git <args>` as bytes, or None if it failed (for content that must hash exactly)."""
+    try:
+        done = subprocess.run(
+            ["git", *args], cwd=cwd, capture_output=True, timeout=timeout_s, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def code_fingerprint(cwd: Path, timeout_s: float, untracked_max: int) -> str | None:
+    """A hash of the code as it is now: HEAD, the uncommitted diff, and the untracked files git
+    doesn't ignore (names and contents, at most `untracked_max`). Two runs with the same
+    fingerprint ran on the same code. None if git can't say."""
+    head = _raw(["rev-parse", "HEAD"], cwd, timeout_s)
+    diff = _raw(["diff", "HEAD", "--binary"], cwd, timeout_s)
+    listed = _raw(["ls-files", "-o", "--exclude-standard", "-z"], cwd, timeout_s)
+    if head is None or diff is None or listed is None:
+        return None
+    digest = hashlib.sha256(head + b"\0" + diff)
+    for name in sorted(n for n in listed.split(b"\0") if n)[:untracked_max]:
+        digest.update(b"\0" + name + b"\0")
+        try:
+            digest.update((cwd / name.decode("utf-8", "surrogateescape")).read_bytes())
+        except OSError:
+            continue
+    return digest.hexdigest()

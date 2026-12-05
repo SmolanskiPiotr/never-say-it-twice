@@ -180,6 +180,8 @@ def test_claude_cannot_approve_a_check(repo: Path, command: str) -> None:
     answer = bash(repo, command)
     assert denied(answer)
     assert "Only the person approves" in answer["hookSpecificOutput"]["permissionDecisionReason"]
+    assert "only you can approve a check script" in answer["systemMessage"]
+    assert "(rule " not in answer["systemMessage"]  # a guard, not a rule
 
 
 def test_claude_may_list_checks(repo: Path) -> None:
@@ -190,7 +192,9 @@ def test_claude_cannot_write_into_the_state_folder(repo: Path, tmp_path: Path) -
     mem(repo, "trust", SCRIPT)
     trust_file = next((tmp_path / "state").rglob("trust.json"))
     write = {"tool_name": "Write", "tool_input": {"file_path": str(trust_file), "content": "{}"}}
-    assert denied(hook(repo, "pre-tool-use", write))
+    refused = hook(repo, "pre-tool-use", write)
+    assert denied(refused)
+    assert "can't write into the plugin's local state folder" in refused["systemMessage"]
     read = {"tool_name": "Read", "tool_input": {"file_path": str(trust_file)}}
     assert not denied(hook(repo, "pre-tool-use", read))
 

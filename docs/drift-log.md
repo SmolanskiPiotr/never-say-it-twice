@@ -186,3 +186,65 @@ Template:
   - In an earlier run of the visible race (flaky3), reading caught `./build.sh 2>&1 | tail -40; echo "BUILD EXIT: ${PIPESTATUS[0]}"`, and Claude proposed a good gotcha with the cause confirmed.
   - False positives at the default level: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger. A printed exit code from Claude's own diagnostics (`lsof …; echo "exit $?"`) did trigger the sweep once; Claude dismissed it as its own probing.
 - Possible impact: printed codes from Claude's own diagnostic commands cost an occasional extra sweep round.
+
+## wrapup (planned) — 2026-12-05 17:00 UTC
+- Planned: `handin` next. Done instead: a `wrapup` feature before it, as the person asked ("yes on 1 and 2, not on 3", meaning the follow-ups and the review, but not their own try yet; and "testing this just on .NET loop can skew the project"). The video and its project are deferred until after sign-off.
+- Possible impact: more fixtures in the repo (all ours, no client code); a scenario runner kept in `scripts/`. Headless runs cost little on haiku (about half a cent each).
+
+## wrapup/01-tidy — 2026-12-05 17:20 UTC
+- Planned: the small follow-ups. Done:
+  - `state_dir_of` now lives in `commands.py`, used by the trust, suspect and status commands;
+  - the guard refusals tell the person what was guarded ("only you can approve a check script", "Claude can't write into the plugin's local state folder"), not "rule mem trust";
+  - `Kind.from_file_name` (only tests used it) and `stale.unshown_sessions` (never used: retiring unshown rules isn't built) are removed;
+  - the marketplace has a description, so `claude plugin validate .` passes without a warning.
+- Not done: moving shared test fixtures to `conftest.py`. The 20 `repo` fixtures each set up something different (`mem init` or not, settings, a git user), and only the `mem` helper repeats exactly. Merging them would churn 20 files for little gain.
+- Possible impact: a `settings.toml` that sets `stale.unshown_sessions` now gets "unknown setting". `mem init` only ever wrote it commented out.
+
+## wrapup/02-stack-fixtures — 2026-12-05 17:50 UTC
+- Planned: four non-.NET fixtures with real quirks, and `scripts/make-stack-fixture`.
+- Done as planned:
+  - **Python (`py-app`):** a `src/` layout; plain `pytest` fails at collection, and `make test` sets `PYTHONPATH=src`. A background cache warm-up makes one test fail about 1 run in 3.
+  - **Node (`node-app`):** plain `node --test` also runs the smoke test, which needs a server; `npm test` runs only `test/`. A slow rates "service" makes one test fail about 1 run in 4.
+  - **Rust (`rust-app`):** a workspace whose `legacy` crate no longer compiles; `cargo test -p shelf` works.
+  - **Godot (`godot-app`):** a fresh checkout has no `.godot/` cache, so `class_name Player` isn't declared (a real Godot 4.7 parse error) until `godot --headless --import` has run; `./run-tests.sh` imports first.
+  - Tests check each quirk and its working form from a fresh copy, and skip where the tool isn't installed.
+- One fix on the way: Node 22 reads `node --test test/` as one file, so the npm scripts use globs.
+- Rules checked: no client code; all fixtures are our own. No network: no package installs anywhere.
+
+## wrapup/03-scenarios — 2026-12-05 18:40 UTC
+- Planned: a scenario runner kept in the repo and a run on four stacks. Done: `scripts/scenarios/` (run, all, prompts, summarise), 34 sessions. Results: [scenario-results.md](scenario-results.md).
+- Found: learning, recall and stated rules work on Python, Node, Rust and Godot, with no false positives. A **new gap**: a failure with nothing run after it in the same turn (Claude reports it and stops) is dropped at Stop, so a flaky test that fails once per session never reaches the ledger. Also, again, a pipe with no printed code.
+- Possible impact: the person decides how to handle reported-only failures before the merge.
+
+## R&D: failures with nothing run after them — 2026-12-05 19:40 UTC
+- Not planned: the person asked for R&D on the reported-only gap the stack scenarios found ("Yes, run R&D").
+- Done: three prototype options (ask, ask2, keep) on `rnd/lone-failures` (not for merge), 66 headless runs on Python, Node and Rust, and two new scenarios kept in the runner (E: a real failure reported, then fixed; F: a flaky failure reported, then other work). Write-up: [rnd/lone-failures.md](rnd/lone-failures.md).
+- Result: no option paid off. The best (ask2) caught 1 flake in 15 failing runs, about what doing nothing caught, and called a real bug flaky once. Left as a documented limit in the README.
+
+## wrapup/03: scenarios on Sonnet and Opus — 2026-12-05 21:00 UTC
+- Not planned: the person asked for the scenario set on Sonnet, then on Opus at medium effort, after the haiku results. Done, with a scorer kept in `scripts/scenarios/score.py`. While checking it against hand reading I fixed four of its own false calls.
+- Results (see [scenario-results.md](scenario-results.md), "Across models"):
+  - stated rules 12/12;
+  - false positives 0 across 18 ordinary-bug runs;
+  - quirk learning 2/4 (haiku), 2/4 (Sonnet, with its 2 misses from the scripted user), 4/4 (Opus);
+  - flakes never reached the ledger on any model (the documented limit);
+  - exit codes hidden in 46–60% of test commands on every model.
+- Cost: $0.20 haiku, $3.65 Sonnet, $8.95 Opus for the set.
+
+## R&D: flakes by fact (same code, different result) — 2026-12-05 22:30 UTC
+- Not planned: the person asked whether a completely different approach could catch flakes, then "Yes, prototype it". Prototype on `rnd/same-code-flakes` (not for merge), an offline estimate, and 27 live runs. Write-up: [rnd/same-code-flakes.md](rnd/same-code-flakes.md).
+- Result: flakes entered the ledger in 4 of 6 flaky runs without edits (0 of 12 before, on any model); 0 false entries from real bugs in 9 runs; blips entered and faded. One raise, which was earned. Cost: 5–7 ms on commands that failed before.
+- Possible impact: if built, the ledger is fed by fact as well as by Claude's judgement. Grouping by command can merge causes, which the question to the person sorts out.
+
+## wrapup/04-same-code-flakes — 2026-12-05 23:30 UTC
+- Planned (added after the R&D, the person: "Yes, build it"): a fail then a pass on the same code fingerprint is a ledger sighting. Review moves to wrapup/05.
+- Done as planned:
+  - `io.git.code_fingerprint` (HEAD, diff, untracked non-ignored files);
+  - `io/failed_runs.py` (a small table, reported whole if damaged, like the ledger);
+  - `hooks/same_code.py`;
+  - the settings `suspicions.same_code` (on/off), `suspicions.commands_watched` (50) and `git.fingerprint_untracked_max` (200);
+  - the skill tells Claude to rename or split a `same-code-` entry when it looks into it;
+  - README, architecture and design notes;
+  - 13 tests.
+- One expectation corrected in a test: a pass in the same turn as the failure is a rerun, which the ledger never counts as clean; the next turn's pass is.
+- Scenario pass (haiku): real bugs (E) gave 0 entries in 3 runs. Node D entered on the first proven sighting. Python D's flake only failed in the last session, so there was nothing after it to compare. Python G's blip entered and faded. Node G was raised once, and that was earned: its `npm test` also hit the fixture's real rates race in a later session, so "nondeterministic twice" was true.

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, TextIO
@@ -22,7 +23,7 @@ from nsit.core.secrets import Scanner, hard, soft
 from nsit.core.settings import Settings
 from nsit.core.similar import similar
 from nsit.core.validate import parse_entry
-from nsit.io import clock, git
+from nsit.io import clock, git, state
 from nsit.io.files import LockTimeout, read_text
 from nsit.io.store import MEMORY_DIR, EditResult, Store
 
@@ -69,6 +70,12 @@ def open_memory(cwd: Path, io: Streams) -> tuple[Context | None, int]:
         io.out.write(texts.not_set_up())
         return None, EXIT_OK
     return ctx, EXIT_OK
+
+
+def state_dir_of(ctx: Context) -> Path | None:
+    """This repo's folder in the local state (trust list, stats, sessions, the ledger)."""
+    common = git.common_dir(ctx.root, ctx.settings.git.timeout_s)
+    return state.repo_state_dir(common, os.environ) if common else None
 
 
 def load_settings(root: Path) -> tuple[Settings, list[Problem]]:

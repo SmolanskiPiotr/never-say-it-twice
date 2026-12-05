@@ -79,8 +79,6 @@ def test_the_kind_is_the_file() -> None:
         "tooling.toml",
         "constraints.toml",
     ]
-    assert Kind.from_file_name("principles.toml") is Kind.PRINCIPLE
-    assert Kind.from_file_name("settings.toml") is None
 
 
 def test_an_entry_read_from_toml() -> None:

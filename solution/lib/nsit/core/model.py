@@ -27,10 +27,6 @@ class Kind(str, Enum):
         # "tooling" is uncountable, so its file is tooling.toml (docs/design-notes.md, "Kinds").
         return "tooling.toml" if self is Kind.TOOLING else f"{self.value}s.toml"
 
-    @classmethod
-    def from_file_name(cls, name: str) -> Kind | None:
-        return next((kind for kind in cls if kind.file_name == name), None)
-
 
 class Strength(str, Enum):
     NOTE = "note"  # shown when it matches, nothing more

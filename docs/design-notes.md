@@ -132,6 +132,8 @@ Behind it is one CLI, `bin/mem` (Python), which the hooks, the skill and Claude 
 
 - **Commands that hide their exit code (decided 2026-12-05 after R&D):** a command that echoes its own exit code and prints a non-zero one is a failure, whatever the shell said. Chosen over a PreToolUse note (no measured effect) and refusing such commands (saw everything, but about +50% turns and a third of refusals hit ordinary exploration). See [rnd/masked-exit-codes.md](rnd/masked-exit-codes.md).
 
+- **Flakes by fact (decided 2026-12-05 after R&D):** a command that failed and later passed on the same code fingerprint (HEAD, diff, untracked files) is a ledger sighting with no judgement. Every judgement-based way of catching flakes failed in testing, because one failure is ambiguous; this signal isn't. See [rnd/same-code-flakes.md](rnd/same-code-flakes.md).
+
 ### 8. Dev environment
 Development moves to a Fedora machine once planning is done. No WSL.
 

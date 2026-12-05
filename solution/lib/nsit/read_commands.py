@@ -5,14 +5,21 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from nsit.commands import EXIT_OK, EXIT_REFUSED, Context, Streams, open_context, open_memory
+from nsit.commands import (
+    EXIT_OK,
+    EXIT_REFUSED,
+    Context,
+    Streams,
+    open_context,
+    open_memory,
+    state_dir_of,
+)
 from nsit.core import blocks, suspicions, texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.core.secrets import Scanner, hard
 from nsit.io import git
 from nsit.io import suspicions as ledger_file
 from nsit.io.store import MEMORY_DIR
-from nsit.trust_command import state_dir_of
 
 
 def status(args: argparse.Namespace, io: Streams, cwd: Path) -> int:

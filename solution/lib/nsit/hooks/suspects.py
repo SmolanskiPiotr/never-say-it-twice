@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, Mapping, Sequence
 
 from nsit.core import failures, suspicions, texts
 from nsit.core.suspicions import Suspicion
+from nsit.io import failed_runs as runs_file
 from nsit.io import session
 from nsit.io import suspicions as ledger_file
 
@@ -38,6 +39,10 @@ def at_session_start(ctx: HookContext) -> str | None:
             ledger_file.load(ctx.state_dir)
     except suspicions.Unreadable as exc:
         return texts.suspicions_unreadable(str(ledger_file.path(ctx.state_dir)), str(exc))
+    try:
+        runs_file.load(ctx.state_dir)
+    except suspicions.Unreadable as exc:
+        return texts.suspicions_unreadable(str(runs_file.path(ctx.state_dir)), str(exc))
     return None
 
 

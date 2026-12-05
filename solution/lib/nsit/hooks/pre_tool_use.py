@@ -50,7 +50,10 @@ def handle(ctx: HookContext) -> dict[str, Any]:
 def _for_file(ctx: HookContext, tool: str, tool_input: Mapping[str, Any]) -> dict[str, Any]:
     raw_path = tool_input.get("file_path") or tool_input.get("notebook_path")
     if tool != "Read" and isinstance(raw_path, str) and _in_state_dir(ctx, raw_path):
-        return enforce.refuse(texts.state_write_by_claude(), texts.blocked_notice(["state"]))
+        return enforce.refuse(
+            texts.state_write_by_claude(),
+            texts.guarded_notice("Claude can't write into the plugin's local state folder"),
+        )
     path = match.relative(raw_path, ctx.root) if isinstance(raw_path, str) else None
     if path is None or path.startswith(f"{MEMORY_DIR}/"):
         return {}  # outside the repo, or the memory's own files
@@ -74,7 +77,10 @@ TRUST_BY_CLAUDE = re.compile(r"\bmem\b[^;&|\n]*\btrust\s+\S")
 
 def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
     if TRUST_BY_CLAUDE.search(command):
-        return enforce.refuse(texts.trust_by_claude(), texts.blocked_notice(["mem trust"]))
+        return enforce.refuse(
+            texts.trust_by_claude(),
+            texts.guarded_notice("only you can approve a check script (`mem trust`)"),
+        )
     if capture.MEM_COMMAND.search(command):
         capture.mem_ran(ctx)
         return {}
