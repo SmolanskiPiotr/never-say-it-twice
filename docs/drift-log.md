@@ -235,3 +235,16 @@ Template:
 - Not planned: the person asked whether a completely different approach could catch flakes, then "Yes, prototype it". Prototype on `rnd/same-code-flakes` (not for merge), an offline estimate, and 27 live runs. Write-up: [rnd/same-code-flakes.md](rnd/same-code-flakes.md).
 - Result: flakes entered the ledger in 4 of 6 flaky runs without edits (0 of 12 before, on any model); 0 false entries from real bugs in 9 runs; blips entered and faded. One raise, which was earned. Cost: 5–7 ms on commands that failed before.
 - Possible impact: if built, the ledger is fed by fact as well as by Claude's judgement. Grouping by command can merge causes, which the question to the person sorts out.
+
+## wrapup/04-same-code-flakes — 2026-12-05 23:30 UTC
+- Planned (added after the R&D, the person: "Yes, build it"): a fail then a pass on the same code fingerprint is a ledger sighting. Review moves to wrapup/05.
+- Done as planned:
+  - `io.git.code_fingerprint` (HEAD, diff, untracked non-ignored files);
+  - `io/failed_runs.py` (a small table, reported whole if damaged, like the ledger);
+  - `hooks/same_code.py`;
+  - the settings `suspicions.same_code` (on/off), `suspicions.commands_watched` (50) and `git.fingerprint_untracked_max` (200);
+  - the skill tells Claude to rename or split a `same-code-` entry when it looks into it;
+  - README, architecture and design notes;
+  - 13 tests.
+- One expectation corrected in a test: a pass in the same turn as the failure is a rerun, which the ledger never counts as clean; the next turn's pass is.
+- Scenario pass (haiku): real bugs (E) gave 0 entries in 3 runs. Node D entered on the first proven sighting. Python D's flake only failed in the last session, so there was nothing after it to compare. Python G's blip entered and faded. Node G was raised once, and that was earned: its `npm test` also hit the fixture's real rates race in a later session, so "nondeterministic twice" was true.
