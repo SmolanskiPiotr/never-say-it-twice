@@ -9,6 +9,7 @@ check -> budget -> locked, atomic, one-block write -> read back -> print the blo
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime as dt
 import os
 from dataclasses import dataclass
@@ -162,7 +163,16 @@ def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     absorbed = _absorbed(ctx, entry, args.merged_from or [], io.err)
     if absorbed is None:
         return EXIT_REFUSED
-    return _replace(ctx, entry, absorbed, args.widened, io)
+    given = entry.said_by
+    said_by = history.merged_said_by(entry, absorbed, ctx.settings.limits.name_max_chars)
+    code = _replace(ctx, dataclasses.replace(entry, said_by=said_by), absorbed, args.widened, io)
+    if code == EXIT_OK:
+        unnamed = [r for r in absorbed if not history.named(r.said_by) <= history.named(said_by)]
+        if said_by != given:
+            io.out.write("\n" + texts.merged_authors_kept(entry.id, said_by))
+        if unnamed:
+            io.out.write("\n" + texts.merged_authors_missing(entry.id, unnamed))
+    return code
 
 
 def _replace(

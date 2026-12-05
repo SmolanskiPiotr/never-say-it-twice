@@ -57,6 +57,24 @@ def merged(old: Entry, new: Entry, absorbed: Iterable[Entry]) -> Entry:
     return dataclasses.replace(new, rejected=kept, flips=flips)
 
 
+def merged_said_by(new: Entry, absorbed: Iterable[Entry], max_chars: int) -> str:
+    """Who said the merged rule: `new.said_by`, with the name of each absorbed rule's author it
+    doesn't already name added after a comma. A merge keeps what each rule said, so it keeps who
+    said it too (docs/trials/python-loop-4.md, Bug 1). Unchanged if the names wouldn't fit."""
+    names = [new.said_by]
+    for rule in absorbed:
+        if not named(rule.said_by) <= named(", ".join(names)):
+            names.append(rule.said_by)
+    joined = ", ".join(names)
+    return joined if len(joined) <= max_chars else new.said_by
+
+
+def named(said_by: str) -> set[str]:
+    """The people a `said_by` names, compared without case: "Ann, Bo and Cy" names three."""
+    parts = said_by.replace("&", ",").replace(" and ", ",").split(",")
+    return {p.strip().casefold() for p in parts if p.strip()}
+
+
 def widened(old: Entry, new: Entry) -> Entry:
     """`new` as it should be stored when it widens or corrects `old` (`mem replace --widened`):
     a merge of nothing, keeping `old.source`. The rule's position stands, so what the person said

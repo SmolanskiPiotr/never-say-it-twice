@@ -218,9 +218,11 @@ entry (the id is in the entry; no id or kind argument).
   dropping the old rule, add a `[[rejected]]` table for the old text with that `why`.
 - **Merging rules** (one rule now says what another said, often to make room in a full kind):
   `mem replace --merged-from <other-id> <<'EOF'` with the whole merged entry. That is not a
-  change of mind: the old text isn't rejected, `flips` stays, the other rule's history moves
-  into this one, and the other rule is removed. Without the flag, the old text would be filed
-  as rejected.
+  change of mind: the old text isn't rejected, `flips` stays, the other rule's `rejected`
+  positions and `flips` move into this one, and the other rule is removed (git keeps it; `mem`
+  prints the command that finds it). Without the flag, the old text would be filed as rejected.
+  When the two rules were said by different people, `mem` names both in `said_by`; tell the
+  person.
 - **Widening or correcting a rule** (the rule's position stands: the new text adds a second
   cause or another command, or fixes a wrong detail in it, such as an example, a file name or a
   flag): `mem replace --widened <<'EOF'`. The old text isn't a position set aside, so it isn't

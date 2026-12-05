@@ -93,6 +93,28 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.2 (2026-12-05, haiku)
+
+After loop run 4's fix (a merge keeps both authors in `said_by`; the removed rule's `git log -S`
+command). `scripts/scenarios/all`, one run per cell, $0.25 for 220 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | miss (turn order) | miss (turn order) | pass | pass (scored miss) |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | not seen | not seen | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions; the fix touches only `mem replace --merged-from` and its messages.
+- **D, not seen two passes running, is chance, not 0.15.x.** In both D cells the flaky test
+  failed on the very first run, and haiku investigated in that same session with a loop whose
+  output went to `/dev/null`, so the scenario never reached a fail in one session and a pass in a
+  later one. On 0.15.0 the first run passed and Python D was caught in s5. The test fails about a
+  third of the time, so which path a pass takes is luck. A scenario that seeds the first failure
+  would make D deterministic (a follow-up for the scenario script).
+
 ## Regression pass on 0.15.1 (2026-12-05, haiku)
 
 After loop run 3's fix (`mem replace --widened` keeps `source`; skill wording on a part that no

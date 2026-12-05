@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from nsit import cli
+from nsit.core import history as history_module
 from nsit.core import tomlread
 from nsit.core.history import look_alikes, merged, same_position, superseded, widened
 from nsit.core.model import Entry, Kind, Rejected
@@ -309,3 +310,55 @@ def test_a_plain_mem_replace_still_takes_the_new_source(repo: Path) -> None:
     assert code == 0, err
     assert stored(repo)["source"] == "we switched"
     assert "kept indent's source" not in out
+
+
+def test_merged_said_by_names_each_author_once() -> None:
+    # python-loop-4.md, Bug 1: a merge of Hanne's and Oskar's rules said only "Hanne"
+    new = make(TABS, START, said_by="Hanne")
+    oskar = make("Wrap at 120.", START, id="wrap", said_by="Oskar")
+    hanne = make("Docstrings first.", START, id="doc", said_by="hanne")
+    assert history_module.merged_said_by(new, [oskar, hanne], 80) == "Hanne, Oskar"
+    both = make(TABS, START, said_by="Oskar and Hanne")
+    assert history_module.merged_said_by(both, [oskar], 80) == "Oskar and Hanne"
+    assert history_module.merged_said_by(new, [oskar], 10) == "Hanne"  # wouldn't fit: unchanged
+
+
+def test_mem_replace_merged_from_keeps_the_other_author_and_says_how_to_find_the_rule(
+    repo: Path,
+) -> None:
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wrap = (
+        RULE.format(text="Wrap at 120.", why="B.")
+        .replace('"indent"', '"wrap"')
+        .replace('said_by = "Ann"', 'said_by = "Bo"')
+    )
+    code, _, err = mem(
+        repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap
+    )
+    assert code == 0, err
+    both = "Indent with four spaces and wrap at 120."
+    code, out, err = mem(
+        repo, "replace", "--merged-from", "wrap", stdin=RULE.format(text=both, why="A and B.")
+    )
+    assert code == 0, err
+    assert stored(repo)["said_by"] == "Ann, Bo"
+    assert 'said_by is now "Ann, Bo"' in out
+    assert "git log -S 'id = \"wrap\"' -- .memory" in out
+
+
+def test_mem_replace_merged_from_says_when_an_author_did_not_fit(repo: Path) -> None:
+    (repo / MEMORY_DIR).mkdir()
+    (repo / MEMORY_DIR / "settings.toml").write_text("[limits]\nname_max_chars = 5\n")
+    mem(repo, "add", "--kind", "convention", stdin=RULE.format(text=SPACES, why="A."))
+    wrap = (
+        RULE.format(text="Wrap at 120.", why="B.")
+        .replace('"indent"', '"wrap"')
+        .replace('said_by = "Ann"', 'said_by = "Bo"')
+    )
+    mem(repo, "add", "--kind", "convention", "--different-because", "wrapping", stdin=wrap)
+    code, out, err = mem(
+        repo, "replace", "--merged-from", "wrap", stdin=RULE.format(text=TABS + " Wrap.", why="C.")
+    )
+    assert code == 0, err
+    assert stored(repo)["said_by"] == "Ann"
+    assert "wrap: said by Bo" in out

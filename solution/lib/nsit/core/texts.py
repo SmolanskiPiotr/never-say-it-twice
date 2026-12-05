@@ -348,8 +348,25 @@ def forgotten(entry_id: str, path: str, copies: int = 1) -> str:
 
 def merged_away(entry_id: str, into: str, path: str) -> str:
     return (
-        f"{PREFIX}: merged {entry_id} into {into} and removed it from {path}. "
-        "git keeps its history.\n"
+        f"{PREFIX}: merged {entry_id} into {into} and removed it from {path}. Its rejected "
+        f"positions and flips are now {into}'s. git keeps the removed rule; once this is "
+        f"committed, `git log -S 'id = \"{entry_id}\"' -- .memory` finds it.\n"
+    )
+
+
+def merged_authors_kept(entry_id: str, said_by: str) -> str:
+    return (
+        f'{PREFIX}: {entry_id}\'s said_by is now "{said_by}": a merge keeps who said each part. '
+        "Tell the person.\n"
+    )
+
+
+def merged_authors_missing(entry_id: str, absorbed: Sequence[Entry]) -> str:
+    return (
+        f"{PREFIX}: {entry_id}'s said_by doesn't name who said the rules it took in, and they "
+        "didn't fit:\n"
+        + _lines(f'{r.id}: said by {r.said_by} ("{r.source}")' for r in absorbed)
+        + "Tell the person; shorten the names with `mem replace --widened` if they agree.\n"
     )
 
 
@@ -612,7 +629,8 @@ def history_not_committed(entry_id: str) -> str:
     return (
         f"{PREFIX}: {entry_id} isn't a rule in the last commit (new, renamed, or in a file that "
         "can't be read), so git has no history for it. `mem list` shows the rules; `mem doctor` "
-        "checks the files.\n"
+        "checks the files. If it was merged into another rule or removed, "
+        f"`git log -S 'id = \"{entry_id}\"' -- .memory` finds its commits.\n"
     )
 
 

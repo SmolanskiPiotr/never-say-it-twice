@@ -72,6 +72,7 @@ def test_history_of_a_rule_not_committed_yet_is_refused(repo: Path) -> None:
     code, _, err = mem(repo, "history", "indent")
     assert code != 0
     assert "no history for it" in err
+    assert "git log -S 'id = \"indent\"' -- .memory" in err  # python-loop-4.md, Bug 1
 
 
 def test_history_withholds_a_secret_that_was_once_committed(repo: Path) -> None:
