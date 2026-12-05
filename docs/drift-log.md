@@ -152,3 +152,14 @@ Template:
   - The ledger stores no error excerpt: Claude's sentence describes the failure, and one less field can't leak.
   - A damaged ledger is refused by every command and never rewritten; `mem status` shows it.
 - Rules checked: "no secrets kept": every field is scanned and any finding, hard or soft, refuses the write (nobody reviews these lines); the value is never repeated. "No silent behaviour": `mem status` counts the ledger and `mem suspicions` lists it. Local state only.
+
+## suspicions/03-hooks — 2026-12-05 13:40 UTC
+- Planned: rerun-passed marking, clean runs counting down (no pipelines), session decay, the sweep's suspicion option, at most one raise per session. DoD: contract tests, plus a scenario with a flaky step ending in a raised suspicion and a gotcha proposal.
+- Done as planned: `hooks/suspects.py`. An identical rerun is a sighting, not a clean run. An edit in between marks the failure as fixed, not flaky. A damaged ledger is told to the person at SessionStart and otherwise left alone. The raise is checked on every Stop, also without a failure. The skill gained "Intermittent failures (suspicions)", with an example the tests run. README and architecture are updated. Contract tests pass on 3.15 and 3.8.
+- Also widened the CLAUDE.md and skill line: "not piped into `tail` or `head` and not followed by `; echo $?`".
+- **The DoD scenario is not met, and found a blocker:**
+  1. First try: the race was in a readable repo script, so Claude diagnosed it at once and later fixed it. That's right, but it's a bug, not a suspicion. My scenario was wrong.
+  2. Second try: a random race in a file synced by the platform team, four sessions. The build failed in session 2 (three times out of three); Claude found the race and called it intermittent, but **no hook saw a failure**. Every build ran as `./build.sh; echo "BUILD EXIT: $?"` or `./build.sh 2>&1 | tail -40; echo … ${PIPESTATUS[0]}`, which exit 0. The ledger stayed empty, and Claude didn't run `mem suspect` on its own either.
+  3. Across all of today's headless runs (haiku), **66 of 89 build/test commands hid their exit code** that way, with the CLAUDE.md line in place.
+- False positives at the default level, with this step: the four nothing-to-keep scenarios gave 0 proposals and an empty ledger.
+- Possible impact: failure learning (feature 3) and the ledger only see failures the shell reports, and with haiku that's about a quarter of builds and tests. The person decides how to see the rest before this feature merges.

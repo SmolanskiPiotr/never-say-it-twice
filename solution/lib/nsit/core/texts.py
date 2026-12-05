@@ -332,6 +332,8 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
         output = list(r.get("output") or [])[-output_lines:]
         if output:
             text += ", ending: " + " / ".join(output)
+        if r.get("rerun_passed"):
+            text += "\n  it then passed when run again unchanged, with no file edited in between"
         text += "\n  then these ran successfully: " + ", ".join(f"`{c}`" for c in r["after"])
         text += "\n"
     return text + (
@@ -709,3 +711,34 @@ def suspicions_count(count: int) -> str:
     if not count:
         return ""
     return f"{count} suspicion(s) being watched on this machine: `mem suspicions` lists them.\n"
+
+
+def suspicion_sweep(ledger: Sequence[Suspicion], raise_at: int) -> str:
+    """Stop, next to the failure sweep: a failure may be intermittent."""
+    text = (
+        f"{PREFIX}: a failure above passed when simply run again, or matches a suspicion. If "
+        "you think its cause is something in this environment that fails only some of the "
+        "time (a race, a cold cache, a flaky service), note it in the local ledger with "
+        "`mem suspect`, without asking the person: an id and one sentence for the cause, and "
+        "a `command_regex` for the commands that run into it, if any. Reuse an id below if "
+        "it's the same thing; that counts as seen again. If it looks like a one-off, or your "
+        "own mistake, do nothing. Either way, don't mention the ledger unless asked.\n"
+    )
+    if ledger:
+        text += "Being watched now:\n" + "".join(
+            f"- [{s.id}] {s.text} (score {s.score} of {raise_at})\n" for s in ledger
+        )
+    return text
+
+
+def suspicion_raise(s: Suspicion) -> str:
+    """Stop: one suspicion over its threshold, for the person (at most once per session)."""
+    where = f" (commands matching `{s.command_regex}`)" if s.command_regex else ""
+    return (
+        f"{PREFIX}: the intermittent failure [{s.id}] keeps coming back: {s.text}{where}. Seen "
+        f"{s.flakes} times in {s.runs} runs, last {s.last_flake_utc}. Ask the person, in one "
+        "short question, whether to look into it now. Yes: investigate; if you confirm the "
+        "cause, propose a gotcha with the mem skill, then run `mem suspect --drop "
+        f"{s.id}`. No: run `mem suspect --dismiss {s.id}`; it stays quiet much longer. "
+        "Don't investigate before they answer.\n"
+    )

@@ -75,7 +75,7 @@ Local state lives in `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo
 - After a write, `mem` re-parses the file and validates it. If that fails, the original is put back and the write is refused.
 
 ### Local state
-- `trust.json`, `stats.json`, `errors.log`, `checkpoint-<branch>.toml`, and `session-<session_id>.json` (what was shown, which errors were reported, capture flags, failed commands with what ran after them, and at the higher gotcha sweep levels this turn's tool-call count, until the Stop sweep takes them). Session files older than a settings-defined age are deleted at SessionStart.
+- `trust.json`, `stats.json`, `suspicions.json` (the ledger of intermittent failures: core/suspicions.py, written by `mem suspect`, counted down by PostToolUse and SessionStart),  `errors.log`, `checkpoint-<branch>.toml`, and `session-<session_id>.json` (what was shown, which errors were reported, capture flags, failed commands with what ran after them, and at the higher gotcha sweep levels this turn's tool-call count, until the Stop sweep takes them). Session files older than a settings-defined age are deleted at SessionStart.
 - The same lock and atomic-rename helper as the store; `errors.log` is append-only under the lock. There is no separate candidate queue: a failure is judged at the Stop of its own turn, or dropped (failures/01-02).
 
 ### Hook adapters

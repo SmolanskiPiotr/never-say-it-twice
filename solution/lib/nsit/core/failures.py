@@ -88,7 +88,16 @@ class Recorder:
         after = list(r.get("after") or [])
         if r.get("prompt_id") != prompt_id or len(after) >= self.limits.commands_after:
             return r
+        if shown == r.get("command") and not r.get("edited_after"):
+            r = {**r, "rerun_passed": True}  # the same command, nothing changed: intermittent?
         return r if shown in after else {**r, "after": [*after, shown]}
+
+    @staticmethod
+    def edited(records: Sequence[dict[str, Any]], prompt_id: str | None) -> list[dict[str, Any]]:
+        """A file was changed this turn: a later identical rerun proves nothing by itself."""
+        return [
+            {**r, "edited_after": True} if r.get("prompt_id") == prompt_id else r for r in records
+        ]
 
 
 def _cut(text: str, max_chars: int) -> str:

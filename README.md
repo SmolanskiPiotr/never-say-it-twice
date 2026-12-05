@@ -53,7 +53,7 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 | `.memory/checks/` (in git) | check scripts (`<id>.py`), only for rules that need one; you're told before one is written | Claude, after you accept |
 | `.memory/.gitignore` (in git) | keeps the lock file and temp files out of git | `/mem init` |
 | `CLAUDE.md` (in git) | one small block between marker comments, pointing to `.memory/`; nothing outside the markers is touched | `/mem init` |
-| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list (`trust.json`), usage stats (`stats.json`: how often each rule was shown or broken), session files (which rules Claude was shown, whether a turn may hold a rule worth keeping, failed commands with the end of their output and the commands that ran after them, every line checked for secrets first), an error log (`errors.log`) | the hooks and `mem` |
+| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list (`trust.json`), usage stats (`stats.json`: how often each rule was shown or broken), session files (which rules Claude was shown, whether a turn may hold a rule worth keeping, failed commands with the end of their output and the commands that ran after them, every line checked for secrets first), an error log (`errors.log`), the suspicions ledger (`suspicions.json`: intermittent failures Claude is watching, each a name, a sentence and counts, every field checked for secrets first) | the hooks and `mem` |
 
 Rule files merge like any file: when two branches change the same kind file, git shows a normal conflict, and you keep both sides' rules. (An earlier version set `merge=union`; it mixed rules into broken files. `mem init` removes it, and `/mem doctor` flags it and walks through the repair.)
 
@@ -76,6 +76,22 @@ long_turn_tool_calls = 10  # for long_turns
 | `all_turns` | also every turn with a shell command or file edit | one short extra round on almost every turn |
 
 The higher levels suit people who'd rather spend tokens than miss a quirk. They don't make Claude hunt: at every level the question is "did you **confirm** a lasting cause this turn, and what's the evidence?", "no" is the expected answer, a guess counts as no, and Claude is told not to investigate just to answer. When the answer is yes, you still see a proposal and decide, as with every rule. The person-facing side is the same at every level: nothing is recorded without your yes.
+
+### Failures that come and go
+
+Some quirks bite only sometimes: two build steps race and one wins three times in four. One failure that passes on a rerun is almost always noise, so the plugin doesn't ask you about it. When Claude thinks a failure has a lasting cause but only shows some of the time, it notes a *suspicion* in a small ledger on your machine (`mem suspect`), without asking. Nothing is shared, and nothing goes into `.memory/`.
+
+- Each sighting adds `flake_weight` (5) to its score. Each clean run of a matching command takes 1 away. Piped commands never count as clean, because their exit code is the last command's. With the defaults, a failure rarer than about 1 run in 6 fades away by itself, while a 1-in-4 race reaches the threshold at about its 4th sighting. Nothing ages by date: a month without runs changes nothing.
+- At `raise_at` (10), Claude asks you once whether to look into it now. If you say no, it starts over, and has to climb twice as high before you're asked again. You're asked at most one such question per session.
+- At most `kept` (20) suspicions are kept; when the ledger is full, the lowest score is dropped. `questions = "off"` keeps the ledger but never asks. `mem suspicions` lists them, and `/mem` shows how many there are.
+
+```toml
+[suspicions]
+flake_weight = 5
+raise_at = 10
+kept = 20
+questions = "on"   # on | off
+```
 
 ## Safety and privacy
 

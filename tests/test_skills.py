@@ -54,14 +54,32 @@ def test_the_mem_skill_covers_every_refusal_mem_can_give() -> None:
         assert phrase in text, phrase
 
 
-def test_the_example_in_the_mem_skill_works(tmp_path: Path) -> None:
-    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
-    (example,) = re.findall(r"```bash\n(.*?)```", text, re.DOTALL)
+EXAMPLES = re.findall(
+    r"```bash\n(.*?)```", (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8"), re.DOTALL
+)
+
+
+def test_the_mem_skill_has_its_two_examples() -> None:
+    assert [e.split()[1] for e in EXAMPLES] == ["add", "suspect"]
+
+
+@pytest.mark.parametrize(
+    ("example", "said"),
+    [
+        (EXAMPLES[0], "added to .memory/conventions.toml"),
+        (EXAMPLES[1], "suspicion post-build-race noted"),
+    ],
+)
+def test_each_example_in_the_mem_skill_works(tmp_path: Path, example: str, said: str) -> None:
     assert "{" not in example  # table headers only (Claude Code refuses inline tables)
     repo = tmp_path / "repo"
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
     subprocess.run(["git", "-C", str(repo), "config", "user.name", "Piotr"], check=True)
-    env = {**os.environ, "PATH": f"{BIN}{os.pathsep}{os.environ['PATH']}"}
+    env = {
+        **os.environ,
+        "PATH": f"{BIN}{os.pathsep}{os.environ['PATH']}",
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+    }
     result = subprocess.run(
         ["bash", "-c", example],
         cwd=repo,
@@ -71,7 +89,7 @@ def test_the_example_in_the_mem_skill_works(tmp_path: Path) -> None:
         check=False,
     )
     assert result.returncode == 0, result.stderr
-    assert "added to .memory/conventions.toml" in result.stdout
+    assert said in result.stdout
 
 
 def test_the_mem_skill_defines_a_gotcha_by_its_lasting_cause() -> None:
@@ -84,6 +102,6 @@ def test_the_mem_skill_defines_a_gotcha_by_its_lasting_cause() -> None:
         "with no failing command at all",
         "One passing run proves nothing.",
         "Not a gotcha: a typo",
-        "without piping their output into `tail` or `head`",
+        "not piped into `tail` or `head`, and not followed by\n`; echo $?`",
     ):
         assert phrase in text, phrase

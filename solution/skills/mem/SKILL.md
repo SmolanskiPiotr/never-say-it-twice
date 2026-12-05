@@ -131,9 +131,10 @@ wrong assumption, a one-off blip with no lasting cause, a bug you fixed in the c
 
 ### Learning from a failure
 
-Run builds and tests **without piping their output into `tail` or `head`**: Claude Code already
-shortens long output, and a pipe reports the last command's exit code, so a failed build looks
-like a success and nothing can be learned from it. If you must pipe, keep the real exit code
+Run builds and tests **as plain commands**: not piped into `tail` or `head`, and not followed by
+`; echo $?`. Claude Code already shortens long output and shows the exit code. A pipe or a
+trailing `echo` reports the last command's exit code, so a failed build looks like a success
+and nothing can be learned from it. If you must pipe, keep the real exit code
 (`set -o pipefail;` in front).
 
 At the end of a turn you may be shown commands that failed and what ran successfully after them.
@@ -149,6 +150,30 @@ like any other rule:
 - `source = "failure"`; `said_by` is the person you're talking to (they accept it);
 - a `[trigger]` with a `command_regex` that matches the **failing** form and not the fix, e.g.
   `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`.
+
+### Intermittent failures (suspicions)
+
+Some failures come and go: a command fails, then passes when simply run again. One sighting is
+not worth stopping for; a pattern is. When you think a failure has a lasting cause that bites
+only some of the time, note it in the local ledger, **without asking the person** (it holds no
+rules and stays on this machine):
+
+```bash
+mem suspect <<'EOF'
+id = "post-build-race"
+text = "The two post-build steps race; when the copy step loses, the build breaks."
+command_regex = '^\./build\.sh'
+EOF
+```
+
+- Reuse the id of a suspicion that is the same thing: that counts as seen again. `mem
+  suspicions` lists them.
+- `command_regex` (optional) matches the commands that run into it; their clean runs count it
+  down. Leave it out when no command shows it (the game behaved oddly).
+- A one-off, a typo or your own mistake is not a suspicion.
+- When one keeps coming back, you're asked to ask the person once whether to look into it.
+  Yes: investigate, propose a gotcha if you confirm the cause, then `mem suspect --drop <id>`.
+  No: `mem suspect --dismiss <id>`.
 
 To remove a rule, after the person agrees: `mem forget <id>`.
 
