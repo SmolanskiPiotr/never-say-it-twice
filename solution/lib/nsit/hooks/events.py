@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Callable, Dict
 
-from nsit.hooks import capture, checks, failures, pre_tool_use, session_start, stop
+from nsit.hooks import capture, checks, failures, pre_tool_use, session_start, stop, turns
 
 if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
@@ -29,8 +29,16 @@ def nothing(ctx: HookContext) -> dict[str, Any]:
     return {}
 
 
+def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
+    """A failed call counts towards the turn too; Bash failures are recorded for the sweep."""
+    turns.count_call(ctx)
+    return failures.post_tool_use_failure(ctx)
+
+
 def post_tool_use(ctx: HookContext) -> dict[str, Any]:
-    """Bash: note what worked after a failure. Edits: run the matching checks."""
+    """Bash: note what worked after a failure. Edits: run the matching checks. Both: count the
+    call for the gotcha sweep."""
+    turns.count_call(ctx)
     if ctx.payload.get("tool_name") == "Bash":
         return failures.post_tool_use(ctx)
     return checks.after_edit(ctx)
@@ -44,6 +52,6 @@ HANDLERS: dict[str, Handler] = {
     "user-prompt-submit": capture.user_prompt_submit,
     "stop": stop.handle,
     "post-tool-use": post_tool_use,
-    "post-tool-use-failure": failures.post_tool_use_failure,
+    "post-tool-use-failure": post_tool_use_failure,
     "pre-compact": failures.pre_compact,
 }

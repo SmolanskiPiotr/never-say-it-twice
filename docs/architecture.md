@@ -75,7 +75,7 @@ Local state lives in `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo
 - After a write, `mem` re-parses the file and validates it. If that fails, the original is put back and the write is refused.
 
 ### Local state
-- `trust.json`, `stats.json`, `errors.log`, `checkpoint-<branch>.toml`, and `session-<session_id>.json` (what was shown, which errors were reported, capture flags, and failed commands with what ran after them, until the Stop sweep takes them). Session files older than a settings-defined age are deleted at SessionStart.
+- `trust.json`, `stats.json`, `errors.log`, `checkpoint-<branch>.toml`, and `session-<session_id>.json` (what was shown, which errors were reported, capture flags, failed commands with what ran after them, and at the higher gotcha sweep levels this turn's tool-call count, until the Stop sweep takes them). Session files older than a settings-defined age are deleted at SessionStart.
 - The same lock and atomic-rename helper as the store; `errors.log` is append-only under the lock. There is no separate candidate queue: a failure is judged at the Stop of its own turn, or dropped (failures/01-02).
 
 ### Hook adapters
@@ -95,7 +95,7 @@ Every hook module goes through the same wrapper:
 | PreToolUse | `Read\|Edit\|Write\|MultiEdit\|NotebookEdit\|Bash` | store, stats | Extracts the path(s) or command; matches path, content (Edit/Write: the file's text plus the new text) and command triggers (against the whole command and each command of a chain) | `deny` + reason for a `block` rule (and a `systemMessage`); else `additionalContext` with matched entries not yet shown this session; a matching command rule Claude was already told counts as broken, and every N breaks adds a block offer |
 | PostToolUse | `Edit\|Write\|MultiEdit\|Bash` | store, trust | Edits: runs **trusted** checks (`python3 .memory/checks/<id>.py <file>`, timeout from settings; hook timeout 30 s) for matching `check` rules; a failure counts as broken. Bash success: noted after this turn's failures (same `prompt_id`), for Claude to judge at Stop. | `decision: "block"` + check output (filtered) when a check fails; `systemMessage` for an untrusted check, with a link |
 | PostToolUseFailure | `Bash` | settings | Records the command and the filtered, truncated end of `error` for the Stop sweep (breaks are counted in PreToolUse, see enforce) | nothing |
-| Stop | none | state | If this turn has a capture flag or a failure with commands that worked after it, and `stop_hook_active` is false, blocks once with both in one reason; failures nothing fixed are dropped | `decision: "block"` + what to judge and propose |
+| Stop | none | state | If this turn has a capture flag or a failure with commands that worked after it, and `stop_hook_active` is false, blocks once with both in one reason; failures nothing fixed are dropped. At the `long_turns` and `all_turns` gotcha sweep levels, a turn with no such failure and enough Bash/Edit/Write calls (counted by PostToolUse and PostToolUseFailure, only at those levels) gets one narrow question instead: a lasting cause confirmed this turn, with evidence | `decision: "block"` + what to judge and propose |
 | PreCompact | none | state | Lists waiting failures | plain-text stdout (not JSON): compaction instructions to keep what was learned; nothing when none wait |
 
 There's **no SessionEnd hook**: it can't reach anyone and has 1.5 s.

@@ -53,6 +53,8 @@ def test_extra_secret_patterns_add_to_the_built_in_ones() -> None:
         ({"budgets": {"principle": "10"}}, "budgets.principle"),
         ({"capture": {"keywords": "never"}}, "capture.keywords"),
         ({"capture": {"keywords": ["never", ""]}}, "capture.keywords"),
+        ({"gotchas": {"sweep": "everything"}}, "gotchas.sweep"),
+        ({"gotchas": {"sweep": 3}}, "gotchas.sweep"),
     ],
 )
 def test_bad_values_are_reported_and_the_default_kept(raw: dict[str, Any], field: str) -> None:
@@ -67,3 +69,11 @@ def test_good_values_survive_next_to_bad_ones() -> None:
     assert len(problems) == 1
     assert loaded.budgets.gotcha == 12
     assert loaded.budgets.principle == Settings().budgets.principle
+
+
+def test_a_word_setting_takes_one_of_its_choices() -> None:
+    loaded, problems = settings.load({"gotchas": {"sweep": "long_turns"}})
+    assert problems == []
+    assert loaded.gotchas.sweep == "long_turns"
+    _, problems = settings.load({"gotchas": {"sweep": "everything"}})
+    assert "must be one of failures, long_turns, all_turns" in problems[0].message

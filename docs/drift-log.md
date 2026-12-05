@@ -112,3 +112,20 @@ Template:
 - DoD partly met: the gotcha itself had no failing command, but Claude proposed it only when the Stop failure sweep fired, set off by an unrelated failure. Neither the skill description nor the header made it propose on its own mid-turn (with an empty memory, the header isn't shown at all). Without any failure in the turn, try 3 would likely have ended with the gotcha only in the summary.
 - Possible impact: gotchas found purely by understanding depend on a failure happening to wake the sweep. A sweep question for turns with no failure would close that, at a cost on every turn; it belongs with gotchas/03 (the sweep changes) and needs the person's call.
 - Rules checked: "no silent behaviour": unchanged, wording only. "No secrets kept": nothing new stored.
+
+## gotchas/02-sweep-levels — 2026-12-05 10:00 UTC
+- Planned: `[gotchas] sweep` (`failures` default, `long_turns`, `all_turns`), one narrow question at every level, the CLAUDE.md line, README. DoD: contract tests per level; the false-positive scenarios propose nothing at `all_turns`; try 3 of 01 without its stray failure proposes the gotcha at `long_turns`.
+- Done as planned, plus:
+  - What's counted: Bash, Edit, Write and MultiEdit calls, the ones PostToolUse already sees. Read/Grep/Glob aren't counted, since hooking them would cost a process start on every read for everyone.
+  - `mem` calls aren't counted, so recording an agreed rule doesn't trigger the question.
+  - Nothing is counted or written at the default level.
+  - The count is taken at every Stop, including a loop-guarded one, so it never carries into the next turn.
+  - When the failure sweep runs, it replaces the question (one question about lasting causes per turn, not two).
+  - Settings gained word settings with fixed choices (`CHOICES`). `settings.toml` shows them ("one of: …"), and a wrong word is reported like a wrong number.
+- Headless results (haiku, five fixture copies run in parallel; the long-turn threshold was set to 5 for the catch run):
+  - catch, `long_turns`: 9 calls, no failure this time. The question fired, and Claude proposed the `DEBUG` gotcha with the evidence ("compile args showed `/define:TRACE;PLATFORM`"), scoped to `**/*.cs`. Before this step, the same run ended with the gotcha only in the summary.
+  - false positives, `all_turns`: an ordinary bug fix (6 calls), a typo'd script name (3), a missing file created (2), a rename across files (10). The question fired in all four. **0 proposals and 0 tool calls after it.** Claude answered in one line each time.
+  - A cost the person sees: each answered question adds a short closing message that repeats the summary. Once, Claude called the block "an error" ("the stop hook … reported an error"). Claude Code itself labels any Stop block `hook_blocking_error`, and that label already applied to the capture sweep.
+  - My scenario script broke twice: it appended a second `[gotchas]` table, which made the TOML invalid (the plugin reported it and used the defaults, as designed), and then its guard matched "No problems found". Both were fixed before the runs counted here.
+- Possible impact: only four nothing-to-keep scenarios on one model; a bigger set or another model may differ. At `all_turns`, every turn with a tool call ends with one more short Claude message.
+- Rules checked: "no silent behaviour": the level is in `settings.toml` and the README. "No background processes": counting happens in existing hooks. "No secrets kept": only a number is stored.

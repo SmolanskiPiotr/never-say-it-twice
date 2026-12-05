@@ -1,9 +1,9 @@
 """Settings: built-in defaults, overridden by `.memory/settings.toml`.
 
 Every limit the plugin uses lives here; there are no magic numbers elsewhere. The file can only
-override values that exist. Each value keeps its default's type, and every number must be at
-least 1. Lists replace the default, except `secrets.extra_patterns`, which only ever adds to the
-built-in patterns.
+override values that exist. Each value keeps its default's type, every number must be at
+least 1, and a word setting must be one of its CHOICES. Lists replace the default, except
+`secrets.extra_patterns`, which only ever adds to the built-in patterns.
 """
 
 from __future__ import annotations
@@ -111,6 +111,24 @@ class Failures:
     sweep_output_lines: int = 3  # output lines per failure shown to Claude at Stop
 
 
+SWEEP_FAILURES = "failures"
+SWEEP_LONG_TURNS = "long_turns"
+SWEEP_ALL_TURNS = "all_turns"
+
+
+@dataclass(frozen=True)
+class Gotchas:
+    """How hard the Stop sweep looks for gotchas (docs/design-notes.md, "Sweep levels").
+
+    failures: only turns where a command failed (the failure sweep); no extra cost.
+    long_turns: also turns with at least `long_turn_tool_calls` Bash/Edit/Write calls.
+    all_turns: also every turn with at least one of those calls.
+    """
+
+    sweep: str = SWEEP_FAILURES
+    long_turn_tool_calls: int = 10
+
+
 @dataclass(frozen=True)
 class Enforce:
     breaks_before_block_offer: int = 3
@@ -150,6 +168,7 @@ class Settings:
     matching: Matching = field(default_factory=Matching)
     capture: Capture = field(default_factory=Capture)
     failures: Failures = field(default_factory=Failures)
+    gotchas: Gotchas = field(default_factory=Gotchas)
     enforce: Enforce = field(default_factory=Enforce)
     stale: Stale = field(default_factory=Stale)
     doctor: Doctor = field(default_factory=Doctor)
@@ -158,6 +177,10 @@ class Settings:
 
 
 SETTINGS_FILE = "settings.toml"
+# The values a word setting may take, by its place in the file.
+CHOICES: dict[str, tuple[str, ...]] = {
+    "gotchas.sweep": (SWEEP_FAILURES, SWEEP_LONG_TURNS, SWEEP_ALL_TURNS),
+}
 
 
 def load(raw: Mapping[str, Any]) -> tuple[Settings, list[Problem]]:
@@ -189,19 +212,27 @@ def _merge(default: Any, raw: Mapping[str, Any], path: str, problems: list[Probl
 
 
 def _accept(current: object, value: object, where: str, problems: list[Problem]) -> object | None:
+    ok, message = _check(current, value, where)
+    if not ok:
+        problems.append(_problem(where, message))
+        return None
+    if isinstance(value, list):
+        return tuple(value)
+    return value
+
+
+def _check(current: object, value: object, where: str) -> tuple[bool, str]:
+    """Whether `value` may replace `current`, and what to say if not."""
     if isinstance(current, int):
         # bool is an int in Python; a setting that is a number must not accept true/false.
-        if isinstance(value, int) and not isinstance(value, bool) and value >= 1:
-            return value
-        problems.append(_problem(where, "must be a whole number of at least 1"))
-        return None
+        number = isinstance(value, int) and not isinstance(value, bool) and value >= 1
+        return number, "must be a whole number of at least 1"
     if isinstance(current, tuple):
-        if isinstance(value, list) and all(isinstance(v, str) and v for v in value):
-            return tuple(value)
-        problems.append(_problem(where, "must be a list of non-empty strings"))
-        return None
-    problems.append(_problem(where, "cannot be set"))
-    return None
+        words = isinstance(value, list) and all(isinstance(v, str) and v for v in value)
+        return words, "must be a list of non-empty strings"
+    if isinstance(current, str) and where in CHOICES:
+        return value in CHOICES[where], "must be one of " + ", ".join(CHOICES[where])
+    return False, "cannot be set"
 
 
 def _problem(where: str, message: str) -> Problem:

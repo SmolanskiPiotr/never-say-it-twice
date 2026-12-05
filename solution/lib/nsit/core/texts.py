@@ -345,6 +345,20 @@ def failure_sweep(records: Sequence[Mapping[str, Any]], output_lines: int) -> st
     )
 
 
+def gotcha_sweep() -> str:
+    """Stop, at the `long_turns` and `all_turns` levels: one narrow question, not a search."""
+    return (
+        f"{PREFIX}: before you finish, one yes/no check; on most turns the answer is no. Did "
+        "you **confirm** a gotcha this turn: something in this environment behaved unlike what "
+        "you expected, you found out why, and the cause will still be there next time (every "
+        "time or only sometimes)? Answer yes only if you can name the evidence you saw this "
+        "turn (an output, a file, a setting). A guess, a cause you didn't confirm, your own "
+        "mistake, a bug you fixed in the code, or something already in the memory is a no. "
+        "Don't investigate anything now to answer this. If yes, propose that one gotcha with "
+        "the mem skill and wait for their yes. If no, just finish; don't mention this check."
+    )
+
+
 def blocked(entries: Sequence[Entry]) -> str:
     """The reason Claude gets when a block rule refuses a tool call."""
     rules = "".join(rule_line(e) for e in entries)

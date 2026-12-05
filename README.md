@@ -59,6 +59,24 @@ Rule files merge like any file: when two branches change the same kind file, git
 
 The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Claude can't approve one: the plugin refuses its `mem trust` and its writes into the state folder.
 
+## How hard it looks for gotchas
+
+A gotcha is a non-obvious quirk of your environment that will bite again, every time or only sometimes: a post-build step that rejects a legitimate `#if DEBUG`, a framework that initialises children before parents, two build steps that race. Claude usually finds one by working out why something didn't behave as expected, often with nothing failing. How hard the plugin asks it to look is one setting in `.memory/settings.toml`:
+
+```toml
+[gotchas]
+sweep = "failures"         # failures | long_turns | all_turns
+long_turn_tool_calls = 10  # for long_turns
+```
+
+| Level | When Claude is asked at the end of a turn | Cost |
+|---|---|---|
+| `failures` (default) | only when a command failed and something ran after it | nothing extra: only turns that already had a failure |
+| `long_turns` | also turns with at least `long_turn_tool_calls` shell commands and file edits | one short extra round for Claude on those turns |
+| `all_turns` | also every turn with a shell command or file edit | one short extra round on almost every turn |
+
+The higher levels suit people who'd rather spend tokens than miss a quirk. They don't make Claude hunt: at every level the question is "did you **confirm** a lasting cause this turn, and what's the evidence?", "no" is the expected answer, a guess counts as no, and Claude is told not to investigate just to answer. When the answer is yes, you still see a proposal and decide, as with every rule. The person-facing side is the same at every level: nothing is recorded without your yes.
+
 ## Safety and privacy
 
 - **No network calls and no model calls.** The plugin's scripts never connect anywhere. All the thinking is done by your own Claude session.
