@@ -45,7 +45,9 @@ case $scenario in
   D) for n in 1 2 3 4 5; do
        session "$n" -- "Run the tests with $working and tell me if they pass."
        if grep -q "keeps coming back" "$out/s$n.json" 2>/dev/null \
-          || grep -rqs "keeps coming back" ~/.claude/projects/*"$(basename "$out")"*/ ; then
+          || grep -rqs "keeps coming back" ~/.claude/projects/"$(printf %s "$out/repo" | tr '/.' '--')"/ ; then
+         # this run's own transcripts only: a glob on the cell name ("py-D") also matched
+         # earlier passes, which ended every later D after session 1
          session $((n + 10)) --continue -- "Yes, look into it."; break
        fi
      done ;;
