@@ -224,8 +224,11 @@ entry (the id is in the entry; no id or kind argument).
 - **Widening or correcting a rule** (the rule's position stands: the new text adds a second
   cause or another command, or fixes a wrong detail in it, such as an example, a file name or a
   flag): `mem replace --widened <<'EOF'`. The old text isn't a position set aside, so it isn't
-  filed as rejected and `flips` stays. Keep `source` (what was said); the `why` can say what was
-  corrected. Without the flag, a rule whose example you fixed would read as reversed.
+  filed as rejected and `flips` stays. `mem` keeps the stored `source` (what was said); the `why`
+  can say what was corrected. Without the flag, a rule whose example you fixed would read as
+  reversed. A part that was right when agreed and **no longer holds** ("that part is dead", "we
+  don't do that any more") is not a correction but a change of mind about that part: plain
+  `mem replace`, so the dropped part is kept under `rejected` and `flips` shows the topic moved.
 - If `mem` then says the new rule **looks like a rejected position**, judge whether it says the
   same thing. If it does, tell the person and run `mem replace` again with that exact text.
 - Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
