@@ -4,7 +4,11 @@
   "because", ...). On a hit, Claude gets a one-line nudge, and the turn is flagged.
 - Stop (stop.py): if the turn is flagged, Claude is asked once, before finishing, whether a rule
   was stated that is worth proposing.
-- Running `mem` during the turn clears the flag: Claude has already dealt with the memory.
+- Writing to the memory during the turn (`mem add`, `replace`, `forget`) clears the flag: Claude
+  has already dealt with it. Reading it (`mem show`, `list`, ...) doesn't: Claude often reads a
+  rule before it has looked at the person's new one.
+- A slash command's name is not the person's words (`/never-say-it-twice:mem-haiku` holds
+  "never"), so only its arguments are checked.
 
 The person's words are never stored: the flag holds only which keywords matched.
 """
@@ -22,6 +26,9 @@ if TYPE_CHECKING:
     from nsit.hooks.runner import HookContext
 
 MEM_COMMAND = re.compile(r"(?:^|[;&|(]\s*)mem\b")
+MEM_WRITE = re.compile(r"(?:^|[;&|(]\s*)mem\s+(?:add|replace|forget)\b")
+# The name of a slash command at the start of the message (`/mem-haiku`, `/plugin:skill`).
+SLASH_COMMAND = re.compile(r"^\s*/[\w:.-]+(?=\s|$)")
 
 
 def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
@@ -29,7 +36,7 @@ def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
     if not isinstance(prompt, str) or ctx.session is None:
         return {}
     _note_written_commands(ctx, prompt)
-    words = match.capture_words(prompt, ctx.settings.capture.keywords)
+    words = match.capture_words(SLASH_COMMAND.sub("", prompt), ctx.settings.capture.keywords)
     if not words:
         return {}
     ctx.session.put(session.CAPTURE, words)
@@ -42,7 +49,7 @@ def user_prompt_submit(ctx: HookContext) -> dict[str, Any]:
 
 
 def mem_ran(ctx: HookContext) -> None:
-    """Clear the flag when Claude runs `mem` itself: the memory has been dealt with."""
+    """Clear the flag when Claude writes to the memory itself: it has been dealt with."""
     if ctx.session is not None:
         ctx.session.take(session.CAPTURE)
 

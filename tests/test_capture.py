@@ -128,11 +128,47 @@ def test_running_mem_clears_the_flag(repo: Path) -> None:
     assert stop(repo) == {}
 
 
-@pytest.mark.parametrize("command", ["mem list", "cd .. && mem status", "ls; mem show x"])
-def test_any_mem_command_counts(repo: Path, command: str) -> None:
+@pytest.mark.parametrize(
+    "command", ["mem replace --merged-from y <<'EOF'\nEOF", "cd .. && mem forget x"]
+)
+def test_any_mem_write_counts(repo: Path, command: str) -> None:
     prompt(repo, "Always use UTC.")
     bash(repo, command)
     assert stop(repo) == {}
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["mem list", "cd .. && mem status", "git ls-files && mem show x && mem show y"],
+)
+def test_reading_the_memory_leaves_the_flag(repo: Path, command: str) -> None:
+    # Java trial rerun, s8: a `mem show` before any work cleared "from now on".
+    prompt(repo, "From now on every public class gets a Javadoc.")
+    bash(repo, command)
+    assert stop(repo)["decision"] == "block"
+
+
+@pytest.mark.parametrize(
+    "text", ["/never-say-it-twice:mem-haiku", "/mem-haiku", "  /never-say-it-twice:mem list"]
+)
+def test_a_slash_command_name_is_not_the_persons_words(repo: Path, text: str) -> None:
+    # Java trial rerun: the plugin's own name holds "never".
+    assert prompt(repo, text) == {}
+    assert stop(repo) == {}
+
+
+def test_a_slash_commands_arguments_are_still_checked(repo: Path) -> None:
+    answer = prompt(repo, "/review never merge on Fridays")
+    assert '"never"' in answer["hookSpecificOutput"]["additionalContext"]
+
+
+def test_a_path_at_the_start_is_not_a_slash_command(repo: Path) -> None:
+    assert (
+        "never"
+        in prompt(repo, "/etc/hosts: never edit it by hand")["hookSpecificOutput"][
+            "additionalContext"
+        ]
+    )
 
 
 def test_other_commands_leave_the_flag(repo: Path) -> None:
