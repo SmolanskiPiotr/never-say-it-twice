@@ -76,6 +76,7 @@ class Git:
     timeout_s: int = 3
     history_scanned: int = 500  # main-line commits looked through to decide branch_merged
     history_shown: int = 20  # commits `mem history` shows for one rule, newest first
+    fingerprint_untracked_max: int = 200  # untracked files hashed into the code fingerprint
 
 
 @dataclass(frozen=True)
@@ -142,6 +143,10 @@ class Suspicions:
     raise_at: int = 10  # the score at which Claude asks the person (twice this after a "no")
     kept: int = 20  # suspicions kept; when full, the lowest score goes
     questions: str = "on"  # "off": keep the ledger, never ask
+    # A command that failed and later passed on the same code is a sighting, with no judgement
+    # (docs/rnd/same-code-flakes.md). "off": only Claude's own `mem suspect` feeds the ledger.
+    same_code: str = "on"
+    commands_watched: int = 50  # failed commands remembered with their code fingerprint
 
 
 @dataclass(frozen=True)
@@ -196,6 +201,7 @@ SETTINGS_FILE = "settings.toml"
 CHOICES: dict[str, tuple[str, ...]] = {
     "gotchas.sweep": (SWEEP_FAILURES, SWEEP_LONG_TURNS, SWEEP_ALL_TURNS),
     "suspicions.questions": ("on", "off"),
+    "suspicions.same_code": ("on", "off"),
 }
 
 

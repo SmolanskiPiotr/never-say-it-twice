@@ -98,6 +98,23 @@ class Report:
     command_regex: str | None = None
 
 
+SAME_CODE_PREFIX = "same-code-"
+SLUG = re.compile(r"[^a-z0-9]+")
+SLUG_CHARS = 40
+COMMAND_SHOWN = 80
+
+
+def same_code_report(command: str) -> Report:
+    """The sighting for a command that failed and then passed on the same code."""
+    slug = SLUG.sub("-", command.lower()).strip("-")[:SLUG_CHARS].strip("-") or "command"
+    return Report(
+        SAME_CODE_PREFIX + slug,
+        f"`{command[:COMMAND_SHOWN]}` failed and then passed on the same code (nothing changed "
+        "in between).",
+        "^" + re.escape(command),
+    )
+
+
 def seen(
     ledger: Sequence[Suspicion], report: Report, now_utc: str, limits: Limits
 ) -> tuple[list[Suspicion], Suspicion]:

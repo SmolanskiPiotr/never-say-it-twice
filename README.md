@@ -53,7 +53,7 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 | `.memory/checks/` (in git) | check scripts (`<id>.py`), only for rules that need one; you're told before one is written | Claude, after you accept |
 | `.memory/.gitignore` (in git) | keeps the lock file and temp files out of git | `/mem init` |
 | `CLAUDE.md` (in git) | one small block between marker comments, pointing to `.memory/`; nothing outside the markers is touched | `/mem init` |
-| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list (`trust.json`), usage stats (`stats.json`: how often each rule was shown or broken), session files (which rules Claude was shown, whether a turn may hold a rule worth keeping, failed commands with the end of their output and the commands that ran after them, every line checked for secrets first), an error log (`errors.log`), the suspicions ledger (`suspicions.json`: intermittent failures Claude is watching, each a name, a sentence and counts, every field checked for secrets first) | the hooks and `mem` |
+| `${XDG_STATE_HOME:-~/.local/state}/never-say-it-twice/<repo-id>/` (your machine only) | the check-script trust list (`trust.json`), usage stats (`stats.json`: how often each rule was shown or broken), session files (which rules Claude was shown, whether a turn may hold a rule worth keeping, failed commands with the end of their output and the commands that ran after them, every line checked for secrets first), an error log (`errors.log`), the suspicions ledger (`suspicions.json`: intermittent failures Claude is watching, each a name, a sentence and counts, every field checked for secrets first), commands that failed with the fingerprint of the code they failed on (`failed_runs.json`: the command as run and a hash, no output) | the hooks and `mem` |
 
 Rule files merge like any file: when two branches change the same kind file, git shows a normal conflict, and you keep both sides' rules. (An earlier version set `merge=union`; it mixed rules into broken files. `mem init` removes it, and `/mem doctor` flags it and walks through the repair.)
 
@@ -85,6 +85,7 @@ Claude often runs a build as `./build.sh; echo "EXIT: $?"` or pipes it into `tai
 
 Some quirks bite only sometimes: two build steps race and one wins three times in four. One failure that passes on a rerun is almost always noise, so the plugin doesn't ask you about it. When Claude thinks a failure has a lasting cause but only shows some of the time, it notes a *suspicion* in a small ledger on your machine (`mem suspect`), without asking. Nothing is shared, and nothing goes into `.memory/`.
 
+- **A command that fails and later passes on the same code is a sighting by fact:** no judgement, no question. "The same code" means the same HEAD, uncommitted diff and untracked files. Build output and other ignored files don't count. A pass after a change counts as a fix, not a flake. A pipe's pass proves nothing. In testing, this was the one approach that got flaky tests into the ledger, with no false entries from real bugs ([docs/rnd/same-code-flakes.md](docs/rnd/same-code-flakes.md)).
 - Each sighting adds `flake_weight` (5) to its score. Each clean run of a matching command takes 1 away. Piped commands never count as clean, because their exit code is the last command's. With the defaults, a failure rarer than about 1 run in 6 fades away by itself, while a 1-in-4 race reaches the threshold at about its 4th sighting. Nothing ages by date: a month without runs changes nothing.
 - At `raise_at` (10), Claude asks you once whether to look into it now. If you say no, it starts over, and has to climb twice as high before you're asked again. You're asked at most one such question per session.
 - A flaky failure reaches the ledger when Claude reruns the command in the same turn, which it usually does. A failure that is only reported ("do the tests pass?" → "no") and never rerun in that turn isn't noted. Telling Claude "that test is flaky" works as with any rule. Tested in [docs/rnd/lone-failures.md](docs/rnd/lone-failures.md).
@@ -96,6 +97,8 @@ flake_weight = 5
 raise_at = 10
 kept = 20
 questions = "on"   # on | off
+same_code = "on"   # on | off: sightings from "failed, then passed on the same code"
+commands_watched = 50
 ```
 
 ## Safety and privacy
