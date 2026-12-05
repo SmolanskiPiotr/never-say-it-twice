@@ -38,9 +38,11 @@ def handle(ctx: HookContext) -> dict[str, Any]:
     ended = [e for e in loaded.entries if expiry.verdict(e, facts) is expiry.State.EXPIRED]
     entries = [e for e in loaded.entries if e not in ended]
     if ctx.session is not None:
-        ctx.session.add(session.SHOWN, [e.id for e in entries if e.kind is Kind.PRINCIPLE])
+        ctx.session.add(session.SHOWN, [common.key(e) for e in entries if e.kind is Kind.PRINCIPLE])
         ctx.session.put(session.EXPIRED, [common.key(e) for e in ended])
-        indexed = [e.id for e in entries if in_digest(e) and e.command_pattern() is not None]
+        indexed = [
+            common.key(e) for e in entries if in_digest(e) and e.command_pattern() is not None
+        ]
         ctx.session.put(session.INDEXED, indexed)
 
     answer: dict[str, Any] = {}

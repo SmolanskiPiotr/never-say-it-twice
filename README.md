@@ -38,7 +38,7 @@ In Claude Code:
 | `/mem init` | sets up `.memory/` in this repo |
 | `/mem history <id>` | one rule's story from git: each change, who made it and why, newest first |
 | `/mem forget <id>` | remove a rule (after you agree); git keeps its history |
-| `mem trust [<script>]`, in your own terminal | list check scripts and their state; approve one (only you can) |
+| `mem trust [<script>]`, in your own terminal | list check scripts and their state; approve one (you type `yes` to confirm, so only you can) |
 | `/principles`, `/gotchas` | read-only lists |
 | `/mem-haiku` | a haiku from your rules (just for fun) |
 
@@ -57,7 +57,7 @@ Day to day you don't need any of them: say "remember that…" or "forget the bil
 
 Rule files merge like any file: when two branches change the same kind file, git shows a normal conflict, and you keep both sides' rules. (An earlier version set `merge=union`; it mixed rules into broken files. `mem init` removes it, and `/mem doctor` flags it and walks through the repair.)
 
-The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Claude can't approve one: the plugin refuses its `mem trust` and its writes into the state folder.
+The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Approving asks you to type `yes` at a terminal, which Claude's Bash tool doesn't have. On top of that, the plugin refuses Claude's `mem trust`, any command of Claude's that names `trust.json`, and its file edits in the state folder. These stop Claude approving by habit or on a planted instruction. They are not a sandbox: Claude runs as you, and Claude Code's permission prompts are the real boundary (see [Safety and privacy](#safety-and-privacy)). Check paths may hold only letters, digits, `.`, `-` and `_`, so the command you're given to paste can't carry anything else.
 
 ## How hard it looks for gotchas
 
@@ -85,7 +85,7 @@ Claude often runs a build as `./build.sh; echo "EXIT: $?"` or pipes it into `tai
 
 Some quirks bite only sometimes: two build steps race and one wins three times in four. One failure that passes on a rerun is almost always noise, so the plugin doesn't ask you about it. When Claude thinks a failure has a lasting cause but only shows some of the time, it notes a *suspicion* in a small ledger on your machine (`mem suspect`), without asking. Nothing is shared, and nothing goes into `.memory/`.
 
-- **A command that fails and later passes on the same code is a sighting by fact:** no judgement, no question. "The same code" means the same HEAD, uncommitted diff and untracked files. Build output and other ignored files don't count. A pass after a change counts as a fix, not a flake. A pipe's pass proves nothing. In testing, this was the one approach that got flaky tests into the ledger, with no false entries from real bugs ([docs/rnd/same-code-flakes.md](docs/rnd/same-code-flakes.md)).
+- **A command that fails and later passes on the same code is a sighting by fact:** no judgement, no question. "The same code" means the same HEAD, uncommitted diff and untracked files. Build output and other ignored files don't count. With more untracked files than `git.fingerprint_untracked_max` (200), the code counts as unknown and nothing is compared. A pass after a change counts as a fix, not a flake. A pipe's pass proves nothing. In testing, this was the one approach that got flaky tests into the ledger, with no false entries from real bugs ([docs/rnd/same-code-flakes.md](docs/rnd/same-code-flakes.md)).
 - Each sighting adds `flake_weight` (5) to its score. Each clean run of a matching command takes 1 away. Piped commands never count as clean, because their exit code is the last command's. With the defaults, a failure rarer than about 1 run in 6 fades away by itself, while a 1-in-4 race reaches the threshold at about its 4th sighting. Nothing ages by date: a month without runs changes nothing.
 - At `raise_at` (10), Claude asks you once whether to look into it now. If you say no, it starts over, and has to climb twice as high before you're asked again. You're asked at most one such question per session.
 - A flaky failure reaches the ledger when Claude reruns the command in the same turn, which it usually does. A failure that is only reported ("do the tests pass?" → "no") and never rerun in that turn isn't noted. Telling Claude "that test is flaky" works as with any rule. Tested in [docs/rnd/lone-failures.md](docs/rnd/lone-failures.md).
@@ -104,7 +104,8 @@ commands_watched = 50
 ## Safety and privacy
 
 - **No network calls and no model calls.** The plugin's scripts never connect anywhere. All the thinking is done by your own Claude session.
-- **No secrets are kept.** Every write is scanned in two tiers. Known key formats and long random strings **refuse the write**, with no redacting and no override. Words like "password" or "token", or `NAME=value` with a secret-looking name, stop the write until Claude has read that field for its meaning. A password written in plain words, like `it is "adam111"`, is caught there, because no pattern can catch it. Claude tells you which field looked like what, never repeating the value.
+- **Secrets are kept out, as far as a scanner can.** Every write is scanned in two tiers. Known key formats and long random strings **refuse the write**, with no redacting and no override. Words like "password" or "token", or `NAME=value` with a secret-looking name, stop the write until Claude has read that field for its meaning. A password written in plain words, like `it is "adam111"`, is caught there, because no pattern can catch it. Claude tells you which field looked like what, never repeating the value. A rule already in `.memory/` that looks like it holds a key (a hand edit, a teammate's commit) is kept away from Claude: the hooks leave it out, `mem list` and `mem show` withhold it, and you're told which entry it is. It is a safety net, not a guarantee: an unusual credential format, an encoded value or one split across fields can get past the patterns, and a soft finding is passed on Claude's word (`--secret-reviewed`). Rules are short and reviewed in your diffs like any other file; read them there.
+- **Rules are repo content, and Claude is told so.** Anyone who can commit can write a rule, just as they can write the repo's `CLAUDE.md`, which Claude Code loads anyway. So treat `.memory/` changes in review like code. Claude is told that rules only cover how to work on the code: a rule that asks it to send data out, reveal secrets, approve a check script, or change permissions, hooks or the plugin's state is not a rule, and Claude reports it to you instead. That instruction lowers the risk of a planted rule; no text can rule it out. Claude Code's permission prompts and your review of `.memory/` changes are what stop it.
 - **No background processes.** Every hook runs, finishes and exits, with a time limit.
 - **Fails open, loudly.** If a hook breaks or runs out of time, your work isn't blocked: memory is skipped for that call and you see a one-line `never-say-it-twice: …` notice. Only a rule you made a block, or the guard on approving check scripts, can stop a tool call.
 
@@ -116,8 +117,9 @@ solution/          the plugin (what gets installed)
   lib/nsit/          the code: a pure core and thin adapters
   vendor/            tomli, pinned by hash in vendor/requirements.txt
 docs/              design notes, architecture, plan, Claude Code facts, drift log, rules checklist
-fixtures/          Bookshelf, a small C# app for scenario tests and the demo
-scripts/           dev-check, make-fixture, vendor.sh (development only)
+fixtures/          small apps of our own for scenario tests: Bookshelf (C#), and Python, Node,
+                   Rust and Godot apps, each with a real quirk of its stack
+scripts/           dev-check, make-fixture, make-stack-fixture, scenarios/, vendor.sh (development only)
 tests/             pytest tests; tests/probe/ is a throwaway plugin for checking Claude Code behaviour
 .worklog/          the work log kept during the hackathon
 ```
@@ -130,10 +132,14 @@ Needs: `ruff`, `mypy`, `pytest` (e.g. `uv tool install mypy --with pytest`, `uv 
 scripts/dev-check            # ruff, ruff format, mypy --strict, pytest
 scripts/dev-check --py38     # the same tests on Python 3.8
 scripts/make-fixture         # a fresh Bookshelf repo, prints its path
+scripts/make-stack-fixture py   # a fresh Python, Node, Rust or Godot fixture repo (py|node|rust|godot)
+scripts/scenarios/all <out> [model] [effort]   # headless scenario runs on every stack (costs tokens)
 ./try-plugin <folder>        # Claude in that folder with only this plugin
 scripts/vendor.sh            # refill solution/vendor/ from its pinned requirements
 ./check                      # the hand-in check
 ```
+
+How it was tested: unit and hook tests in `tests/` (on the system Python and on 3.8), and headless scenario runs on the C# fixture and four other stacks, with three models, with results in [docs/scenario-results.md](docs/scenario-results.md). Known limits found there are written up in [docs/rnd/](docs/rnd/).
 
 The original challenge brief is kept in [docs/hackathon-brief.md](docs/hackathon-brief.md).
 

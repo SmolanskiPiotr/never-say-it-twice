@@ -7,8 +7,9 @@ same code is nondeterministic, whatever anyone thinks of it.
   suspicions ledger, added without asking Claude; on a different one, the failure was fixed and
   is forgotten.
 Only commands that failed before are fingerprinted on a pass, so ordinary runs cost nothing.
-Setting `suspicions.same_code = "off"` turns it off. A damaged table is left alone here and
-reported at SessionStart. A command that may hold a secret is never stored.
+Setting `suspicions.same_code = "off"` turns it off. A damaged table is never rewritten: both
+functions raise suspicions.Unreadable, and the hook tells the person (suspects.guarded). A command
+that may hold a secret is never stored.
 """
 
 from __future__ import annotations
@@ -46,10 +47,7 @@ def failed(ctx: HookContext, command: str) -> None:
         runs[key] = fingerprint  # newest last: dicts keep insertion order
         return dict(list(runs.items())[-kept:])
 
-    try:
-        runs_file.change(folder, remember, ctx.settings.state.lock_timeout_s)
-    except suspicions.Unreadable:
-        return
+    runs_file.change(folder, remember, ctx.settings.state.lock_timeout_s)
 
 
 def passed(ctx: HookContext, command: str) -> bool:
@@ -58,24 +56,24 @@ def passed(ctx: HookContext, command: str) -> bool:
     key = bare(command)
     if folder is None or suspicions.is_pipeline(command):
         return False
-    try:
-        if key not in runs_file.load(folder):
-            return False
-        before: list[str] = []
-        runs_file.change(
-            folder, lambda runs: _taken(runs, key, before), ctx.settings.state.lock_timeout_s
-        )
-        if not before or before[0] != _fingerprint(ctx):
-            return False  # the code changed in between: a fix, not a flake
-        stamp = f"{clock.now_utc():%Y-%m-%dT%H:%M:%SZ}"
-        report = suspicions.same_code_report(key)
-        ledger_file.change(
-            folder,
-            lambda old: suspicions.seen(old, report, stamp, ctx.settings.suspicions)[0],
-            ctx.settings.state.lock_timeout_s,
-        )
-    except suspicions.Unreadable:
+    if key not in runs_file.load(folder):
         return False
+    now = _fingerprint(ctx)
+    if now is None:
+        return False  # unknown, not changed: keep the failure for a later comparison
+    before: list[str] = []
+    runs_file.change(
+        folder, lambda runs: _taken(runs, key, before), ctx.settings.state.lock_timeout_s
+    )
+    if not before or before[0] != now:
+        return False  # the code changed in between: a fix, not a flake
+    stamp = f"{clock.now_utc():%Y-%m-%dT%H:%M:%SZ}"
+    report = suspicions.same_code_report(key)
+    ledger_file.change(
+        folder,
+        lambda old: suspicions.seen(old, report, stamp, ctx.settings.suspicions)[0],
+        ctx.settings.state.lock_timeout_s,
+    )
     return True
 
 

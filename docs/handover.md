@@ -4,7 +4,22 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
-## Status (2026-12-05, 23:45 UTC): start here next session
+## Status (2026-12-05, 15:20 UTC): start here next session
+
+- **On `main`, plugin 0.11.5, nothing pushed** (the person pushes). `wrapup/05-review` is merged:
+  - Codex code review and security audit, all fixed or documented in [code-review.md](code-review.md) (0.11.2–0.11.4);
+  - README read-through (layout and development sections brought up to date);
+  - a haiku regression pass on 0.11.4: no regressions ([scenario-results.md](scenario-results.md));
+  - a realistic C/CMake trial over 12 Sonnet sessions ([trials/c-cmake.md](trials/c-cmake.md)): three rules recorded, recalled and followed; one bug found and fixed (a `strength = "note"` rule's command no longer counts as a break, 0.11.5).
+- **Next:** the person's own try, then packaging (`handin`). The video and its project are deferred until after sign-off.
+- **Follow-ups from the C/CMake trial** (not done):
+  - file edits made through Bash scripts skip path- and content-scoped rules;
+  - `failed_runs.json` keys are whole commands, not size-capped (a 3 KB heredoc of source was stored);
+  - headless `-p` output shows only the proposal, not the work summary before it;
+  - the mem skill could ask for team-wide wording of environment gotchas, and say how a new rule file gets committed.
+- **Left for the person:** pushing.
+
+## Status (2026-12-05, 23:45 UTC)
 
 - **On `main`, plugin 0.11.1, nothing pushed** (the person pushes). 0.11.1 fixes a secret-scan gap in the same-code signal, found after the 0.11.0 merge (drift log, wrapup/04b). Since the last status:
   - `wrapup/01` tidy;

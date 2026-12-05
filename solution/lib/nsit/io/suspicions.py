@@ -26,14 +26,16 @@ def path(state_dir: Path) -> Path:
 
 def load(state_dir: Path) -> list[Suspicion]:
     """The ledger; [] if there is none yet. Raises suspicions.Unreadable if it is damaged."""
-    text = read_text(path(state_dir))
+    where = path(state_dir)
+    text = read_text(where)
     if not text:
         return []
     try:
-        data = json.loads(text)
+        return suspicions.from_json(json.loads(text))
+    except suspicions.Unreadable as exc:
+        raise suspicions.Unreadable(str(exc), str(where)) from exc
     except ValueError as exc:
-        raise suspicions.Unreadable(f"it is not valid JSON ({exc})") from exc
-    return suspicions.from_json(data)
+        raise suspicions.Unreadable(f"it is not valid JSON ({exc})", str(where)) from exc
 
 
 def change(state_dir: Path, how: Change, lock_timeout_s: float) -> list[Suspicion]:

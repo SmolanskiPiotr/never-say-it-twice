@@ -222,15 +222,19 @@ def _raw(args: Sequence[str], cwd: Path, timeout_s: float) -> bytes | None:
 
 def code_fingerprint(cwd: Path, timeout_s: float, untracked_max: int) -> str | None:
     """A hash of the code as it is now: HEAD, the uncommitted diff, and the untracked files git
-    doesn't ignore (names and contents, at most `untracked_max`). Two runs with the same
-    fingerprint ran on the same code. None if git can't say."""
+    doesn't ignore (names and contents). Two runs with the same fingerprint ran on the same code.
+    None if git can't say, or if there are more than `untracked_max` untracked files: hashing
+    only some of them could call changed code unchanged."""
     head = _raw(["rev-parse", "HEAD"], cwd, timeout_s)
     diff = _raw(["diff", "HEAD", "--binary"], cwd, timeout_s)
     listed = _raw(["ls-files", "-o", "--exclude-standard", "-z"], cwd, timeout_s)
     if head is None or diff is None or listed is None:
         return None
+    names = sorted(n for n in listed.split(b"\0") if n)
+    if len(names) > untracked_max:
+        return None
     digest = hashlib.sha256(head + b"\0" + diff)
-    for name in sorted(n for n in listed.split(b"\0") if n)[:untracked_max]:
+    for name in names:
         digest.update(b"\0" + name + b"\0")
         try:
             digest.update((cwd / name.decode("utf-8", "surrogateescape")).read_bytes())

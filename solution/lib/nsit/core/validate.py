@@ -319,15 +319,20 @@ def _kind_rules(entry: Entry, r: _Reader) -> None:
 CHECKS_DIR = ".memory/checks"
 
 
+# Letters, digits, dot, dash and underscore only: the path goes into a command the person pastes
+# into their own terminal (trust_command.command_for), so no shell character may reach it.
+CHECK_PATH_PART = re.compile(r"[A-Za-z0-9._-]+")
+
+
 def is_check_path(path: str) -> bool:
-    """A check is a .py file inside .memory/checks/, named repo-relative, never leaving it."""
+    """A check is a .py file inside .memory/checks/, named repo-relative, never leaving it, with
+    plain characters only."""
     parts = path.split("/")
     return (
         path.startswith(f"{CHECKS_DIR}/")
         and path.endswith(".py")
         and ".." not in parts
-        and "" not in parts
-        and "\\" not in path
+        and all(CHECK_PATH_PART.fullmatch(p) for p in parts)
     )
 
 
@@ -335,7 +340,11 @@ def _strength_rules(entry: Entry, r: _Reader) -> None:
     if entry.strength is Strength.CHECK and entry.check is None:
         r.error("check", "strength = check needs a check script")
     if entry.check is not None and not is_check_path(entry.check):
-        r.error("check", f"must be a Python script in {CHECKS_DIR}/, like {CHECKS_DIR}/<id>.py")
+        r.error(
+            "check",
+            f"must be a Python script in {CHECKS_DIR}/, like {CHECKS_DIR}/<id>.py, named with "
+            "letters, digits, '.', '-' and '_' only",
+        )
     if entry.check is not None and entry.strength is not Strength.CHECK:
         r.warn("check", "has a check command, but strength is not check, so it never runs")
     can_match = entry.trigger is not None or entry.scope.paths or entry.scope.content

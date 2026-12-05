@@ -23,6 +23,7 @@ from nsit.core import blocks, history
 from nsit.core.blocks import RuleFile
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Problem
+from nsit.core.secrets import Scanner, hard
 from nsit.core.settings import Settings
 from nsit.core.tomlwrite import render_entry
 from nsit.core.validate import check_kind, parse_entry
@@ -85,6 +86,28 @@ class Store:
 
     def load_all(self) -> list[KindFile]:
         return [self.load(kind) for kind in Kind]
+
+    def holding_secrets(self, extra: tuple[str, ...]) -> dict[tuple[Kind, str], str]:
+        """Every stored entry with a hard secret finding, as (kind, id) -> "file: id (what it
+        looked like)". These are never shown to Claude: not by the hooks, `mem list` or
+        `mem show`.
+
+        Only the hard tier: soft words in stored rules were reviewed when written, or written by
+        a person (docs/design-notes.md, "Secrets").
+        """
+        scanner = Scanner(extra)
+        found: dict[tuple[Kind, str], str] = {}
+        for kind in Kind:
+            rule_file, _ = blocks.split(read_text(self.path(kind)), kind.file_name)
+            for number, block in enumerate(rule_file.blocks if rule_file else (), start=1):
+                findings = hard(scanner.scan(block.raw))
+                if findings:
+                    entry_id = str(block.raw.get("id", "?"))
+                    # Name it by position if the id itself is what looks secret.
+                    secret_id = hard(scanner.scan_text(entry_id, "id"))
+                    shown = f"entry {number}" if secret_id else entry_id
+                    found[(kind, entry_id)] = f"{kind.file_name}: {shown} ({findings[0].kind})"
+        return found
 
     def block_text(self, kind: Kind, entry_id: str) -> str | None:
         """The entry's text exactly as stored in its file (comments and formatting included)."""

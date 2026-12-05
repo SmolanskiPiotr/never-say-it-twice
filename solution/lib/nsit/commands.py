@@ -46,6 +46,7 @@ class Streams:
     stdin: str
     out: TextIO
     err: TextIO
+    terminal: TextIO | None = None  # stdin, when a person is typing at it (`mem trust` asks them)
 
 
 def open_context(cwd: Path, err: TextIO) -> Context | None:
@@ -118,10 +119,11 @@ def add(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
         return code
     loaded = ctx.store.load(entry.kind)
     budget: int = getattr(ctx.settings.budgets, entry.kind.value)
-    if len(loaded.entries) >= budget:
-        io.err.write(texts.budget_full(entry.kind, len(loaded.entries), budget))
-        return EXIT_REFUSED
     others = [e for kind_file in ctx.store.load_all() for e in kind_file.entries]
+    refusal = _cannot_add(entry, len(loaded.entries), budget, others)
+    if refusal:
+        io.err.write(refusal)
+        return EXIT_REFUSED
     lookalikes = similar(entry, others, ctx.settings)
     if lookalikes and not args.different_because:
         io.err.write(texts.similar(lookalikes))
@@ -133,6 +135,14 @@ def add(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
         io.out.write("\n" + texts.near_full(entry.kind, count, budget))
     _check_anchors(entry, ctx, io)
     return EXIT_OK
+
+
+def _cannot_add(entry: Entry, count: int, budget: int, others: list[Entry]) -> str:
+    """Why the entry can't be added (its kind is full, or another kind has its id); "" if it can."""
+    if count >= budget:
+        return texts.budget_full(entry.kind, count, budget)
+    taken = sorted({e.kind.value for e in others if e.id == entry.id and e.kind is not entry.kind})
+    return texts.id_in_other_kind(entry.id, taken) if taken else ""
 
 
 def replace(args: argparse.Namespace, io: Streams, cwd: Path) -> int:

@@ -18,6 +18,7 @@ from nsit import cli
 from nsit.core.settings import Settings
 from nsit.hooks import events
 from nsit.hooks.runner import PLAIN_TEXT_EVENTS, HookContext
+from nsit.io import git
 
 ROOT = Path(__file__).resolve().parents[1]
 MEM = ROOT / "solution" / "bin" / "mem"
@@ -168,6 +169,21 @@ def test_the_deadline_fires(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None
         return {}
 
     handler(monkeypatch, "pre-tool-use", slow)
+    started = time.monotonic()
+    run = hook(repo, "pre-tool-use")
+    assert time.monotonic() - started < 2
+    assert run.code == cli.EXIT_OK
+    assert "(deadline)" in run.answer["systemMessage"]
+
+
+def test_the_deadline_covers_finding_the_repo(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A slow git must not keep the hook past its deadline: Claude Code would kill it silently."""
+
+    def slow_git(cwd: Path, timeout_s: float) -> Path | None:
+        time.sleep(5)
+        return repo
+
+    monkeypatch.setattr(git, "toplevel", slow_git)
     started = time.monotonic()
     run = hook(repo, "pre-tool-use")
     assert time.monotonic() - started < 2

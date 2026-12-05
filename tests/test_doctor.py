@@ -203,12 +203,14 @@ def test_doctor_reports_checks_stale_rules_secrets_ids_and_settings(repo: Path) 
         "\n[scope]", 'strength = "check"\ncheck = ".memory/checks/gone.py"\n\n[scope]'
     )
     assert mem(repo, "add", "--kind", "convention", stdin=gated)[0] == 0
-    anchored = 'id = "naming"\ntext = "Old helper."\nwhy = "x"\nsaid_by = "Ann"\nsource = "x"\n'
+    anchored = 'id = "for-now"\ntext = "Old helper."\nwhy = "x"\nsaid_by = "Ann"\nsource = "x"\n'
     anchored += 'anchors = ["NoSuchSymbol"]\n\n[trigger]\npath_glob = "src/**"\n'
     assert (
         mem(repo, "add", "--kind", "gotcha", "--different-because", "a gotcha", stdin=anchored)[0]
         == 0
-    )  # naming, in a 2nd kind
+    )
+    gotchas = repo / MEMORY_DIR / "gotchas.toml"  # naming in a 2nd kind, as a merge can leave it
+    gotchas.write_text(gotchas.read_text().replace('"for-now"', '"naming"'))
     (repo / MEMORY_DIR / "settings.toml").write_text("[checks]\ntimeout_s = 0\n")
     out = doctor(repo)
     assert ".memory/checks/leaky.py" in out

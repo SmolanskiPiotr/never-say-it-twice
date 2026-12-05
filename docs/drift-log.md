@@ -254,3 +254,46 @@ Template:
 - Done: a command the scanner flags (hard or soft) is never stored, as with failure records. A test fails and passes such a command and checks that no state file holds the token. Version 0.11.1.
 - The merge message stays as it was (no history rewriting); this entry and the fix's merge message correct it.
 - Rules checked: "no secrets kept": now true for this feature; every other ledger write already went through the scanner (`mem suspect`, failure records).
+
+## wrapup/05-review (Codex review fixes) — 2026-12-05 13:05 UTC
+- Planned (handover: review, then fixes). The person passed on Codex's review of main at 1d5306d and said to fix the real findings and document why finding 2 isn't real. Findings, verdicts and the finding-2 reasoning: [code-review.md](code-review.md).
+- Done: fixes for findings 1, 3, 4, 5, 6 and 7, each with a test that fails without the fix. 663 → 671 tests. Version 0.11.2.
+- Different from before, and the possible impact:
+  - `stats.json` and the session file now name entries `kind:id`. Counts already stored under bare ids are no longer read, so on an existing machine the shown and broken counts start again from 0. A block offer can come later than it would have. Only local state is affected, nothing in the repo.
+  - `mem add` now refuses an id another kind uses. Before, it was refused only as "similar", and `--different-because` let it through.
+  - Same-code suspicion ids have a hash suffix. Old `same-code-<slug>` entries in a ledger stay and fade as usual; a new sighting of the same command starts a new entry.
+  - A damaged ledger file now raises from `same_code` and `suspects`, and the hooks (failures.py, stop.py) catch it in one place (`suspects.guarded`, `suspects.damaged`) to tell the person once per session. Before, five separate catches each stayed silent.
+  - The internal deadline now also covers finding the repo. A very slow `git rev-parse` in a repo that doesn't use the plugin now gives a deadline message, where before Claude Code's timeout killed the hook silently.
+- Not changed: finding 2 (see code-review.md). An approval that Claude can't produce at all is a follow-up.
+
+## wrapup/05-review (Codex security audit fixes) — 2026-12-05 13:20 UTC
+- Planned as part of the review step. The person passed on Codex's security audit and said to fix all four findings and note where a full fix isn't feasible. Verdicts, fixes and the infeasibility notes: [code-review.md](code-review.md), "Codex security audit".
+- Done:
+  - check paths are limited to plain characters, and the approval command is quoted (B);
+  - `mem trust <script>` asks for a typed `yes` on a terminal, and Bash commands naming `trust.json` are refused (C);
+  - the digest and per-call rule texts say where a rule's authority ends (A);
+  - the README no longer overclaims about secrets and the trust guard (C, D).
+  - 671 → 689 tests. Version 0.11.3.
+- Different from before, and the possible impact:
+  - **Approving a check now takes a typed `yes`** in the person's terminal. A script or pipe that ran `mem trust x` now fails. None in this repo does (scenarios never approve checks).
+  - An existing entry whose check path has a space or another non-plain character now fails validation and is skipped. Before, it worked. Rename the script.
+  - Every session-start digest is about 60 tokens longer (the boundary sentence), and each block of rules shown before a call is about 30 tokens longer.
+  - Claude can no longer `cat trust.json`. `mem trust` with no script lists the same states.
+- Not fixable without making the plugin pointless, or impractical (details in code-review.md): prompt injection through rule text (A), a determined bypass of the trust guard by a Claude running as the same user (C), and pattern-based secret detection (D).
+- Follow-ups:
+  - `mem show <id>` prints an entry the hooks hide for holding a hard-tier secret;
+  - at SessionStart, tell the person which rules changed since their last session on this machine.
+
+## wrapup/05-review (Codex recheck: secrets in mem list and mem show) — 2026-12-05
+- Planned (the follow-up noted with the security fixes, which Codex's recheck also raised). `mem list` and `mem show` now withhold an entry with a hard-tier secret, as the hooks already did. The filter is shared as `Store.holding_secrets`, moved from `hooks/common.py`. Version 0.11.4. 2 tests added. Details: [code-review.md](code-review.md), "Codex recheck".
+- Different from before, and the possible impact: `mem list` can now end with a "withheld" line, and `mem show <id>` of such an entry now exits 1. The person still sees the entry at SessionStart and in `/mem doctor`. Claude can still read `.memory/*.toml` directly. That is not blocked, because reading the repo's own files is ordinary work; the withheld line tells it not to.
+
+## wrapup/05-review (README read-through, regression pass, C/CMake trial) — 2026-12-05
+- Planned (handover: README read-through, more automated testing). The README matched the code (install command, settings and defaults, commands, state files, trust command). Only the layout and development sections were stale: they named only the C# fixture and not `make-stack-fixture` or `scripts/scenarios/`. Fixed, with a short "How it was tested" pointer. `fixtures/README.md` now lists the stack fixtures.
+- A haiku scenario pass on 0.11.4 showed no regressions from the security texts ([scenario-results.md](scenario-results.md), "Regression pass on 0.11.4").
+- Not in the plan: at the person's request, a trial on a new stack (C/CMake), proposed as its own session, with its report going to `docs/trials/c-cmake.md`. Impact: more evidence for the trial before sign-off. No plugin change.
+
+## wrapup/05-review (C/CMake trial: a "note" rule's command no longer counts as a break) — 2026-12-05
+- Not in the plan: the person asked for a fix to a bug the C/CMake trial found ([trials/c-cmake.md](trials/c-cmake.md), "Bug 1"). A gotcha learned from a failure ("the asan preset needs libasan and libubsan") had its `command_regex` on the *right* command run in an unready environment. Each run in a new session counted as a break, and after three Claude offered a hard block. That block would have refused `cmake --preset asan` even after the packages were installed.
+- The fix uses the schema's existing `strength = "note"` ("shown when it matches, nothing more"), which until now had no effect. `enforce.command_breaks` counts only `remind` and `check` rules. The Stop prompt and the mem skill tell Claude to add `strength = "note"` when a failing command is right once something is in place. The block offer now tells Claude to offer `note` instead of a block for such a rule, which also covers rules recorded before this fix. 2 tests added. No version bump: the person does releases.
+- Different from the agreed design (design-notes §7, enforce/01, "a command rule is broken when a matching command runs after Claude was told"), and the possible impact: a `note` rule is never counted or offered as a block. That depends on Claude choosing `note` at write time, or at the offer. A wrong `note` on a rule whose command really is wrong loses the block offer for it, though the reminder stays. No new field, no schema change.

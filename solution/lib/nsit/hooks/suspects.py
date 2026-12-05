@@ -7,12 +7,13 @@
 - Stop: the failure sweep gets the ledger index when a failure passed on an identical rerun or
   matches a suspicion; and at most once per session, a suspicion over its threshold is raised,
   also on the Stop right after Claude recorded the sighting that took it over.
-Hooks never stop for the ledger: a damaged one is left alone here and reported at SessionStart.
+Hooks never stop for the ledger: a damaged file is never rewritten, the feature skips it, and
+the person is told at each SessionStart and, the first time a hook finds it, once per session.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Sequence
 
 from nsit.core import failures, suspicions, texts
 from nsit.core.suspicions import Suspicion
@@ -37,53 +38,64 @@ def at_session_start(ctx: HookContext) -> str | None:
             )
         else:
             ledger_file.load(ctx.state_dir)
-    except suspicions.Unreadable as exc:
-        return texts.suspicions_unreadable(str(ledger_file.path(ctx.state_dir)), str(exc))
-    try:
         runs_file.load(ctx.state_dir)
     except suspicions.Unreadable as exc:
-        return texts.suspicions_unreadable(str(runs_file.path(ctx.state_dir)), str(exc))
+        _mark_reported(ctx, exc)
+        return texts.suspicions_unreadable(exc.file, str(exc))
     return None
 
 
+def guarded(ctx: HookContext, work: Callable[[], object]) -> str:
+    """Run `work`; if it finds a damaged ledger file, the notice for the person (once per session
+    per file), else ""."""
+    try:
+        work()
+    except suspicions.Unreadable as exc:
+        return damaged(ctx, exc)
+    return ""
+
+
+def damaged(ctx: HookContext, exc: suspicions.Unreadable) -> str:
+    """The notice for a damaged ledger file, the first time this session; "" after that."""
+    return texts.suspicions_unreadable(exc.file, str(exc)) if _mark_reported(ctx, exc) else ""
+
+
+def _mark_reported(ctx: HookContext, exc: suspicions.Unreadable) -> bool:
+    current = ctx.session
+    return current is None or bool(current.add(session.REPORTED, [f"damaged:{exc.file}"]))
+
+
 def after_success(ctx: HookContext, command: str, records: Sequence[Mapping[str, Any]]) -> None:
-    """A clean run counts down the suspicions it matches."""
+    """A clean run counts down the suspicions it matches. Raises suspicions.Unreadable."""
     if ctx.state_dir is None or _is_rerun(command, records):
         return
-    try:
-        if not any(s.matches(command) for s in ledger_file.load(ctx.state_dir)):
-            return  # nothing to count: no locked write
-        ledger_file.change(
-            ctx.state_dir,
-            lambda old: suspicions.clean_run(old, command),
-            ctx.settings.state.lock_timeout_s,
-        )
-    except suspicions.Unreadable:
-        return  # reported at SessionStart
+    if not any(s.matches(command) for s in ledger_file.load(ctx.state_dir)):
+        return  # nothing to count: no locked write
+    ledger_file.change(
+        ctx.state_dir,
+        lambda old: suspicions.clean_run(old, command),
+        ctx.settings.state.lock_timeout_s,
+    )
 
 
 def at_stop(ctx: HookContext, records: Sequence[Mapping[str, Any]]) -> tuple[str, str]:
-    """(text for the failure sweep, text raising one suspicion); "" where there is nothing."""
+    """(text for the failure sweep, text raising one suspicion); "" where there is nothing.
+    Raises suspicions.Unreadable."""
     current = ctx.session
     if ctx.state_dir is None or current is None:
         return "", ""
-    try:
-        ledger = ledger_file.load(ctx.state_dir)
-    except suspicions.Unreadable:
-        return "", ""
+    ledger = ledger_file.load(ctx.state_dir)
     related = [r for r in records if r.get("rerun_passed") or _matching(ledger, r)]
     sweep = texts.suspicion_sweep(ledger, ctx.settings.suspicions.raise_at) if related else ""
     return sweep, _raise(ctx, ledger)
 
 
 def raise_due(ctx: HookContext) -> str:
-    """The raise text for a suspicion over its threshold, once per session; "" otherwise."""
+    """The raise text for a suspicion over its threshold, once per session; "" otherwise.
+    Raises suspicions.Unreadable."""
     if ctx.state_dir is None:
         return ""
-    try:
-        return _raise(ctx, ledger_file.load(ctx.state_dir))
-    except suspicions.Unreadable:
-        return ""
+    return _raise(ctx, ledger_file.load(ctx.state_dir))
 
 
 def _raise(ctx: HookContext, ledger: Sequence[Suspicion]) -> str:

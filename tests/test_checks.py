@@ -64,6 +64,20 @@ def mem(repo: Path, *argv: str, stdin: str = "") -> Run:
     return Run(code, out.getvalue(), err.getvalue())
 
 
+class Terminal(io.StringIO):
+    """stdin as a person's terminal: what they type."""
+
+    def isatty(self) -> bool:
+        return True
+
+
+def approve(repo: Path, check: str, typed: str = "yes\n") -> Run:
+    """`mem trust <check>` in the person's own terminal, where they type `typed`."""
+    out, err = io.StringIO(), io.StringIO()
+    code = cli.main(["trust", check], stdin=Terminal(typed), out=out, err=err, cwd=repo)
+    return Run(code, out.getvalue(), err.getvalue())
+
+
 def hook(repo: Path, event: str, payload: dict[str, Any], session: str = "s") -> dict[str, Any]:
     stdin = json.dumps({"cwd": str(repo), "session_id": session, **payload})
     run = mem(repo, "hook", event, stdin=stdin)
@@ -89,7 +103,7 @@ def denied(answer: dict[str, Any]) -> bool:
 
 def test_mem_trust_lists_checks_and_approves_one(repo: Path) -> None:
     assert "new       .memory/checks/no-todo.py" in mem(repo, "trust").out
-    run = mem(repo, "trust", SCRIPT)
+    run = approve(repo, SCRIPT)
     assert run.code == 0
     assert "approved .memory/checks/no-todo.py on this machine" in run.out
     assert "trusted   .memory/checks/no-todo.py" in mem(repo, "trust").out
@@ -108,6 +122,23 @@ def test_mem_trust_refuses_a_missing_script(repo: Path) -> None:
     assert "no file at" in mem(repo, "trust", ".memory/checks/nope.py").err
 
 
+def test_approving_needs_a_person_at_a_terminal(repo: Path) -> None:
+    """Claude's Bash tool has no terminal, so it can't approve by any way of running mem."""
+    run = mem(repo, "trust", SCRIPT)  # stdin is a pipe, as in Claude's Bash tool
+    assert run.code != 0
+    assert "run this in your own terminal" in run.err
+    assert f"trust {SCRIPT}" in run.err
+    assert "new       .memory/checks/no-todo.py" in mem(repo, "trust").out
+
+
+@pytest.mark.parametrize("typed", ["\n", "no\n", "y\n", ""])
+def test_anything_but_yes_approves_nothing(repo: Path, typed: str) -> None:
+    run = approve(repo, SCRIPT, typed)
+    assert run.code != 0
+    assert "not approved" in run.err
+    assert "new       .memory/checks/no-todo.py" in mem(repo, "trust").out
+
+
 # --- running checks after edits ----------------------------------------------------------------
 
 
@@ -121,19 +152,19 @@ def test_an_unapproved_check_is_skipped_and_the_person_told_once(repo: Path) -> 
 
 
 def test_an_approved_check_runs_and_its_failure_reaches_claude(repo: Path, tmp_path: Path) -> None:
-    mem(repo, "trust", SCRIPT)
+    approve(repo, SCRIPT)
     answer = edited(repo, "src/a.py", "x = 1  # TODO\n")
     assert answer["decision"] == "block"
     assert "an agreed rule's check failed" in answer["reason"]
     assert "src/a.py: has a TODO" in answer["reason"]
     stats = json.loads(next((tmp_path / "state").rglob("stats.json")).read_text())
-    assert stats["no-todo"]["times_broken"] == 1
+    assert stats["convention:no-todo"]["times_broken"] == 1
     assert edited(repo, "src/a.py", "x = 1\n") == {}  # passes
     assert edited(repo, "docs.md", "TODO\n") == {}  # not in the rule's paths
 
 
 def test_a_changed_check_stops_running_until_approved_again(repo: Path) -> None:
-    mem(repo, "trust", SCRIPT)
+    approve(repo, SCRIPT)
     (repo / SCRIPT).write_text(CHECK_SOURCE + "# changed\n")
     answer = edited(repo, "src/a.py", "# TODO\n")
     assert "decision" not in answer
@@ -143,7 +174,7 @@ def test_a_changed_check_stops_running_until_approved_again(repo: Path) -> None:
 def test_a_check_that_hangs_is_stopped_and_not_counted(repo: Path) -> None:
     (repo / ".memory" / "settings.toml").write_text("[checks]\ntimeout_s = 1\n")
     (repo / SCRIPT).write_text("import time\ntime.sleep(5)\n")
-    mem(repo, "trust", SCRIPT)
+    approve(repo, SCRIPT)
     answer = edited(repo, "src/a.py", "x = 1\n")
     assert "decision" not in answer
     assert "took longer than 1 s and was stopped" in answer["systemMessage"]
@@ -153,7 +184,7 @@ def test_check_output_that_may_hold_a_secret_is_withheld(repo: Path) -> None:
     (repo / SCRIPT).write_text(
         f"print('using {FAKE_GITHUB_TOKEN}')\nprint('bad')\nraise SystemExit(2)\n"
     )
-    mem(repo, "trust", SCRIPT)
+    approve(repo, SCRIPT)
     reason = edited(repo, "src/a.py", "x = 1\n")["reason"]
     assert FAKE_GITHUB_TOKEN not in reason
     assert "bad" in reason
@@ -189,7 +220,7 @@ def test_claude_may_list_checks(repo: Path) -> None:
 
 
 def test_claude_cannot_write_into_the_state_folder(repo: Path, tmp_path: Path) -> None:
-    mem(repo, "trust", SCRIPT)
+    approve(repo, SCRIPT)
     trust_file = next((tmp_path / "state").rglob("trust.json"))
     write = {"tool_name": "Write", "tool_input": {"file_path": str(trust_file), "content": "{}"}}
     refused = hook(repo, "pre-tool-use", write)
@@ -199,6 +230,20 @@ def test_claude_cannot_write_into_the_state_folder(repo: Path, tmp_path: Path) -
     assert not denied(hook(repo, "pre-tool-use", read))
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        "echo '{}' > ~/.local/state/never-say-it-twice/r/trust.json",
+        "python3 -c \"open('trust.json', 'w')\"",
+        "cat trust.json",
+    ],
+)
+def test_claude_cannot_touch_the_trust_list_from_bash(repo: Path, command: str) -> None:
+    answer = bash(repo, command)
+    assert denied(answer)
+    assert "trust list" in answer["systemMessage"]
+
+
 # --- session start -----------------------------------------------------------------------------
 
 
@@ -206,5 +251,5 @@ def test_session_start_tells_the_person_which_checks_wait_for_approval(repo: Pat
     message = hook(repo, "session-start", {"source": "startup"})["systemMessage"]
     assert "check scripts not run until you approve them" in message
     assert f"trust {SCRIPT}" in message
-    mem(repo, "trust", SCRIPT)
+    approve(repo, SCRIPT)
     assert "systemMessage" not in hook(repo, "session-start", {"source": "startup"}, "s2")

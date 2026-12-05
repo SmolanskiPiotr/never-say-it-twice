@@ -1,4 +1,5 @@
-"""stats.json in the local state folder: per entry id, how often it was shown and broken.
+"""stats.json in the local state folder: per entry (`kind:id`, see hooks/common.key), how often
+it was shown and broken.
 
 Used later to retire rules that never matter (shown never) and to offer a block for rules that
 keep being broken. Local to this machine; never in the repo.

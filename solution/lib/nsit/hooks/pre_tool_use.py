@@ -11,6 +11,11 @@ the capture flag (see capture.py) and brings up no rules.
 
 A rule with strength = "block" refuses a matching command or file edit instead, and a command
 rule Claude was already told about counts as broken (see enforce.py).
+
+Guards for the check-script trust list (approving a check is the person's decision): Claude's
+`mem trust`, any Bash command naming trust.json, and file tools writing into the state folder
+are refused. These stop Claude doing it by habit or on a planted instruction; they are not a
+sandbox (docs/code-review.md, "Security audit").
 """
 
 from __future__ import annotations
@@ -23,7 +28,7 @@ from nsit.core import match, texts
 from nsit.core.model import Entry, Kind, Strength
 from nsit.core.select import CHARS_PER_TOKEN
 from nsit.hooks import capture, common, enforce
-from nsit.io import clock, session, stats
+from nsit.io import clock, session, stats, trust
 from nsit.io.files import read_head
 from nsit.io.store import MEMORY_DIR
 
@@ -76,6 +81,11 @@ TRUST_BY_CLAUDE = re.compile(r"\bmem\b[^;&|\n]*\btrust\s+\S")
 
 
 def _for_command(ctx: HookContext, command: str) -> dict[str, Any]:
+    if trust.TRUST_FILE in command:  # the one state file whose change makes code run
+        return enforce.refuse(
+            texts.state_write_by_claude(),
+            texts.guarded_notice("Claude can't touch the check-script trust list"),
+        )
     if TRUST_BY_CLAUDE.search(command):
         return enforce.refuse(
             texts.trust_by_claude(),
@@ -114,9 +124,9 @@ def _not_yet_shown(ctx: HookContext, matched: list[Entry]) -> list[Entry]:
     current = ctx.session
     if current is None or not matched:
         return matched
-    fresh = current.add(session.SHOWN, [e.id for e in matched])
+    fresh = current.add(session.SHOWN, [common.key(e) for e in matched])
     stats.record(current.state_dir, fresh, stats.SHOWN, clock.now_utc(), current.lock_timeout_s)
-    return [e for e in matched if e.id in fresh]
+    return [e for e in matched if common.key(e) in fresh]
 
 
 def _limit(ctx: HookContext) -> int:

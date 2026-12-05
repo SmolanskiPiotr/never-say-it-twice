@@ -53,10 +53,14 @@ def list_entries(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     if ctx is None:
         return EXIT_REFUSED
     kinds = [Kind(args.kind)] if args.kind else list(Kind)
+    secrets = ctx.store.holding_secrets(ctx.settings.secrets.extra_patterns)
     for kind in kinds:
-        entries = ctx.store.load(kind).entries
-        for entry in entries:
-            io.out.write(_line(entry, full=args.full))
+        for entry in ctx.store.load(kind).entries:
+            if (entry.kind, entry.id) not in secrets:
+                io.out.write(_line(entry, full=args.full))
+    withheld = [what for (kind, _), what in secrets.items() if kind in kinds]
+    if withheld:
+        io.out.write(texts.secrets_withheld(withheld))
     return EXIT_OK
 
 
@@ -64,7 +68,11 @@ def show(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     ctx = open_context(cwd, io.err)
     if ctx is None:
         return EXIT_REFUSED
+    secrets = ctx.store.holding_secrets(ctx.settings.secrets.extra_patterns)
     for kind_file in ctx.store.load_all():
+        if (kind_file.kind, args.id) in secrets:
+            io.err.write(texts.secrets_withheld([secrets[(kind_file.kind, args.id)]]))
+            return EXIT_REFUSED
         if any(e.id == args.id for e in kind_file.entries):
             text = ctx.store.block_text(kind_file.kind, args.id)
             if text is not None:

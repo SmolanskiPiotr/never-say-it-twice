@@ -149,7 +149,11 @@ like any other rule:
 - `text` says what fails and what works instead; `why` says why the failing form fails;
 - `source = "failure"`; `said_by` is the person you're talking to (they accept it);
 - a `[trigger]` with a `command_regex` that matches the **failing** form and not the fix, e.g.
-  `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`.
+  `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`;
+- when the failing command is itself the right one once something is in place (`cmake --preset
+  asan` needs its sanitizer packages installed), the trigger has to match the right command:
+  add `strength = "note"`. It is shown just the same, but running the command isn't counted as
+  breaking the rule, so it is never offered as a block.
 
 ### Intermittent failures (suspicions)
 
@@ -171,7 +175,7 @@ EOF
 - `command_regex` (optional) matches the commands that run into it; their clean runs count it
   down. Leave it out when no command shows it (the game behaved oddly).
 - A one-off, a typo or your own mistake is not a suspicion.
-- The plugin also adds sightings itself, as `same-code-<command>`, when a command fails and
+- The plugin also adds sightings itself, as `same-code-<command>-<hash>`, when a command fails and
   later passes on unchanged code. When you look into one, name what you find: note it under a
   better id (or two, if it was two causes) and `--drop` the `same-code-` one.
 - When one keeps coming back, you're asked to ask the person once whether to look into it.
@@ -219,15 +223,17 @@ children in _ExitTree"). Such a rule can get `strength = "check"` and a check sc
   content pattern that say which edits it runs after.
 - After writing, give the person the link to the script. **A script runs only after the person
   has approved it on their machine**: they read it, then run the command the notice shows, in
-  their own terminal. **Never run `mem trust` yourself**; it is refused. The same applies when
-  you change a script: it stops running until approved again.
+  their own terminal, and type `yes`. **Never run `mem trust` yourself, or touch its trust
+  list**; both are refused. The same applies when you change a script: it stops running until
+  approved again. Name the script with letters, digits, `.`, `-` and `_` only.
 - When a check fails after your edit, fix the code, not the check.
 
 ## Rules that keep being broken, and blocks
 
 A rule normally reminds. If you are told a rule "has now been broken N times", offer the person
 to make it a hard block: `mem replace` with the same entry plus `strength = "block"`, only on
-their yes. A block refuses a matching command, or an edit of a matching file or one writing a
+their yes. If the rule only says what its command needs first (the command itself is right), a
+block would refuse it for good: offer `strength = "note"` instead. A block refuses a matching command, or an edit of a matching file or one writing a
 matching pattern, before it runs. When a call is refused that way, don't look for another way
 round it: tell the person which rule stopped it, and ask whether it should change.
 

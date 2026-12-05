@@ -3,8 +3,10 @@
 1. Read the event's JSON from stdin.
 2. Find the repo. Without one, or without `.memory/`, answer `{}` at once: a project that doesn't
    use the plugin pays only Python's start-up.
-3. Run the event's handler under an internal deadline (shorter than the timeout in hooks.json),
-   with stdout captured, so stray output can never corrupt the answer.
+3. Run the event's handler with stdout captured, so stray output can never corrupt the answer.
+   The internal deadline (shorter than the timeout in hooks.json) covers finding the repo too:
+   it starts with the default for the event, since the project's settings aren't known yet, and
+   the project's own deadline, counted from the start, then covers the handler.
 4. Print exactly one JSON object. PreCompact is the exception: its stdout is read as plain-text
    compaction instructions, so it prints the handler's instructions, or nothing.
 
@@ -22,6 +24,7 @@ import io as stringio
 import json
 import os
 import signal
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator, Mapping
@@ -37,6 +40,7 @@ from nsit.io.store import MEMORY_DIR
 
 UNKNOWN_SESSION = "unknown"
 PLAIN_TEXT_EVENTS = frozenset({"pre-compact"})  # stdout is instructions, not JSON
+MIN_DEADLINE_S = 0.001  # finding the repo used up the deadline: the handler's fires at once
 
 
 class DeadlineExceeded(Exception):
@@ -63,14 +67,16 @@ class HookContext:
 def run(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
     event: str = args.event
     ctx: HookContext | None = None
+    started = time.monotonic()
     try:
         payload = _payload(io.stdin)
-        ctx = _context(event, payload, cwd)
+        with _deadline(_deadline_s(Settings(), event)):
+            ctx = _context(event, payload, cwd)
         if ctx is None:
             io.out.write(_render(event, {}))
             return EXIT_OK
-        deadline_ms: int = getattr(ctx.settings.deadlines, event.replace("-", "_") + "_ms")
-        with _deadline(deadline_ms / 1000), contextlib.redirect_stdout(stringio.StringIO()):
+        left = _deadline_s(ctx.settings, event) - (time.monotonic() - started)
+        with _deadline(max(left, MIN_DEADLINE_S)), contextlib.redirect_stdout(stringio.StringIO()):
             result = events.HANDLERS[event](ctx)
         io.out.write(_render(event, result))
     except BaseException as exc:  # noqa: BLE001  (the one broad except: fail open, loudly)
@@ -102,6 +108,11 @@ def _context(event: str, payload: Mapping[str, Any], cwd: Path) -> HookContext |
     state_dir = state.repo_state_dir(common, os.environ) if common else None
     session_id = str(payload.get("session_id") or UNKNOWN_SESSION)
     return HookContext(event, payload, root, settings, state_dir, session_id)
+
+
+def _deadline_s(settings: Settings, event: str) -> float:
+    ms: int = getattr(settings.deadlines, event.replace("-", "_") + "_ms")
+    return ms / 1000
 
 
 @contextlib.contextmanager
