@@ -94,3 +94,10 @@ Template:
 - Why: built headless while the person slept, as they asked; `mem history` prints old versions of rule files, which the write-time secret gate never saw if they were edited by hand.
 - Possible impact: `git log -L` follows lines within one file, so a rule moved to another kind file starts a new history there.
 - Rules checked: "no secrets kept": history output is filtered, never stored. "No network calls": git only, with the usual timeout.
+
+## gotchas (planned) — 2026-12-05 08:30 UTC
+- Planned: nothing; `handin` was next.
+- Done instead: a new feature, `gotchas`, put before `handin` in [plan.md](plan.md): the person's definition of a gotcha in the skill and the sweep, then a bounded local ledger of suspicions for intermittent failures.
+- Why: the final scenario showed a piped build hiding its failure, and talking it through showed a deeper gap: failure learning only saw non-zero exits, but gotchas are found by meaning and some only bite sometimes. The person agreed the design step by step.
+- Possible impact: less buffer before the 9 Dec deadline. `01` (wording) is worth merging alone if `02`/`03` run late. The ledger is new local state, so it needs the secret scan and the fail-loud handling like the rest.
+- Rules checked: "serves one of the six jobs": learn from what went wrong. "No secrets kept": ledger texts go through the scanner, any finding drops them. "No background processes": everything happens in the existing hooks and `mem` calls. "No silent behaviour": the ledger is visible in `mem status` and `mem suspicions`; only asking is held back, on purpose.
