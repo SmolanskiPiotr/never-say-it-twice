@@ -5,7 +5,9 @@ rule that applies to a *task*, to no particular place, or to a *command*, so Cla
 full rule with `mem show <id>` when it fits. Command rules are indexed because a hook can only
 bring them up once a command is already on its way: Claude has to know them before choosing one
 (agreed 2026-12-04). Rules scoped to paths or file contents are not in the digest: PreToolUse
-brings them in at the moment Claude touches those files.
+brings them in at the moment Claude touches those files. The digest says how many of those
+there are, and that `mem list` shows them: asked what the rules are for some part of the code,
+Claude otherwise answers from the digest alone (docs/trials/java-loop-2.md, Bug 2).
 """
 
 from __future__ import annotations
@@ -36,6 +38,16 @@ INDEX = (
 NOTICES = "\nNotices:\n"
 
 
+def not_listed(count: int) -> str:
+    """The digest's last line: the rules tied to files, which it leaves out."""
+    rules = "rule applies" if count == 1 else "rules apply"
+    return (
+        f"\nNot listed here: {count} more {rules} to particular files and come up when you touch "
+        "them. When asked what the rules are for some part of the code or some task, run "
+        "`mem list` and answer from it, not from this list.\n"
+    )
+
+
 def in_digest(entry: Entry) -> bool:
     """Index entries: task and command rules, and other non-principles tied to no place."""
     if entry.kind is Kind.PRINCIPLE:
@@ -62,7 +74,8 @@ def digest(entries: Iterable[Entry], notices: Sequence[str], settings: Settings)
     entries = list(entries)
     principles = [e for e in entries if e.kind is Kind.PRINCIPLE]
     indexed = [e for e in entries if in_digest(e)]
-    if not principles and not indexed and not notices:
+    placed = len(entries) - len(principles) - len(indexed)
+    if not principles and not indexed and not notices and not placed:
         return ""
     budget = settings.session_start.max_tokens * CHARS_PER_TOKEN
     text = HEADER
@@ -71,8 +84,11 @@ def digest(entries: Iterable[Entry], notices: Sequence[str], settings: Settings)
     if notices:
         text += NOTICES + "".join(f"- {n}\n" for n in notices)
     if indexed:
-        text += _index(indexed, budget - len(text), settings.session_start.index_line_chars)
-    return text
+        footer = not_listed(placed) if placed else ""
+        room = budget - len(text) - len(footer)
+        text += _index(indexed, room, settings.session_start.index_line_chars)
+        return text + footer
+    return text + (not_listed(placed) if placed else "")
 
 
 def _index(entries: Sequence[Entry], room: int, text_chars: int) -> str:

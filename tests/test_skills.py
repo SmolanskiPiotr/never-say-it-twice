@@ -105,3 +105,20 @@ def test_the_mem_skill_defines_a_gotcha_by_its_lasting_cause() -> None:
         "not piped into `tail` or `head`, and not followed by\n`; echo $?`",
     ):
         assert phrase in text, phrase
+
+
+def test_the_mem_skill_files_a_corrected_detail_as_no_change_of_mind() -> None:
+    """A fixed example was filed as a rejected position with a flip, so the rule itself read as
+    reversed (docs/trials/java-loop-2.md, Bug 3)."""
+    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
+    bullet = text[text.index("- **Widening or correcting a rule**") :]
+    bullet = bullet[: bullet.index("\n- **", 1)]
+    assert "fixes a wrong detail" in bullet
+    assert "mem replace --widened" in bullet
+    assert "Keep `source`" in bullet
+
+
+def test_the_mem_skill_is_used_for_questions_about_the_rules() -> None:
+    """Asked what a newcomer should know, Claude answered from the digest (java-loop-2, Bug 2)."""
+    description = frontmatter((SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8"))
+    assert "asks what the rules are" in description["description"]

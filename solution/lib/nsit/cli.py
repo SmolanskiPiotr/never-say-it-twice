@@ -67,7 +67,7 @@ def build_parser() -> argparse.ArgumentParser:
     replace.add_argument(
         "--widened",
         action="store_true",
-        help="the new text still says all the old one did, and more: no flip counted",
+        help="the rule stands: the new text adds to the old or fixes a detail: no flip counted",
     )
     _gate_options(replace)
 

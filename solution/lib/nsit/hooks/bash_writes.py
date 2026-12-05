@@ -13,6 +13,8 @@ never apply to those writes (docs/trials/java-heavy.md, Bug 1). So:
   For a block on content, the new text is the lines added since HEAD (a file that already held
   the text isn't a new break). A block on paths alone applies only when the command names the
   file: running the generator that owns `generated/` is the right way to change it.
+- Check scripts run on the written files too, as after an edit (checks.py). A failure is
+  reported next to the command's result, like a broken block (docs/trials/java-loop-2.md, Bug 1).
 """
 
 from __future__ import annotations
@@ -24,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 from nsit.core import match, texts
 from nsit.core.model import Entry, Kind
 from nsit.core.select import CHARS_PER_TOKEN
-from nsit.hooks import common, enforce
+from nsit.hooks import checks, common, enforce
 from nsit.io import git
 from nsit.io.files import read_head
 from nsit.io.store import MEMORY_DIR
@@ -68,7 +70,12 @@ def after(ctx: HookContext, command: str) -> dict[str, Any]:
             broken[path] = blocks
         found = match.for_file(candidates, path, text, committed)
         shown[path] = [e for e in found if e not in blocks]
-    return _answer(ctx, broken, shown)
+    outcome = checks.for_paths(ctx, paths)
+    checked = checks.answer_for_bash(ctx, outcome) if outcome else {}
+    for entry, _, path, *_ in outcome.failed if outcome else []:
+        gone = common.key(entry)  # said in the reason
+        shown[path] = [e for e in shown.get(path, []) if common.key(e) != gone]
+    return _answer(ctx, broken, shown, checked)
 
 
 def _take_start(ctx: HookContext) -> int | None:
@@ -134,8 +141,12 @@ def _names(command: str, path: str) -> bool:
 
 
 def _answer(
-    ctx: HookContext, broken: dict[str, list[Entry]], shown: dict[str, list[Entry]]
+    ctx: HookContext,
+    broken: dict[str, list[Entry]],
+    shown: dict[str, list[Entry]],
+    checked: dict[str, Any],
 ) -> dict[str, Any]:
+    """`checked` is what checks.answer_for_bash said about the written files."""
     limit = ctx.settings.session_start.max_tokens * CHARS_PER_TOKEN
     parts = []
     for path, entries in shown.items():
@@ -143,17 +154,25 @@ def _answer(
         if fresh:
             parts.append(texts.rules_for_bash_write(path, fresh, limit))
     event = str(ctx.payload.get("hook_event_name") or "PostToolUse")
-    answer: dict[str, Any] = {}
+    reasons: list[str] = []
+    notices: list[str] = []
     if broken:
         rules = list({common.key(e): e for es in broken.values() for e in es}.values())
         enforce.broken(ctx, rules)
-        reason = texts.bash_write_broke_block(broken)
-        if event == "PostToolUse":
-            answer["decision"] = "block"  # puts the reason right next to the command's result
-            answer["reason"] = reason
-        else:
-            parts.insert(0, reason)  # PostToolUseFailure takes context only
-        answer["systemMessage"] = texts.bash_write_notice(sorted({e.id for e in rules}))
+        reasons.append(texts.bash_write_broke_block(broken))
+        notices.append(texts.bash_write_notice(sorted({e.id for e in rules})))
+    if checked.get("reason"):
+        reasons.append(str(checked["reason"]))
+    if checked.get("systemMessage"):
+        notices.append(str(checked["systemMessage"]))
+    answer: dict[str, Any] = {}
+    if reasons and event == "PostToolUse":
+        answer["decision"] = "block"  # puts the reason right next to the command's result
+        answer["reason"] = "\n".join(reasons)
+    elif reasons:
+        parts[:0] = reasons  # PostToolUseFailure takes context only
+    if notices:
+        answer["systemMessage"] = "\n".join(notices)
     if parts:
         answer["hookSpecificOutput"] = {
             "hookEventName": event,
