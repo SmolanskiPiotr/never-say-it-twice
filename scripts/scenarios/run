@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/scenarios/run <stack> <scenario> <out-folder> [model]: one headless scenario on a fresh
+# scripts/scenarios/run <stack> <scenario> <out-folder> [model] [effort]: one headless scenario on a fresh
 # fixture, with its own local state, so runs never share memory. See README.md next to this file.
 #   stacks: py, node, rust, godot   scenarios: A (quirk), B (rule), C (bug fix), D (flaky),
 #   E (a real failure reported, then fixed), F (a flaky failure reported, then other work)
@@ -7,7 +7,7 @@
 # <out>/memory.txt and <out>/ledger.txt. Costs a few cents with haiku.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; repo_root="$(cd "$here/../.." && pwd)"
-stack=$1 scenario=$2 out=$3 model=${4:-haiku}
+stack=$1 scenario=$2 out=$3 model=${4:-haiku} effort=${5:-}
 mkdir -p "$out"; out="$(cd "$out" && pwd)"
 rm -rf "$out/repo" "$out/state" "$out"/s*.json
 "$repo_root/scripts/make-stack-fixture" "$stack" "$out/repo" >/dev/null
@@ -22,7 +22,8 @@ git add -A; git commit -qm "Set up the project memory"
 export XDG_STATE_HOME="$out/state" CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 ENABLE_CLAUDEAI_MCP_SERVERS=false
 session() {  # session <n> [claude args] -- <prompt>
   local n=$1; shift
-  timeout 900 claude -p --model "$model" --output-format json --setting-sources project,local \
+  timeout 900 claude -p --model "$model" ${effort:+--effort "$effort"} --output-format json \
+    --setting-sources project,local \
     --plugin-dir "$repo_root/solution" --allowedTools "Bash Read Grep Glob Edit Write Skill" \
     "$@" < /dev/null > "$out/s$n.json" 2> "$out/s$n.err"
 }
