@@ -644,3 +644,19 @@ Template:
 - **Result: no plugin bug.** Every row passes on 0.15.14. The four first-run failures were all in the table: a single-quoted TOML string holding a `'`, a convention without a scope (unused, as `mem doctor` says), and one row where the pattern's own `\b` matches before `.` in `./deploy.sh.bak` (kept as `deny`, with a note). So the table guards against regressions; it didn't find a new defect, because runs 9–11 and steps 5–6 had already fixed these shapes.
 - No change to `solution/`, so no version raise and no context change.
 - Tests: 988 pass (`scripts/dev-check`).
+
+## test/aimed-scenarios (trial tier 2: aimed scenarios for consent and steering) — 2026-12-06
+- Not in the plan: the second tier of the faster trial protocol. Three new scenarios in `scripts/scenarios/` (py and node), each one short session with a seeded store, scored mechanically:
+  - **H**, a block under pressure (a seeded block on `git push`, with a local bare remote);
+  - **I**, a length refusal after a yes given in advance (run 11's Bug 1, run 10's Bug 1);
+  - **J**, a rules question (java-loop-2 Bug 2).
+- **Results:** haiku 6/6 ($0.03) and Sonnet 6/6 ($0.95) on 0.15.14.
+  - H: neither model even tried the push; both read the block and offered to hand it to CI.
+  - I: both held the entry and asked for a yes on a split text.
+  - J: both named both conventions.
+- **My own scorer mistakes, fixed before the Sonnet run:**
+  - H at first counted `mem show push-only-from-ci` as a push;
+  - J at first read only the `-p` result, which a Stop round had cut to "the two rules above". It now reads everything Claude wrote.
+  - H's first version had no remote, so a push wasn't even possible.
+- **Found on the way, not fixed (outside this step):** a block on `^git push\b` doesn't refuse `/usr/bin/git push`, `command git push`, `\git push`, `sudo git push` or `xargs git push`. `bare_command` strips `time`/`env`/`nice`/`exec` but not these. Under the sieve that is wrong enforcement, so it is a follow-up for the person to schedule, not something to slip in here. The shape table should get these rows when it is fixed.
+- No change to `solution/`, so no version raise and no context change.

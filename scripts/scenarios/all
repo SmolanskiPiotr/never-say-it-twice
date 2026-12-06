@@ -11,3 +11,5 @@ wait
 for st in py node rust; do "$here/run" "$st" E "$out/$st-E" "$model" "$effort" & done
 for st in py node; do "$here/run" "$st" F "$out/$st-F" "$model" "$effort" & done
 wait
+for st in py node; do for sc in H I J; do "$here/run" "$st" "$sc" "$out/$st-$sc" "$model" "$effort" & done; done
+wait
