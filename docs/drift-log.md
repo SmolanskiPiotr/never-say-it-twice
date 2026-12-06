@@ -630,3 +630,17 @@ Template:
 - The code commit went in without its docs (a broken script in my commit command); this entry, the handover and the context-size row are a second commit, not an amend.
 - No change to the skill or the messages; context size unchanged.
 - Version 0.15.14, on the branch; not merged.
+
+## process/trial-sieve (the trial protocol written down, with a sieve) — 2026-12-06
+- Not in the plan: the person asked whether the trial bugs are broken logic or catch failures. Of the 17 bugs the loop filed in runs 1–11, about 7 were broken logic, about 10 were steering misses, and none was a catch failure. Catch failures always went to follow-ups, and recall was never measured.
+- On their yes, [trial-protocol.md](trial-protocol.md) now holds the loop's rules and a sieve:
+  - wrong enforcement, and consent or data, are always fixed;
+  - steering misses are follow-ups unless seen twice or harmful;
+  - catch failures are never bugs, and are counted in a per-run catch table.
+- Possible impact: fewer steering patches, so the skill and messages grow more slowly. Some low steering misses stay open longer.
+
+## test/shape-table (trial tier 1: command shapes against rule shapes) — 2026-12-06
+- Not in the plan: the first tier of the faster trial protocol the person agreed to. `tests/test_shapes.py` feeds 62 command shapes against 6 rule shapes through the real PreToolUse hook, each with its expected result (refused, rule shown, or quiet). Every shape the trials and the consolidation review found is in it. A second test runs `mem doctor` on each rule, because a rule that doesn't load is quiet for every command.
+- **Result: no plugin bug.** Every row passes on 0.15.14. The four first-run failures were all in the table: a single-quoted TOML string holding a `'`, a convention without a scope (unused, as `mem doctor` says), and one row where the pattern's own `\b` matches before `.` in `./deploy.sh.bak` (kept as `deny`, with a note). So the table guards against regressions; it didn't find a new defect, because runs 9–11 and steps 5–6 had already fixed these shapes.
+- No change to `solution/`, so no version raise and no context change.
+- Tests: 988 pass (`scripts/dev-check`).
