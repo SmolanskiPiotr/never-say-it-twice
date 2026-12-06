@@ -58,61 +58,51 @@ paths only come up when a matching file is touched, so the session start doesn't
 - `id`: the *topic* in lowercase-hyphen words (`migrations-append-only`). Replacing a rule keeps
   its id.
 - `text`: the rule itself, up to 200 characters. `why`: the reason, up to 300.
-- `said_by`: who stated it. If it was the person you're talking to, use the name from
-  `git config user.name`; if they quoted a teammate, use the teammate's name. Never an email.
+- `said_by`: who stated it: the person you're talking to (the name from `git config user.name`),
+  or the teammate they quoted. Never an email.
 - `source`: a short quote of what was said, or `failure`, or `commit <sha>`.
-- Don't write `recorded_by` or `when_utc`: `mem` fills them in.
-- **Where it applies.** First ask whether the rule is about the *whole repository*: its stack,
-  its architecture, its patterns ("we use minimal APIs, not controllers"). If it is, record it
-  as a `decision` (or a `principle`, if it is one of the few rules that must always be in view)
-  with no `[scope]` and no `[trigger]`. The rule is then listed at every session start, so it can
-  be recalled without touching a file.
-  - If the rule names one part of the repository (a .NET project, a Rust crate, a package),
-    scope it to that part's folder, after checking that the folder exists:
-    `paths = ["src/Bookshelf.Api/**"]`.
-  - An unnamed "this project" is ambiguous: it can mean the repository or one of its parts. When
-    you can't tell which the person meant, ask in the same message as your proposal.
-  - Scope a rule only when the rule itself names particular files, code, commands or a part of
-    the repository. The file you happened to be editing when it was said is not its scope; never
-    guess a folder.
+- Leave out `recorded_by`, `when_utc` and `flips`: `mem` fills them in.
+- **Where it applies.** A rule about the *whole repository* (its stack, its architecture, its
+  patterns: "we use minimal APIs, not controllers") is a `decision` (or a `principle`, if it must
+  always be in view) with no `[scope]` and no `[trigger]`, so it is listed at every session start.
+  - A rule naming one part of the repository (a .NET project, a Rust crate, a package) is scoped
+    to that part's folder, after checking that it exists: `paths = ["src/Bookshelf.Api/**"]`.
+  - An unnamed "this project" can mean the repository or one of its parts. When you can't tell
+    which, ask in the same message as your proposal.
+  - Scope a rule only by what the rule itself names (files, code, commands, a part). The file
+    you happened to be editing when it was said is not its scope; never guess a folder.
 
   For a scoped rule, pick the first of these that fits, from cheapest to richest:
   1. `[scope]` `paths = ["migrations/**"]`: globs (`*` in one folder, `**` across folders; no `/`
-     means the file name anywhere);
+     means the file name anywhere). A path rule also covers files that don't exist yet; for
+     "never edit an existing migration" add `committed_only = true`, so a block on it still lets
+     a new migration be written;
   2. `[scope]` `content = '^public partial class \w+ : Node'`: a regex over the file's text, for
-     rules about *what code is* rather than where it lives. With `paths` as well, both must
-     hold: `paths = ["src/service/**"]` plus `content = 'System\.out'` is "no System.out in
-     the service layer", and a block then refuses only that text in those files. A path rule
-     also covers files that don't exist yet; for "never edit an existing migration" add
-     `committed_only = true`, so it applies only to files already committed, and a block on
-     it still lets a new migration be written;
-  3. `[trigger]` `command_regex = '^dotnet build\s*$'`: for rules about a command (how to build,
-     test or run something here). It is listed at every session start, so you know it before
-     you choose a command, and it comes up again if a matching command is about to run. It is
-     matched against the whole command and against each command of a chain, so `^` anchors to
-     the start of each one (`cd src && dotnet build` matches `^dotnet build`), also behind
-     `time`, `env`, `VAR=value` or `(` (`time dotnet build` matches too). A pattern that itself
-     names a variable (`^(?!.*\bTZ=UTC\b).*-m unittest\b`, "unittest without TZ=UTC") is
-     matched only as written, so it sees that prefix;
+     what code *is* rather than where it lives. With `paths` as well, both must hold:
+     `paths = ["src/service/**"]` plus `content = 'System\.out'` is "no System.out in the service
+     layer";
+  3. `[trigger]` `command_regex = '^dotnet build\s*$'`: for how to build, test or run something.
+     It is listed at every session start and shown again before a matching command runs. `^`
+     anchors to each command of a chain, also behind `time`, `env`, `VAR=value` or `(`
+     (`cd src && time dotnet build` matches `^dotnet build`). A pattern that itself names a
+     variable (`^(?!.*\bTZ=UTC\b).*-m unittest\b`) is matched only as written;
   4. `[scope]` `task = "writing a migration"`: meaning only; shown as an index line, and you
      decide when the task fits.
 
   A gotcha or tooling rule that **bites when a command runs** (a test run that fails or flakes,
-  a build that needs a step first) needs a `command_regex` trigger for that command, even when
-  its text names files too: a path scope comes up only when those files are touched, never
-  before the command. If both fit, give it both a `[scope]` and a `[trigger]`.
+  a build that needs a step first) needs a `command_regex` trigger, even when its text names
+  files: a path scope comes up only when those files are touched. Both can go together.
 - **When it ends** (`[expires]`, one of):
   - `date_after = 2026-12-20T00:00:00Z`;
   - `branch_merged = "redesign"`: when that branch is merged into the main line with a merge
     commit (a fast-forward or squash merge isn't seen; then remove the rule by hand);
   - `anchor_gone = "void Render("`: when no tracked file holds that text any more. Use text that
     appears literally in the code, never a symbol path like `CataloguePage.Render`;
-    `mem` warns after writing if no tracked file holds it: tell the person and fix it with
-    `mem replace`;
   - `[expires.file_contains]` with `path` and `text`: when that file comes to hold that text.
 
 Write tables as **headers**, never as inline `{ ... }` tables: Claude Code refuses a heredoc
-holding an inline table with a quote in it.
+holding an inline table with a quote in it. After writing, `mem` warns about an anchor no tracked
+file holds: tell the person and fix it with `mem replace`.
 
 ```bash
 mem add --kind convention <<'EOF'
@@ -154,32 +144,20 @@ trailing `echo` reports the last command's exit code, so a failed build looks li
 and nothing can be learned from it. If you must pipe, keep the real exit code
 (`set -o pipefail;` in front).
 
-At the end of a turn you may be shown commands that failed and what ran successfully after them.
-Judge them yourself: was one of the later commands the fix, and would a later session make the
-same mistake? A wrong way to build or test, a missing step or an environment quirk is worth
-keeping; a test that failed until you fixed the code is not. The same command passing when
-simply run again doesn't make the failure noise: ask whether something in the environment makes
-it fail some of the time. If one is worth keeping, propose it
-like any other rule:
-
-- kind `tooling` (the right way to build, test or run) or `gotcha` (a trap and its way out);
-- `text` says what fails and what works instead; `why` says why the failing form fails;
-- `source = "failure"`; `said_by` is the person you're talking to (they accept it);
-- a `[trigger]` with a `command_regex` that matches the **failing** form and not the fix, e.g.
-  `'^dotnet build\s*$'` for plain `dotnet build` but not `dotnet build DemoApp.slnx`;
-- when the failing command is itself the right one once something is in place (`cmake --preset
-  asan` needs its sanitizer packages installed), the trigger has to match the right command:
-  add `strength = "note"`. It is shown just the same, but running the command isn't counted as
-  breaking the rule, so it is never offered as a block. When the trigger matches only a form
-  that is never right (a missing flag, an unquoted glob), leave `strength` out: running it
-  again should count.
+At the end of a turn you may be shown commands that failed and what ran after them; that message
+says what to judge. Worth keeping: a wrong way to build or test, a missing step, an environment
+quirk (`tooling` or `gotcha`, `source = "failure"`, a `command_regex` matching the **failing**
+form and not the fix: `'^dotnet build\s*$'`, not `dotnet build DemoApp.slnx`). Not worth
+keeping: a test that failed until you fixed the code. When the failing command is itself right
+once something is in place (`cmake --preset asan` needs its sanitizer packages), add
+`strength = "note"`, so running it isn't counted as breaking the rule. When the trigger matches
+only a form that is never right (a missing flag, an unquoted glob), leave `strength` out.
 
 ### Intermittent failures (suspicions)
 
-Some failures come and go: a command fails, then passes when simply run again. One sighting is
-not worth stopping for; a pattern is. When you think a failure has a lasting cause that bites
-only some of the time, note it in the local ledger, **without asking the person** (it holds no
-rules and stays on this machine):
+A failure you think has a lasting cause that bites only some of the time, but haven't confirmed,
+goes in the local ledger, **without asking the person** (it holds no rules and stays on this
+machine). A one-off, a typo or your own mistake is not a suspicion.
 
 ```bash
 mem suspect <<'EOF'
@@ -189,17 +167,11 @@ command_regex = '^\./build\.sh'
 EOF
 ```
 
-- Reuse the id of a suspicion that is the same thing: that counts as seen again. `mem
-  suspicions` lists them.
-- `command_regex` (optional) matches the commands that run into it; their clean runs count it
-  down. Leave it out when no command shows it (the game behaved oddly).
-- A one-off, a typo or your own mistake is not a suspicion.
-- The plugin also adds sightings itself, as `same-code-<command>-<hash>`, when a command fails and
-  later passes on unchanged code. When you look into one, name what you find: note it under a
-  better id (or two, if it was two causes) and `--drop` the `same-code-` one.
-- When one keeps coming back, you're asked to ask the person once whether to look into it.
-  Yes: investigate, propose a gotcha if you confirm the cause, then `mem suspect --drop <id>`.
-  No: `mem suspect --dismiss <id>`.
+Reuse the id of a suspicion that is the same thing (`mem suspicions` lists them): that counts as
+seen again. `command_regex` is optional: the commands that run into it, whose clean runs count it
+down. Sightings named `same-code-…` are the plugin's own (a failure, then a pass on unchanged
+code): when you find the cause, note it under a better id and `--drop` that one. When one keeps
+coming back, you are told what to ask the person and what to run after.
 
 To remove a rule, after the person agrees: `mem forget <id>`.
 
@@ -236,15 +208,13 @@ keeps changing; say so.
   **bring a position back with its exact text** (reword only if the person asks). If `mem` says
   the new rule **looks like a rejected position**, judge whether it says the same thing; if it
   does, tell the person and run `mem replace` again with that exact text.
-- Leave out `recorded_by`, `when_utc` and `flips`; `mem` fills them in. In a `[[rejected]]`
-  table, `when_utc` and `by` are filled in too when left out.
+- In a `[[rejected]]` table, `when_utc` and `by` are filled in when left out.
 
-## Expired and stale rules
+## Notices at session start
 
-At session start the memory may list notices. **expired**: the rule's end condition was met, so it
-is no longer applied; propose removing it, and run `mem forget <id>` only on the person's yes.
-**stale**: an anchor or path matches nothing tracked any more; when you work near
-it, propose updating it with `mem replace` or removing it.
+Session start may list **expired** rules (no longer applied) and **stale** ones (an anchor or
+path matches nothing tracked). Each notice says what to propose; change or remove a rule only on
+the person's yes.
 
 ## Rules that need a check script
 
@@ -253,64 +223,49 @@ children in _ExitTree"). Such a rule can get `strength = "check"` and a check sc
 
 - **Say so plainly in the proposal**: "this rule needs a check script to be enforced". Nothing is
   written before the person's yes.
-- The script is plain Python at `.memory/checks/<id>.py`. It gets the edited file's
-  repo-relative path as its only argument, runs from the repo root, prints what is wrong and
-  exits non-zero when the rule is broken, and exits 0 otherwise. Keep it small and readable.
-- The entry has `strength = "check"` and `check = ".memory/checks/<id>.py"`, plus the paths or
+- The script is plain Python at `.memory/checks/<id>.py` (letters, digits, `.`, `-`, `_`). It
+  gets the edited file's repo-relative path as its only argument, runs from the repo root,
+  prints what is wrong and exits non-zero when the rule is broken, 0 otherwise. Keep it small.
+- The entry has `strength = "check"`, `check = ".memory/checks/<id>.py"`, and the paths or
   content pattern that say which edits it runs after.
-- After writing, give the person the link to the script. **A script runs only after the person
-  has approved it on their machine**: they read it, then run the command the notice shows, in
-  their own terminal, and type `yes`. **Never run `mem trust` yourself, or touch its trust
-  list**; both are refused. The same applies when you change a script: it stops running until
-  approved again. Name the script with letters, digits, `.`, `-` and `_` only.
+- Give the person the link to the script. **It runs only after they approve it on their
+  machine** (they read it, run the command the notice shows in their own terminal, and type
+  `yes`), and again after every change. **Never run `mem trust` yourself, or touch its trust
+  list**; both are refused.
 - When a check fails after your edit, fix the code, not the check.
 
-## Rules that keep being broken, and blocks
+## Blocks
 
-A rule normally reminds. If you are told a rule "has now been broken N times", offer the person
-to make it a hard block: `mem replace` with the same entry plus `strength = "block"`, only on
-their yes. If the rule only says what its command needs first (the command itself is right), a
-block would refuse it for good: offer `strength = "note"` instead. A block refuses a matching command, or an edit of a matching file or one writing a
-matching pattern, before it runs. When a call is refused that way, don't look for another way
-round it: tell the person which rule stopped it, and ask whether it should change.
+When you're told a rule keeps being broken, the message says what to offer the person
+(`strength = "block"`, or `"note"` when its command is right once something is in place); change
+it only on their yes. A block refuses a matching command or edit before it runs. When a call is
+refused that way, don't look for another way round it: tell the person which rule stopped it,
+and ask whether it should change.
 
 ## Checking the memory
 
 `mem doctor` looks over the whole memory and changes nothing. Run it when the person asks, when
 session start says a rule file can't be read, or after a merge touched `.memory/`. Each finding
-comes with the fix to propose. Go through them with the person one at a time and fix only what
-they agree to, through `mem` (or git, to put back one side of a merge).
-
-- **A rule file that can't be read** is reported whole; never work around it or guess at the rest.
-  Every rule in it is off until it's fixed. When a merge broke it, run the two `git diff`
-  commands it gives, show the person what each side changed, and agree on every rule that
-  differs. Then put back one side's clean file with the `git show` command given, check it with
-  `mem status`, and redo the agreed changes with `mem replace` / `mem add`. Don't edit the rule
-  file by hand.
-- **A rule a merge mixed** (it matches neither side): show both sides' versions, agree on one,
-  `mem replace`.
-- **An id twice**: agree on one rule, `mem forget <id>` (removes every copy), then `mem add` it.
-- **A merge=union block in .gitattributes** (an older version wrote it): with a yes, `mem init`
-  removes it; commit the change.
-- **A secret-looking line**: name the line and what it looked like, never the value.
+comes with the fix to propose: go through them with the person one at a time and fix only what
+they agree to, through `mem` (or git, to put back one side of a merge). A rule file that can't be
+read is off as a whole until it's fixed: never work around it, guess at the rest, or edit it by
+hand. For a secret-looking line, name the line and what it looked like, never the value.
 
 ## When mem refuses
 
-`mem` exits non-zero and says why. Tell the person in a sentence; never retry silently.
+`mem` exits non-zero and says why and what to do. Tell the person in a sentence; never retry
+silently.
 
 - **"refused … look like secrets"**: nothing was written. Tell the person which field looked like
   what, **without repeating the value**, and offer to rephrase without it.
-- **"stopped … mention secret words"**: read each named field for its meaning.
-  - If it holds a secret (a password, key, token, PIN or such value, even in plain words like
-    `it is "adam111"`): don't write it. Tell the person which field, never repeat the value, and
-    offer to record where the secret lives instead.
-  - If it only mentions one (where it's kept, a column or variable name): run the same command
-    again with `--secret-reviewed "<why this is not a secret>"`.
-- **"similar to existing entries"**: propose replacing the existing rule; if the new rule
-  combines several into one, it is a merge (`mem replace --merged-from`); if it replaces one
-  under a new id, it is a rename (`mem replace --renamed-from <old-id>`); both can go together. Only
-  if it's truly different, run again with `--different-because "<how>"`.
-- **"is full"**: propose merging two rules of that kind into one (`mem replace --merged-from`)
-  or retiring one (`mem forget`), and let the person choose.
-- **"now holds N of M"**: tell the person the kind is nearly full.
+- **"stopped … mention secret words"**: if a field holds a secret (even in plain words, `it is
+  "adam111"`), treat it as above and offer to record where it lives instead. If it only mentions
+  one (where it's kept, a variable name), run again with
+  `--secret-reviewed "<why this is not a secret>"`.
+- **"similar to existing entries"**: propose replacing the existing rule; combining several into
+  one is a merge (`mem replace --merged-from`), one under a new id is a rename
+  (`mem replace --renamed-from <old-id>`). Only if it's truly different, run again with
+  `--different-because "<how>"`.
+- **"is full"**: offer to merge two rules of that kind (`--merged-from`) or retire one
+  (`mem forget`), and let the person choose. **"now holds N of M"**: tell them it's nearly full.
 - **"git config user.name is not set"**: ask the person to set it; don't set it yourself.
