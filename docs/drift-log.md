@@ -630,3 +630,11 @@ Template:
 - The code commit went in without its docs (a broken script in my commit command); this entry, the handover and the context-size row are a second commit, not an amend.
 - No change to the skill or the messages; context size unchanged.
 - Version 0.15.14, on the branch; not merged.
+
+## process/trial-sieve (the trial protocol written down, with a sieve) — 2026-12-06
+- Not in the plan: the person asked whether the trial bugs are broken logic or catch failures. Of the 17 bugs the loop filed in runs 1–11, about 7 were broken logic, about 10 were steering misses, and none was a catch failure. Catch failures always went to follow-ups, and recall was never measured.
+- On their yes, [trial-protocol.md](trial-protocol.md) now holds the loop's rules and a sieve:
+  - wrong enforcement, and consent or data, are always fixed;
+  - steering misses are follow-ups unless seen twice or harmful;
+  - catch failures are never bugs, and are counted in a per-run catch table.
+- Possible impact: fewer steering patches, so the skill and messages grow more slowly. Some low steering misses stay open longer.

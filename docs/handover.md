@@ -4,6 +4,8 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+How trials run, and which findings count as bugs (the sieve): [trial-protocol.md](trial-protocol.md).
+
 ## Status (2026-12-06, consolidation step 6): branch `consolidate/06-quoted-fixes`, not merged
 
 - **Plugin 0.15.14 on the branch** (main is 0.15.13, run 11 merged). Fixes run 11's Bug 2, a regression from step 5: blanking quoted arguments also blanked a fix written in quotes (`java -ea "-Dverdant.clock=fixed" …` counted as breaking the clock gotcha). A command pattern now matches a view only if it matches both the text as written and the text with quoted arguments blanked: quoted text can take a match away, never add one. No schema, skill or message change. Merge after the rules check.
