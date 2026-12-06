@@ -15,6 +15,10 @@ rules are regexes over what Claude typed, so each part keeps its quotes and spac
   does, so a rule asking for `TZ=UTC` sees it on `export TZ=UTC && mvn test`.
 - `pipelines` gives each pipeline of two or more commands as one text, so a rule about a pipe
   ("never pipe npm test") sees `time npm test | tail` behind `cd x &&`.
+- `blank_quotes` empties quoted arguments (`git commit -m ""`), so a rule about a program
+  doesn't see that program named in a message (docs/trials/python-loop-10.md, Bug 2).
+- `inline_scripts` gives the script a shell runs from `-c '…'` (or `eval '…'`), whose text is
+  commands, not an argument.
 """
 
 from __future__ import annotations
@@ -248,3 +252,53 @@ def pipelines(chain_parts: Sequence[Part]) -> list[str]:
             out.append(written[start] + "".join(f" {p.after} {q.text}" for p, q in piped))
         start = i + 1
     return out
+
+
+# A quoted value right after `NAME=` at the start of a word is an assignment's value
+# (`PYTHONPATH="src"`): rules ask for it, so it is not an argument to blank.
+_ASSIGNED = re.compile(r"(?:^|[\s;&|(])[A-Za-z_]\w*=$")
+
+
+def blank_quotes(text: str) -> str:
+    """`text` with each quoted argument emptied (`git commit -m "run pytest"` ->
+    `git commit -m ""`), so a rule about a program doesn't match that program named inside an
+    argument. Kept as written: an assignment's quoted value, and a double-quoted string holding
+    a command substitution (`"$(npm publish)"` runs it)."""
+    out: list[str] = []
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            out.append(text[i : i + 2])
+            i += 2
+            continue
+        if c not in "'\"":
+            out.append(c)
+            i += 1
+            continue
+        j = i + 1
+        while j < len(text) and text[j] != c:
+            j += 2 if text[j] == "\\" and c == '"' else 1
+        quoted = text[i : j + 1]
+        runs = c == '"' and ("$(" in quoted or "`" in quoted)
+        assigned = _ASSIGNED.search("".join(out)) is not None
+        out.append(quoted if runs or assigned else c + c)
+        i = j + 1
+    return "".join(out)
+
+
+_INLINE = re.compile(r"^(?:\S*/)?(?:(?:ba|z|da|k)?sh\b(?:\s+-[a-z]+)*?\s+-[a-z]*c|eval)\s+")
+
+
+def inline_scripts(part: str) -> list[str]:
+    """The script a command runs as commands: `bash -c 'npm publish'` or `eval "npm publish"`
+    gives `npm publish`. `part` is one command of a chain, without what stands in front of it."""
+    found = _INLINE.match(part)
+    if found is None:
+        return []
+    rest = part[found.end() :]
+    if rest[:1] in ("'", '"'):
+        end = rest.find(rest[0], 1)
+        return [rest[1:end] if end > 0 else rest[1:]]
+    word = rest.split(maxsplit=1)
+    return word[:1]

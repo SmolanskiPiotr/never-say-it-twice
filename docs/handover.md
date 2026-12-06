@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-06, consolidation step 5): branch `consolidate/05-quoted-args`, not merged
+
+- **Plugin 0.15.12 on the branch** (main is 0.15.11). Fixes run 10's Bug 2, the option the person chose: the matcher blanks quoted arguments before matching a command pattern (`git commit -am "pytest config"` no longer counts as running `pytest`), and reads the script given to `bash -c`/`sh -c`/`eval` as commands, so a block can't hide in one (on `main`, `bash -c 'PYTHONPATH=src pytest | tail -3'` got past run 10's pipe block). Kept as written: an assignment's quoted value, a double-quoted `$( )`, and every quote for a pattern that names one. No schema, skill or message change. Known limit: unquoted arguments (`grep pytest Makefile`) still match. Merge after the rules check.
+
 ## Status (2026-12-06, trial loop run 10): branch `trials/18-python-loop-10`, not merged
 
 - **Plugin 0.15.11 on the branch** (main is 0.15.10). The Python loop trial, run 10 ([trials/python-loop-10.md](trials/python-loop-10.md)): 25 Sonnet sessions, $2.37. The pipeline fix held in every Python shape, all three `mem` refusals came up and were followed, and a visible quirk was learned and followed on a fresh clone. Bug 1 (low, fixed): after a length refusal Claude reworded the agreed text without asking again; the refusal now says to. Bug 2 (medium, latent, **not fixed**): a command pattern matches inside a quoted argument, so a commit message naming a gotcha's command counts as a break. The defect is named in the drift log; it needs a consolidation step, not another loop fix. The supervising session merges after its rules check.

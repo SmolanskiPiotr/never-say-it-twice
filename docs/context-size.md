@@ -20,3 +20,4 @@ messages growing by more than 5% since the last row needs the same, or a trim fi
 | consolidate/04-context-trim | 0.15.9 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3364 |
 | trials/17-node-loop-9 | 0.15.10 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3364 |
 | trials/18-python-loop-10 | 0.15.11 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3391 |
+| consolidate/05-quoted-args | 0.15.12 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3391 |
