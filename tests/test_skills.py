@@ -157,7 +157,7 @@ def test_the_mem_skill_says_how_to_rename_a_rule() -> None:
 
 
 def test_the_mem_skill_stays_within_its_word_budget() -> None:
-    """Most loop-trial fixes added prose to the skill (947 words at first, 3,630 at 0.15.5, 2,890
+    """Most loop-trial fixes added prose to the skill (947 words at first, 3,630 at 0.15.5, 2,901
     at 0.15.9; see docs/consolidation-review.md, section 4). It is loaded whole each time it is
     used, so a new paragraph has to make room for itself."""
     words = len((SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8").split())

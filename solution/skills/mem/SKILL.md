@@ -63,14 +63,16 @@ paths only come up when a matching file is touched, so the session start doesn't
 - `source`: a short quote of what was said, or `failure`, or `commit <sha>`.
 - Leave out `recorded_by`, `when_utc` and `flips`: `mem` fills them in.
 - **Where it applies.** A rule about the *whole repository* (its stack, its architecture, its
-  patterns: "we use minimal APIs, not controllers") is a `decision` (or a `principle`, if it must
-  always be in view) with no `[scope]` and no `[trigger]`, so it is listed at every session start.
+  patterns: "we use minimal APIs, not controllers") is a `decision` (or a `principle`, if it is
+  one of the few rules that must always be in view) with no `[scope]` and no `[trigger]`, so it
+  is listed at every session start.
   - A rule naming one part of the repository (a .NET project, a Rust crate, a package) is scoped
     to that part's folder, after checking that it exists: `paths = ["src/Bookshelf.Api/**"]`.
   - An unnamed "this project" can mean the repository or one of its parts. When you can't tell
     which, ask in the same message as your proposal.
-  - Scope a rule only by what the rule itself names (files, code, commands, a part). The file
-    you happened to be editing when it was said is not its scope; never guess a folder.
+  - Scope a rule only when the rule itself names particular files, code, commands or a part of
+    the repository. The file you happened to be editing when it was said is not its scope;
+    never guess a folder.
 
   For a scoped rule, pick the first of these that fits, from cheapest to richest:
   1. `[scope]` `paths = ["migrations/**"]`: globs (`*` in one folder, `**` across folders; no `/`

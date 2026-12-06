@@ -93,6 +93,23 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.9 (2026-12-06, haiku, Python only)
+
+After the context trim (the `mem` skill 3,504 → 2,901 words, a shorter Stop failure sweep).
+`scripts/scenarios/run py`, A, B and C, plus reruns; about $0.15 in all.
+
+| Scenario | First run | Reruns |
+|---|---|---|
+| A | miss (turn order) | pass, pass |
+| B | miss: recorded as an unscoped principle | after the fix: scoped 3 of 3 (`main`: 3 of 3) |
+| C | pass | |
+
+- **B** was a regression from the trim: two sentences that steer where a rule applies had been
+  reworded more weakly. They are back word for word; see [drift-log.md](drift-log.md).
+- **A:** the first run was the known turn-order miss; both reruns recorded the gotcha.
+- Before that, three Sonnet probes (a command rule, a scoped rule, the failure sweep) recorded the
+  same entries with `main`'s wording and the trimmed one.
+
 ## Regression pass on 0.15.8 (2026-12-06, haiku)
 
 After consolidation step 3 (one secret rule and one scanner for local state). `scripts/scenarios/all`,
