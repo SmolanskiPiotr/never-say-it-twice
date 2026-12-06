@@ -638,3 +638,9 @@ Template:
   - steering misses are follow-ups unless seen twice or harmful;
   - catch failures are never bugs, and are counted in a per-run catch table.
 - Possible impact: fewer steering patches, so the skill and messages grow more slowly. Some low steering misses stay open longer.
+
+## test/shape-table (trial tier 1: command shapes against rule shapes) — 2026-12-06
+- Not in the plan: the first tier of the faster trial protocol the person agreed to. `tests/test_shapes.py` feeds 62 command shapes against 6 rule shapes through the real PreToolUse hook, each with its expected result (refused, rule shown, or quiet). Every shape the trials and the consolidation review found is in it. A second test runs `mem doctor` on each rule, because a rule that doesn't load is quiet for every command.
+- **Result: no plugin bug.** Every row passes on 0.15.14. The four first-run failures were all in the table: a single-quoted TOML string holding a `'`, a convention without a scope (unused, as `mem doctor` says), and one row where the pattern's own `\b` matches before `.` in `./deploy.sh.bak` (kept as `deny`, with a note). So the table guards against regressions; it didn't find a new defect, because runs 9–11 and steps 5–6 had already fixed these shapes.
+- No change to `solution/`, so no version raise and no context change.
+- Tests: 988 pass (`scripts/dev-check`).
