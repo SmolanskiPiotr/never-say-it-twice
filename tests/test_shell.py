@@ -141,3 +141,41 @@ def test_pipelines_are_whole_pipes_with_their_exports() -> None:
     assert shell.pipelines(chain.parts) == ["A=1 time npm test 2>&1 | tail -3", "A=1 ls | wc -l"]
     assert shell.pipelines(shell.split("npm test && ls").parts) == []
     assert shell.pipelines(shell.split('echo "a | b"').parts) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "blanked"),
+    [
+        ('git commit -am "pytest config: quieter output"', 'git commit -am ""'),
+        ("echo 'npm publish' && ls", "echo '' && ls"),
+        ('grep "a \\"b\\" c" f', 'grep "" f'),
+        ("a \\'b c", "a \\'b c"),  # an escaped quote opens nothing
+        # kept as written: an assignment's value, and a string that runs a command
+        ('PYTHONPATH="src" pytest', 'PYTHONPATH="src" pytest'),
+        ("cd x && TZ='UTC' mvn test", "cd x && TZ='UTC' mvn test"),
+        ('git commit --message="x"', 'git commit --message=""'),
+        ('echo "$(npm publish)"', 'echo "$(npm publish)"'),
+        ('echo "`npm publish`"', 'echo "`npm publish`"'),
+        ("unclosed 'npm publish", "unclosed ''"),
+    ],
+)
+def test_blank_quotes_empties_quoted_arguments(text: str, blanked: str) -> None:
+    assert shell.blank_quotes(text) == blanked
+
+
+@pytest.mark.parametrize(
+    ("part", "scripts"),
+    [
+        ("bash -c 'npm publish'", ["npm publish"]),
+        ('sh -c "cd x && npm publish"', ["cd x && npm publish"]),
+        ("/bin/bash -lc 'npm publish'", ["npm publish"]),
+        ("bash -e -c 'make'", ["make"]),
+        ('eval "npm publish"', ["npm publish"]),
+        ("eval make", ["make"]),
+        ("bash script.sh", []),
+        ("bashful -c 'x'", []),
+        ("echo bash -c 'x'", []),
+    ],
+)
+def test_inline_scripts_are_what_a_shell_runs_from_c(part: str, scripts: list[str]) -> None:
+    assert shell.inline_scripts(part) == scripts

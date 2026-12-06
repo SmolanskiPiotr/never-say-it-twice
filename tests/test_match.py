@@ -179,3 +179,40 @@ def test_a_pattern_about_a_pipe_sees_each_pipeline(command: str, expected: bool)
 def test_a_written_piped_command_is_requested() -> None:
     written = written_commands("run `cd ~/x && time npm test | tail -3`", ALL)
     assert requested(PIPE_RULE, "cd ~/x && time npm test | tail -3", written)
+
+
+# A skip-if-fixed gotcha (docs/trials/python-loop-10.md, Bug 2): matched inside a commit message.
+PYTEST_RULE = r"^(?!.*PYTHONPATH=src).*\bpytest\b"
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("pytest -q", True),
+        ("cd x && pytest -q", True),
+        ("PYTHONPATH=src pytest -q", False),
+        ('git commit -am "pytest config: quieter output"', False),
+        ("echo 'run pytest' && ls", False),
+        ('git commit -m "x" && pytest', True),
+        # what a shell runs from -c or eval is commands, not an argument
+        ("bash -c 'pytest -q'", True),
+        ('cd x && sh -c "pytest -q"', True),
+        ('eval "pytest -q"', True),
+        ("bash -c 'PYTHONPATH=src pytest -q'", False),
+        ('echo "$(pytest -q)"', True),
+    ],
+)
+def test_a_command_pattern_does_not_see_quoted_arguments(command: str, expected: bool) -> None:
+    assert _matches(PYTEST_RULE, command) is expected
+
+
+def test_a_pattern_naming_a_quote_sees_the_quoted_text() -> None:
+    rule = r"""^git commit -m ["'](?!ABC-\d+)"""
+    assert _matches(rule, 'git commit -m "wip"')
+    assert not _matches(rule, 'git commit -m "ABC-12 wip"')
+
+
+def test_a_written_command_with_a_quoted_argument_is_requested() -> None:
+    command = 'pytest -k "slow and not db"'
+    written = written_commands(f"run `{command}`", ALL)
+    assert requested(r"^pytest\b", command, written)

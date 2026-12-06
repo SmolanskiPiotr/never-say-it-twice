@@ -9,6 +9,8 @@ Content regexes are searched in the file's text, line anchors (`^`, `$`) working
 Command regexes are searched in the whole command, in each command of its chain and in each of
 its pipelines (core/shell.py: quotes and here-document bodies don't split), so `^dotnet build`
 also matches `cd src && dotnet build`, and a rule about a pipe sees `cd x && npm test | tail`.
+Quoted arguments are blanked first, so `git commit -m "fix pytest"` doesn't run `pytest`; a
+script given to `bash -c` or `eval` is read as commands.
 """
 
 from __future__ import annotations
@@ -116,29 +118,44 @@ def _command_matches(pattern: str | None, command: str) -> bool:
 
 # `NAME=` in a pattern, not after a `-` (`--db=`) or inside a `(?P=name)` back-reference.
 _ASSIGNMENT_IN_PATTERN = re.compile(r"(?<![\w-])[A-Za-z_]\w*=")
+# A pattern naming a quote is about quoted text (a commit message's form, say).
+_QUOTE_IN_PATTERN = re.compile(r"['\"]|\\x2[27]")
 
 
 def command_texts(pattern: str, command: str) -> list[str]:
-    """The texts `pattern` is matched against: the command (without here-document bodies) and
-    each command of its chain, as written and without what stands in front of it
-    (`bare_command`). As written, a command also carries what earlier commands of the chain
-    exported (`export TZ=UTC && mvn test` is `TZ=UTC mvn test`). A pattern that names an
-    assignment (`TZ=UTC`) is about that prefix, so it sees the commands only as written: the
-    bare text has lost the prefix, and `^(?!.*TZ=UTC)…` would match the very command it asks
-    for (docs/trials/python-medium.md, Bug 2)."""
-    if _ASSIGNMENT_IN_PATTERN.search(pattern.replace("(?P=", "")):
-        return _texts(command, bare=False)
-    return _texts(command, bare=True)
+    """The texts `pattern` is matched against: the command (without here-document bodies), each
+    command of its chain and each pipeline, as written and without what stands in front of it
+    (`bare_command`), plus the scripts it runs through `bash -c` or `eval`. As written, a command
+    also carries what earlier commands of the chain exported (`export TZ=UTC && mvn test` is
+    `TZ=UTC mvn test`).
+
+    Quoted arguments are blanked (`shell.blank_quotes`): a rule about a program must not match
+    that program named in a commit message (docs/trials/python-loop-10.md, Bug 2). A pattern
+    that names a quote is about quoted text, so it sees the quotes as written.
+
+    A pattern that names an assignment (`TZ=UTC`) is about that prefix, so it sees the commands
+    only as written: the bare text has lost the prefix, and `^(?!.*TZ=UTC)…` would match the
+    very command it asks for (docs/trials/python-medium.md, Bug 2)."""
+    bare = not _ASSIGNMENT_IN_PATTERN.search(pattern.replace("(?P=", ""))
+    blank = not _QUOTE_IN_PATTERN.search(pattern)
+    return _texts(command, bare, blank)
 
 
-def _texts(command: str, bare: bool) -> list[str]:
+def _texts(command: str, bare: bool, blank: bool) -> list[str]:
     """The command, each command of its chain and each pipeline, as written (with what the chain
-    exported) and, if `bare`, also without what stands in front of each (`bare_command`)."""
+    exported) and, if `bare`, also without what stands in front of each (`bare_command`); then
+    the scripts run through `bash -c` or `eval`, read the same way. If `blank`, quoted arguments
+    are emptied (`shell.blank_quotes`)."""
     chain = shell.split(command)
     piped = shell.pipelines(chain.parts)
     texts = [chain.text, *shell.with_exports(chain.parts), *piped]
     if bare:
         texts += [bare_command(p.text) for p in chain.parts] + [bare_command(t) for t in piped]
+    if blank:
+        texts = [shell.blank_quotes(t) for t in texts]
+    for part in chain.parts:
+        for script in shell.inline_scripts(bare_command(part.text)):
+            texts += _texts(script, bare, blank)
     return list(dict.fromkeys(texts))
 
 
@@ -164,7 +181,13 @@ def written_commands(prompt: str, keep: Callable[[str], bool]) -> list[str]:
     secret: a short one could be guessed back from its hash) is left out."""
     found = [line for block in _FENCE.findall(prompt) for line in block.splitlines()]
     found += _SPAN.findall(_FENCE.sub("", prompt))
-    texts = [t for command in found if keep(command) for t in _texts(command, bare=True)]
+    texts = [
+        t
+        for command in found
+        if keep(command)
+        for blank in (False, True)
+        for t in _texts(command, bare=True, blank=blank)
+    ]
     return list(dict.fromkeys(command_print(t) for t in texts if t.strip()))
 
 

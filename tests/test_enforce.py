@@ -110,6 +110,7 @@ def test_a_block_rule_refuses_its_command_behind_a_prefix(repo: Path, command: s
         'git commit -m "wip; dotnet build"',  # a separator inside quotes
         "echo 'run: && dotnet build'",
         "cat > notes.md <<'EOF'\ndotnet build\nEOF",  # a here-document's body is text
+        'git commit -am "dotnet build now quiet"',  # docs/trials/python-loop-10.md, Bug 2
     ],
 )
 def test_a_block_rule_ignores_its_command_inside_quoted_text(repo: Path, command: str) -> None:
@@ -120,7 +121,13 @@ def test_a_block_rule_ignores_its_command_inside_quoted_text(repo: Path, command
 
 @pytest.mark.parametrize(
     "command",
-    ["mem status && dotnet build", "dotnet build; mem list", "bash <<'EOF'\ndotnet build\nEOF"],
+    [
+        "mem status && dotnet build",
+        "dotnet build; mem list",
+        "bash <<'EOF'\ndotnet build\nEOF",
+        "bash -c 'dotnet build'",
+        'eval "dotnet build"',
+    ],
 )
 def test_a_mem_command_in_the_chain_does_not_lift_a_block(repo: Path, command: str) -> None:
     # docs/consolidation-review.md, section 2, defect 3

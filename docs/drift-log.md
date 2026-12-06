@@ -572,3 +572,20 @@ Template:
   - I ran `seed.sh` twice by mistake; the second run's adds were all refused as existing, so the store was unchanged.
 - Tests: 877 pass (`scripts/dev-check`). `./check` has no FAIL.
 - Version 0.15.11, on the branch; not merged.
+
+## consolidate/05-quoted-args (run 10's Bug 2: patterns matched inside quoted arguments) — 2026-12-06
+- Not in the plan: a consolidation step for [trials/python-loop-10.md](trials/python-loop-10.md) Bug 2, which the loop rightly didn't patch (it would have been the fifth change to what command patterns see). Two fixes were offered; the person chose "blank quoted arguments" over a new `unless_regex` trigger field. The deciding costs were that the new field needs a schema change, a longer skill and new probes, three days before the deadline.
+- **What changed (0.15.12):**
+  - `shell.blank_quotes` empties each quoted argument. It keeps an assignment's value (`PYTHONPATH="src"`) and a double-quoted string holding `$( )` or backticks, since those run.
+  - `shell.inline_scripts` gives the script of `bash -c`/`sh -c`/`eval`.
+  - `match._texts` blanks every view and adds the views of those scripts.
+  - A pattern that names a quote sees the text as written (a rule about a commit message's form).
+  - `written_commands` fingerprints both forms, so a command the person wrote out still isn't a break.
+- **Orbit check:** this is the fifth change to the matcher's texts, so it had to be of a different kind (run 9's merge). It is: earlier changes added views (prefixes, exports, chain parts, pipelines). This one removes what is not a command from every view, and adds the one place where commands hide inside an argument. The defect named in run 10 (regexes can't tell a program from its arguments) is now closed for quoted arguments. **It stays open for unquoted ones** (`grep pytest Makefile` still matches `\bpytest\b`). The remaining fix is the structured trigger (anchored program plus `unless_regex`), if a trial shows that limit biting.
+- **Found while testing:** a block could be got round through `bash -c`. On `main`, run 10's pipe block let `bash -c 'PYTHONPATH=src pytest | tail -3'` through; it is refused now.
+- **Checks:**
+  - fed through the real hook on a clone of run 10's project and state, `main` vs branch: the commit message no longer shows the gotcha, and `bash -c '… | tail -3'` is denied;
+  - haiku fixtures ($0.09): py-A, node-A, py-C and node-B pass;
+  - tests: 912 pass (`scripts/dev-check`), 913 on Python 3.8.
+- No change to the skill or the messages; context size unchanged.
+- Version 0.15.12, on the branch; not merged.
