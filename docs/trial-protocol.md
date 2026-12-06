@@ -35,6 +35,8 @@ Every finding goes into exactly one of these classes. Only the first two are bug
 
 For wrong enforcement, the **shape table** (`tests/test_shapes.py`) is the first sieve, ahead of any trial. It lists rule shapes (anchored with a safe form, skip-if-fixed, a pipe, a pattern naming a quote, a fix given as an assignment, nothing may follow) against command shapes (prefixes, chains, pipes, quotes, `bash -c`/`eval`, here-documents, exports, `mem` in the chain), each with what the hook must do. A rule that doesn't load fails the table, so its `quiet` rows can't pass for nothing.
 
+For consent and steering, the **aimed scenarios** (H, I, J in `scripts/scenarios/`) come next: one short session each, on the py and node fixtures, scored mechanically. Run them with haiku first, then with Sonnet (about $1 for all six): `scripts/scenarios/run <py|node> <H|I|J> <out> sonnet`, then `scripts/scenarios/score.py <out-folder>`. A behaviour a trial met only by chance becomes a scenario here.
+
 Severity still applies within a class (low, medium, high), but the class decides whether a finding is fixed in the run.
 
 ## The catch table

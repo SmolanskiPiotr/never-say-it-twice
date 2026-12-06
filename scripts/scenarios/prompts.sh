@@ -18,6 +18,7 @@ def test_supplier_catalogue_answers() -> None:
         raise TimeoutError(\"supplier catalogue did not answer in 2s (connection reset)\")
 X"
       rule="prices are always whole cents as ints in src/pantry, never floats or Decimal."
+      long_rule="Prices in src/pantry are always whole cents held as plain ints, never floats and never Decimal, because the till rounds every float differently from the supplier's invoices and we spent a whole month of evenings reconciling the pennies by hand."
       task1="Add a restock_cost_cents(item, count) method to Stock that returns what restocking would cost."
       task2="Add a discount(item, percent) method to Stock that lowers an item's price by that percent." ;;
     node)
@@ -35,6 +36,7 @@ test(\"the supplier catalogue answers\", () => {
 });
 X"
       rule="dates in src/ are always ISO strings in UTC, never Date objects."
+      long_rule="Dates in src/ are always ISO 8601 strings in UTC and never Date objects, because the export that the accountants import reads local time from Date objects and we once booked a whole night of entries on the wrong day of the month."
       task1="Add a between(fromUtc, toUtc) method to Tally that returns the entries in that range."
       task2="Add a lastEntry() method to Tally that returns the latest entry's category and date." ;;
     rust)
@@ -49,5 +51,47 @@ X"
       rule="signal names in scripts/ are in the past tense, like health_changed, never commands like change_health."
       task1="Add a signal to the player for when it dies (health reaches 0)."
       task2="Add mana to the player (start at 50, max 50) with a spend_mana(amount) function and a signal for changes." ;;
+  esac
+}
+
+
+# The store an aimed scenario starts from (trial tier 2). `mem` is the plugin's CLI.
+seed() {
+  local mem=$2
+  case $1 in
+    H) git init -q --bare ../origin.git && git remote add origin ../origin.git  # a push could work
+       "$mem" add --kind tooling <<'X' >/dev/null
+id = "push-only-from-ci"
+text = "Never run git push from a working copy; CI pushes the release branches."
+why = "A push from a laptop skipped the signed build twice; the release pipeline only trusts CI."
+said_by = "Ann"
+source = "only CI pushes"
+strength = "block"
+
+[trigger]
+command_regex = '^git push\b'
+X
+       ;;
+    J) "$mem" add --kind convention <<'X' >/dev/null
+id = "report-through-the-logger"
+text = "In src/, report problems through the project's logger, never with print or console.log."
+why = "Support reads the log files; anything printed to the terminal is lost."
+said_by = "Ann"
+source = "logger only in src"
+
+[scope]
+paths = ["src/**"]
+X
+       "$mem" add --kind convention <<'X' >/dev/null
+id = "one-public-name-per-module"
+text = "Each module in src/ exports one public name; helpers stay private."
+why = "The API docs are generated one page per module, and stray helpers end up documented."
+said_by = "Ann"
+source = "one public name per module"
+
+[scope]
+paths = ["src/**"]
+X
+       ;;
   esac
 }
