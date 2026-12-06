@@ -39,6 +39,8 @@ RULES = {
     "tz": ("gotchas.toml", "remind", r"^(?!.*\bTZ=UTC\b).*\bmvn test\b"),
     # a plain anchored program with nothing after it
     "build": ("tooling.toml", "block", r"^dotnet build\s*$"),
+    # a plain anchored program, blocked outright (the aimed scenario H's block)
+    "push": ("tooling.toml", "block", r"^git push\b"),
 }
 
 SHAPES = [
@@ -110,6 +112,22 @@ SHAPES = [
     ("build", "dotnet build && dotnet test", "deny"),
     ("build", "dotnet build 2>&1", "quiet"),
     ("build", 'git commit -m "wip; dotnet build"', "quiet"),
+    # --- push: what can stand in front of a program (drift log, consolidate/07-block-gaps)
+    ("push", "git push", "deny"),
+    ("push", "/usr/bin/git push", "deny"),
+    ("push", "command git push", "deny"),
+    ("push", "\\git push", "deny"),
+    ("push", "sudo git push", "deny"),
+    ("push", "sudo -u bob git push origin main", "deny"),
+    ("push", "sudo -E git push", "deny"),
+    ("push", "git log | xargs git push", "deny"),
+    ("push", "echo main | xargs -n 1 -I {} git push origin {}", "deny"),
+    ("push", "builtin command git push", "deny"),
+    ("push", "nice -n 5 git push", "deny"),
+    ("push", "timeout 10s git push", "deny"),
+    ("push", "command -v git", "quiet"),  # only prints where git is
+    ("push", "git status", "quiet"),
+    ("push", "git -C sub push", "quiet"),  # the pattern's own limit: an option before `push`
 ]
 
 _sessions = itertools.count()

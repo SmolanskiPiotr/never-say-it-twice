@@ -10,7 +10,8 @@ rules are regexes over what Claude typed, so each part keeps its quotes and spac
   unless the command reading it is a shell (`bash <<'EOF'`): then its lines are commands too.
 - A `# comment` is left out.
 - `bare_command` drops what can stand in front of a command without changing which program
-  runs (`time`, `env`, `VAR=x`, `(`), so a `^`-anchored rule sees that program.
+  runs (`time`, `env`, `VAR=x`, `(`, `sudo`, `xargs`, `command`), so a `^`-anchored rule sees
+  that program; `by_name` also drops its path (`/usr/bin/git` is `git`).
 - `with_exports` puts each `export NAME=value` in front of the commands after it, as the shell
   does, so a rule asking for `TZ=UTC` sees it on `export TZ=UTC && mvn test`.
 - `pipelines` gives each pipeline of two or more commands as one text, so a rule about a pipe
@@ -197,26 +198,61 @@ def program(part: str) -> str:
 
 
 # What can stand in front of a command without changing which program runs: a subshell or group
-# opening, `VAR=value` assignments, and wrappers that run the rest (`time`, `env`, `nice -n 5`).
-# Their options (words starting with `-`, and a number after `-n` or `timeout`) go with them.
+# opening, `VAR=value` assignments, and wrappers that run the rest (`time`, `env`, `sudo -u bob`,
+# `xargs -n 1`, `command`). Each wrapper's options go with it: the ones that take a value (`-u
+# bob`) with their value, others (`-E`, `--preserve-env`) alone, and a number (`nice -n 5`,
+# `timeout 10s`). `command -v` and `-V` only print what a name is, so they are left as they are.
 _GROUPING = re.compile(r"^[({!\s]+|[)}\s]+$")
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=(?:'[^']*'|\"[^\"]*\"|\S*)\s+")
-_WRAPPER = re.compile(
-    r"^(?:time|env|nice|nohup|exec|timeout|stdbuf|ionice)"
-    r"(?:\s+(?:-\S+|[0-9][0-9.]*[smhd]?)(?=\s))*\s+"
-)
+_WRAPPERS = {  # wrapper: its short options that take a value
+    "time": "fo",
+    "env": "uCS",
+    "nice": "n",
+    "nohup": "",
+    "exec": "a",
+    "timeout": "sk",
+    "stdbuf": "ioe",
+    "ionice": "cnp",
+    "command": "",
+    "builtin": "",
+    "sudo": "ugCDhprtUT",
+    "doas": "uC",
+    "xargs": "IndPaLsE",
+}
+
+
+def _wrapper(name: str, valued: str) -> re.Pattern[str]:
+    value = rf"-[{valued}]\s+\S+|" if valued else ""
+    return re.compile(rf"^{name}(?:\s+(?:{value}--?\S+|[0-9][0-9.]*[smhd]?)(?=\s))*\s+")
+
+
+_WRAPPER = [_wrapper(name, valued) for name, valued in _WRAPPERS.items()]
+_LOOKUP = re.compile(r"^command\s+-[a-zA-Z]*[vV]")
+# A program named by its path (`/usr/bin/git`, `./node_modules/.bin/jest`), or with a `\` that
+# skips an alias (`\git`): the program is the name after the last `/`.
+_PROGRAM_PATH = re.compile(r"^\\?(?:[^\s/]*/)+(?=[^\s/])|^\\(?=\w)")
 
 
 def bare_command(part: str) -> str:
-    """One command of a chain without what can stand in front of it (`time`, `VAR=x`, `(`), so
-    a `^`-anchored rule sees the program that actually runs."""
+    """One command of a chain without what can stand in front of it (`time`, `VAR=x`, `(`,
+    `sudo`, `xargs`), so a `^`-anchored rule sees the program that actually runs. The program
+    keeps its path (`./deploy.sh`): `by_name` drops it."""
     previous = None
     while previous != part:
         previous = part
         part = _GROUPING.sub("", part)
         part = _ASSIGNMENT.sub("", part)
-        part = _WRAPPER.sub("", part)
+        if not _LOOKUP.match(part):
+            for wrapper in _WRAPPER:
+                part = wrapper.sub("", part)
     return part
+
+
+def by_name(part: str) -> str:
+    """A command with its program named without a path or a `\\` (`/usr/bin/git push` ->
+    `git push`), so a rule on `^git push` sees it; a rule on `^\\./deploy\\.sh` matches the
+    command as it is."""
+    return _PROGRAM_PATH.sub("", part)
 
 
 _EXPORT = re.compile(r"^(?:export|declare\s+-x)\s+(.*)$", re.DOTALL)

@@ -155,7 +155,8 @@ def command_texts(command: str, bare: bool = True) -> list[str]:
     piped = shell.pipelines(chain.parts)
     texts = [chain.text, *shell.with_exports(chain.parts), *piped]
     if bare:
-        texts += [bare_command(p.text) for p in chain.parts] + [bare_command(t) for t in piped]
+        bare_texts = [bare_command(p.text) for p in chain.parts] + [bare_command(t) for t in piped]
+        texts += bare_texts + [shell.by_name(t) for t in bare_texts]
     for part in chain.parts:
         for script in shell.inline_scripts(bare_command(part.text)):
             texts += command_texts(script, bare)

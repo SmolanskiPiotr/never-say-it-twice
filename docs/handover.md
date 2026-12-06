@@ -6,6 +6,10 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
 
 How trials run, and which findings count as bugs (the sieve): [trial-protocol.md](trial-protocol.md).
 
+## Status (2026-12-06, block gaps and the faster trial protocol): branch `consolidate/07-block-gaps`, not merged
+
+- **Plugin 0.15.15 on the branch** (main is 0.15.14). On `main` already: the trial protocol with its sieve ([trial-protocol.md](trial-protocol.md)), tier 1 (the shape table, `tests/test_shapes.py`) and tier 2 (aimed scenarios H, I, J in `scripts/scenarios/`). On the branch: blocks now see through `sudo`, `xargs`, `command`, `builtin`, `doas`, a path to the program and a `\` (they let `/usr/bin/git push` and the rest through). The shape table caught a regression in the first version. Next from the faster protocol: tier 3, a recall benchmark on the existing trial projects. Merge after the rules check.
+
 ## Status (2026-12-06, consolidation step 6): branch `consolidate/06-quoted-fixes`, not merged
 
 - **Plugin 0.15.14 on the branch** (main is 0.15.13, run 11 merged). Fixes run 11's Bug 2, a regression from step 5: blanking quoted arguments also blanked a fix written in quotes (`java -ea "-Dverdant.clock=fixed" …` counted as breaking the clock gotcha). A command pattern now matches a view only if it matches both the text as written and the text with quoted arguments blanked: quoted text can take a match away, never add one. No schema, skill or message change. Merge after the rules check.
