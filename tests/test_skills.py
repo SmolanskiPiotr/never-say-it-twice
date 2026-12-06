@@ -162,3 +162,14 @@ def test_the_mem_skill_stays_within_its_word_budget() -> None:
     used, so a new paragraph has to make room for itself."""
     words = len((SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8").split())
     assert words <= 3000, words
+
+
+def test_the_mem_skill_says_a_yes_in_advance_covers_only_the_exact_words() -> None:
+    """Given a yes in advance for a text over the limit, Claude split it into text and why and
+    recorded it without asking (docs/trials/java-loop-11.md, Bug 1)."""
+    text = (SKILLS / "mem" / "SKILL.md").read_text(encoding="utf-8")
+    step = " ".join(
+        text[text.index("4. **Propose it in the chat**") : text.index("5. **Record it**")].split()
+    )
+    assert "A yes given in advance covers only their exact words" in step
+    assert "propose the changed entry first" in step

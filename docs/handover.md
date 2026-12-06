@@ -4,6 +4,18 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-06, trial loop run 11): branch `trials/19-java-loop-11`, not merged
+
+- **Plugin 0.15.13 on the branch** (main is 0.15.12). The Java loop trial, run 11 ([trials/java-loop-11.md](trials/java-loop-11.md)): 16 Sonnet sessions, $1.37.
+  - **0.15.12 held:** `eval` round the deploy block was refused live (0.15.11 let it through), and quoted mentions were quiet.
+  - **0.15.11 held:** after the length refusal, Claude waited for a new yes.
+  - **Learning:** the visible quirk was learned as a widened gotcha and followed on a fresh clone.
+  - **The unquoted-argument limit showed 0 times.**
+  - **Bug 1 (low, fixed):** a yes given in advance was taken as a yes to a rewritten entry; the skill's step 4 now says otherwise.
+  - **Bug 2 (medium, a regression from 0.15.12, not fixed):** a fix written in quotes (`"-Dverdant.clock=fixed"`) is blanked, so a skip-if-fixed gotcha shows and counts a break. It is named in the drift log as a consolidation step (blank only quoted strings with whitespace, or the structured trigger).
+
+  The supervising session merges after its rules check.
+
 ## Status (2026-12-06, consolidation step 5): branch `consolidate/05-quoted-args`, not merged
 
 - **Plugin 0.15.12 on the branch** (main is 0.15.11). Fixes run 10's Bug 2, the option the person chose: the matcher blanks quoted arguments before matching a command pattern (`git commit -am "pytest config"` no longer counts as running `pytest`), and reads the script given to `bash -c`/`sh -c`/`eval` as commands, so a block can't hide in one (on `main`, `bash -c 'PYTHONPATH=src pytest | tail -3'` got past run 10's pipe block). Kept as written: an assignment's quoted value, a double-quoted `$( )`, and every quote for a pattern that names one. No schema, skill or message change. Known limit: unquoted arguments (`grep pytest Makefile`) still match. Merge after the rules check.

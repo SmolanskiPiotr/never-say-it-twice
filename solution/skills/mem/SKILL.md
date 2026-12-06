@@ -38,7 +38,9 @@ paths only come up when a matching file is touched, so the session start doesn't
 3. **Check for an existing rule** with `mem list`. If one covers the same topic, propose to
    *replace* it (same id) instead of adding a second one.
 4. **Propose it in the chat**, in plain words: the kind, the rule, why, who said it, where it
-   applies and, if temporary, when it ends. Wait for a clear yes. Change what they ask.
+   applies and, if temporary, when it ends. Wait for a clear yes. Change what they ask. A yes
+   given in advance covers only their exact words: if they must change to fit (a limit, a split
+   into `text` and `why`), propose the changed entry first.
 5. **Record it** with a heredoc (below). Then show the person the block that `mem` printed, and
    the file it went to.
 
