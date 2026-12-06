@@ -660,3 +660,21 @@ Template:
   - H's first version had no remote, so a push wasn't even possible.
 - **Found on the way, not fixed (outside this step):** a block on `^git push\b` doesn't refuse `/usr/bin/git push`, `command git push`, `\git push`, `sudo git push` or `xargs git push`. `bare_command` strips `time`/`env`/`nice`/`exec` but not these. Under the sieve that is wrong enforcement, so it is a follow-up for the person to schedule, not something to slip in here. The shape table should get these rows when it is fixed.
 - No change to `solution/`, so no version raise and no context change.
+
+## consolidate/07-block-gaps (what can stand in front of a program) — 2026-12-06
+- Not in the plan: the gap found while building tier 2, fixed on the person's word ("Merge, then fix gaps"). A block on `^git push\b` let `/usr/bin/git push`, `command git push`, `\git push`, `sudo git push` and `xargs git push` through.
+- **What changed (0.15.15):**
+  - `shell.bare_command` knows more wrappers (`command`, `builtin`, `sudo`, `doas`, `xargs`). It also knows each wrapper's options that take a value, so `sudo -u bob git push` is `git push` and `sudo -E git push` doesn't lose `git`.
+  - `command -v` and `-V` only print what a name is, so they are left as they are.
+  - New `shell.by_name` drops a program's path or `\` (`/usr/bin/git`, `./node_modules/.bin/jest`). The matcher matches the bare texts both with and without it.
+- **Caught by the shape table, before any trial:** my first version dropped the path inside `bare_command` itself. That broke a rule anchored on `^\./deploy\.sh` behind a prefix (`time ./deploy.sh`), and three existing rows failed at once. The path-free form is now an extra text, not a replacement. This is the table doing its job: the same regression would earlier have needed a trial run.
+- **Orbit check:** this is the seventh change to what command patterns see. It is not a fix of a recent fix: it fills in the list that `trials/02` started (`time`/`env`/`VAR=x`/`(`) with the wrappers that list left out, and the shape table now pins every form. Known limits, kept in the table as rows with their true result:
+  - an option before the subcommand (`git -C sub push` vs `^git push`) is the pattern's limit;
+  - `find -exec` is not read;
+  - `\b` in a pattern matches before `.` (`./deploy.sh.bak`).
+- **Checks:**
+  - tests: 1,026 pass (`scripts/dev-check`), also on Python 3.8;
+  - the shape table: 77 rows plus 7 load checks;
+  - haiku fixtures ($0.04): node-A, py-C, py-H and node-H pass; py-A is the known turn-order miss.
+- No change to the skill or the messages; context size unchanged.
+- Version 0.15.15, on the branch; not merged.

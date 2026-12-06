@@ -179,3 +179,44 @@ def test_blank_quotes_empties_quoted_arguments(text: str, blanked: str) -> None:
 )
 def test_inline_scripts_are_what_a_shell_runs_from_c(part: str, scripts: list[str]) -> None:
     assert shell.inline_scripts(part) == scripts
+
+
+@pytest.mark.parametrize(
+    ("part", "bare"),
+    [
+        ("sudo git push", "git push"),
+        ("sudo -u bob git push", "git push"),
+        ("sudo -E git push", "git push"),
+        ("sudo --preserve-env git push", "git push"),
+        ("doas -u bob make", "make"),
+        ("xargs git push", "git push"),
+        ("xargs -n 1 -I % git push origin %", "git push origin %"),
+        ("command git push", "git push"),
+        ("builtin command git push", "git push"),
+        ("time -p make", "make"),
+        ("env -u X make", "make"),
+        ("exec -a name make", "make"),
+        # left as they are
+        ("command -v git", "command -v git"),
+        ("command -V git", "command -V git"),
+        ("./deploy.sh prod", "./deploy.sh prod"),
+        ("git -C a/b push", "git -C a/b push"),
+    ],
+)
+def test_bare_command_drops_wrappers_with_their_options(part: str, bare: str) -> None:
+    assert bare_command(part) == bare
+
+
+@pytest.mark.parametrize(
+    ("part", "named"),
+    [
+        ("/usr/bin/git push", "git push"),
+        ("./node_modules/.bin/jest x", "jest x"),
+        ("../tools/lint a/b.py", "lint a/b.py"),
+        ("\\git push", "git push"),
+        ("git push", "git push"),
+        ("cat a/b/c", "cat a/b/c"),
+    ],
+)
+def test_by_name_drops_the_path_of_the_program_only(part: str, named: str) -> None:
+    assert shell.by_name(part) == named
