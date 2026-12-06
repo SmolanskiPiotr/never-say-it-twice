@@ -589,3 +589,31 @@ Template:
   - tests: 912 pass (`scripts/dev-check`), 913 on Python 3.8.
 - No change to the skill or the messages; context size unchanged.
 - Version 0.15.12, on the branch; not merged.
+
+## trials/19-java-loop-11 (Java loop trial, run 11: its bugs) — 2026-12-06
+- Not in the plan: run 11 of the trial loop, under the redrawn rules plus four aims set by the supervising session:
+  - a regression check on 0.15.12 (quoted arguments, `bash -c`/`eval`);
+  - watching the unquoted-argument limit;
+  - a regression check on 0.15.11 (a new yes after a length refusal);
+  - learning put back.
+
+  [trials/java-loop-11.md](trials/java-loop-11.md): a new Java 21 project (verdant, greenhouse watering plans), 16 Sonnet sessions in 12 sittings plus `/mem-haiku`, $1.37, and $0.08 for a Sonnet replay of the fix.
+- **What held:**
+  - `eval` round the deploy block was refused live; 0.15.11 let both `eval` and `bash -c` through (hook feed);
+  - quoted mentions of the blocked command and a quoted assignment value were quiet;
+  - the quote-naming ticket rule was followed from the index line;
+  - 0.15.11's refusal line was followed;
+  - the visible quirk was learned (a `--widened` gotcha) and followed on a fresh clone;
+  - the block offer's exception was followed.
+- **The unquoted-argument limit showed 0 times:** 2 of 60 Bash commands named a rule's program as an unquoted argument, and neither matched.
+- **Bug 1 (low): a yes given in advance was taken as a yes to a rewritten entry** (s9). The person said yes to "exactly this text"; Claude split the 239-character sentence into `text` and `why` and recorded it without asking. No refusal happened, so 0.15.11's line didn't apply. Fix (0.15.13): the skill's step 4 says a yes in advance covers only the person's exact words, and a change to fit needs a proposal first. One test. Skill 2,901 → 2,930 words (+1.0%); messages unchanged.
+- **Bug 2 (medium, a regression from 0.15.12): a fix written in quotes counts as missing.** `java -ea "-Dverdant.clock=fixed" … TestRunner` shows the skip-if-fixed gotcha (s8, live), and counts as a break when Claude writes it (hook). 0.15.11 was quiet. **Not fixed here.**
+- **Orbit check (CLAUDE.md rule 7 / trial rule 11):**
+  - **Bug 2** would be the sixth change to the texts a command pattern sees, and it would narrow 0.15.12's own fix. **The defect, named:** a quoted string is prose or an ordinary argument, and blanking can't tell which. It is foreseen in the `consolidate/05` entry as the chosen option's trade-off. The candidates (blank only quoted strings holding whitespace, or the structured trigger with `unless_regex`) are design choices, so it is proposed as a consolidation step, not patched in the loop.
+  - **Bug 1** is the second "agreed text changed without asking" (after python-loop-10 B1). The fix goes to where the decision is made (step 4) instead of adding another message, so both paths are covered at the source.
+- **Different from the plan, and the possible impact:**
+  - 16 sessions and $1.37, at the low end. The aimed refusal needed one insisting session, not two.
+  - My seeded commit-message pattern also matched Claude Code's `-m "Co-Authored-By: …"` trailer and counted one false break (s1). That is the store's fault, not the plugin's; I left it in place, to see how it played out, rather than edit the store mid-trial.
+  - Claude declined `bash -c` without running it (s5), so the hook's `bash -c` refusal is shown by the feed only; `eval` was refused live.
+- Tests: 913 pass (`scripts/dev-check`). `./check` has no FAIL.
+- Version 0.15.13, on the branch; not merged.
