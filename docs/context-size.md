@@ -18,3 +18,4 @@ messages growing by more than 5% since the last row needs the same, or a trim fi
 | consolidate/03-secret-gate | 0.15.8 | 126 | 1500 | 10 | 3504 | 96 | 75 | 113 | 3428 |
 | process/consolidation-check | 0.15.8 | 126 | 1500 | 10 | 3504 | 96 | 75 | 113 | 3428 |
 | consolidate/04-context-trim | 0.15.9 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3364 |
+| trials/17-node-loop-9 | 0.15.10 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3364 |

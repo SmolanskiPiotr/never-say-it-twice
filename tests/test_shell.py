@@ -134,3 +134,10 @@ def test_joined() -> None:
 )
 def test_bare_command_drops_what_stands_in_front(part: str, bare: str) -> None:
     assert bare_command(part) == bare
+
+
+def test_pipelines_are_whole_pipes_with_their_exports() -> None:
+    chain = shell.split("export A=1 && cd x && time npm test 2>&1 | tail -3; ls | wc -l && pwd")
+    assert shell.pipelines(chain.parts) == ["A=1 time npm test 2>&1 | tail -3", "A=1 ls | wc -l"]
+    assert shell.pipelines(shell.split("npm test && ls").parts) == []
+    assert shell.pipelines(shell.split('echo "a | b"').parts) == []

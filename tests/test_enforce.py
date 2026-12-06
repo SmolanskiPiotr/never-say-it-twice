@@ -128,6 +128,24 @@ def test_a_mem_command_in_the_chain_does_not_lift_a_block(repo: Path, command: s
     assert denied(bash(repo, command, "s"))
 
 
+PIPED = ENTRY.format(
+    id="no-piped-test-runs",
+    text="Never pipe npm test; the pipe hides the exit code.",
+    extra="strength = \"block\"\ntrigger = { command_regex = '^npm test\\b.*\\|' }",
+)
+
+
+@pytest.mark.parametrize(
+    "command",
+    ["npm test | tail -3", "LC_ALL=C npm test | tail -3", "cd x && time npm test | tail -3"],
+)
+def test_a_block_on_a_pipe_refuses_it_behind_a_prefix(repo: Path, command: str) -> None:
+    # docs/trials/node-loop-9.md, Bug 1: only the first form was refused
+    rules(repo, "tooling.toml", PIPED)
+    assert denied(bash(repo, command, "s"))
+    assert not denied(bash(repo, "npm test", "s"))
+
+
 def test_a_mem_write_naming_the_blocked_command_is_not_refused(repo: Path) -> None:
     rules(repo, "tooling.toml", BUILD + 'strength = "block"\n')
     command = 'mem replace <<\'EOF\'\nid = "build-with-script"\ntext = "dotnet build fails"\nEOF'
