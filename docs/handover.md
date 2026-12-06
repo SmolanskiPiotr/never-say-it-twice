@@ -4,9 +4,9 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
-## Status (2026-12-06, context trim): branch `consolidate/04-context-trim`, not merged
+## Status (2026-12-06, context trim): `consolidate/04-context-trim` merged into `main`
 
-- **Plugin 0.15.9 on the branch** (main is 0.15.8). The `mem` skill is down from 3,504 to 2,890 words (capped at 3,000 by a test): sections whose instructions the plugin's own messages already give at the moment (refusals, doctor fixes, block offers, suspicions, notices) now point at them. Stop's failure sweep is shorter. Three before/after Sonnet probes recorded the same entries; see [drift-log.md](drift-log.md). Merge after the rules check.
+- **Plugin 0.15.9 on the branch** (main is 0.15.8). The `mem` skill is down from 3,504 to 2,901 words (capped at 3,000 by a test): sections whose instructions the plugin's own messages already give at the moment (refusals, doctor fixes, block offers, suspicions, notices) now point at them. Stop's failure sweep is shorter. Three before/after Sonnet probes recorded the same entries; the haiku fixture pass caught two scoping sentences reworded too weakly, now restored word for word (see [drift-log.md](drift-log.md)). Nothing pushed.
 
 ## Status (2026-12-06, consolidation step 3): branch `consolidate/03-secret-gate`, not merged
 
