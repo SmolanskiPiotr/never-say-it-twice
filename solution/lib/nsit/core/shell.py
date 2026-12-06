@@ -13,6 +13,8 @@ rules are regexes over what Claude typed, so each part keeps its quotes and spac
   runs (`time`, `env`, `VAR=x`, `(`), so a `^`-anchored rule sees that program.
 - `with_exports` puts each `export NAME=value` in front of the commands after it, as the shell
   does, so a rule asking for `TZ=UTC` sees it on `export TZ=UTC && mvn test`.
+- `pipelines` gives each pipeline of two or more commands as one text, so a rule about a pipe
+  ("never pipe npm test") sees `time npm test | tail` behind `cd x &&`.
 """
 
 from __future__ import annotations
@@ -228,4 +230,21 @@ def with_exports(chain_parts: Sequence[Part]) -> list[str]:
         found = _EXPORT.match(part.text)
         if found:
             exported += _EXPORTED.findall(found.group(1))
+    return out
+
+
+def pipelines(chain_parts: Sequence[Part]) -> list[str]:
+    """Each pipeline of two or more commands (`npm test | tail -3`) as one text, as written and
+    with what earlier commands of the chain exported in front of it, like `with_exports`. A
+    single command is not a pipeline: `with_exports` has it already."""
+    written = with_exports(chain_parts)
+    out = []
+    start = 0
+    for i, part in enumerate(chain_parts):
+        if part.after in _PIPES:
+            continue
+        if i > start:
+            piped = zip(chain_parts[start:i], chain_parts[start + 1 : i + 1])
+            out.append(written[start] + "".join(f" {p.after} {q.text}" for p, q in piped))
+        start = i + 1
     return out

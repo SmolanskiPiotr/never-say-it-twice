@@ -6,9 +6,9 @@ Globs use repo-relative POSIX paths:
 - `**` matches any number of folders (`migrations/**`, `src/**/*.cs`);
 - a pattern without a `/` matches the file name in any folder (`*.sql`), like .gitignore.
 Content regexes are searched in the file's text, line anchors (`^`, `$`) working per line.
-Command regexes are searched in the whole command and in each command of its chain (core/shell.py:
-quotes and here-document bodies don't split), so `^dotnet build` also matches
-`cd src && dotnet build`.
+Command regexes are searched in the whole command, in each command of its chain and in each of
+its pipelines (core/shell.py: quotes and here-document bodies don't split), so `^dotnet build`
+also matches `cd src && dotnet build`, and a rule about a pipe sees `cd x && npm test | tail`.
 """
 
 from __future__ import annotations
@@ -126,12 +126,20 @@ def command_texts(pattern: str, command: str) -> list[str]:
     assignment (`TZ=UTC`) is about that prefix, so it sees the commands only as written: the
     bare text has lost the prefix, and `^(?!.*TZ=UTC)…` would match the very command it asks
     for (docs/trials/python-medium.md, Bug 2)."""
-    chain = shell.split(command)
-    written = shell.with_exports(chain.parts)
     if _ASSIGNMENT_IN_PATTERN.search(pattern.replace("(?P=", "")):
-        return list(dict.fromkeys([chain.text, *written]))
-    bare = [bare_command(p.text) for p in chain.parts]
-    return list(dict.fromkeys([chain.text, *written, *bare]))
+        return _texts(command, bare=False)
+    return _texts(command, bare=True)
+
+
+def _texts(command: str, bare: bool) -> list[str]:
+    """The command, each command of its chain and each pipeline, as written (with what the chain
+    exported) and, if `bare`, also without what stands in front of each (`bare_command`)."""
+    chain = shell.split(command)
+    piped = shell.pipelines(chain.parts)
+    texts = [chain.text, *shell.with_exports(chain.parts), *piped]
+    if bare:
+        texts += [bare_command(p.text) for p in chain.parts] + [bare_command(t) for t in piped]
+    return list(dict.fromkeys(texts))
 
 
 def capture_words(text: str, keywords: Iterable[str]) -> list[str]:
@@ -156,11 +164,7 @@ def written_commands(prompt: str, keep: Callable[[str], bool]) -> list[str]:
     secret: a short one could be guessed back from its hash) is left out."""
     found = [line for block in _FENCE.findall(prompt) for line in block.splitlines()]
     found += _SPAN.findall(_FENCE.sub("", prompt))
-    texts = []
-    for command in (c for c in found if keep(c)):
-        chain = shell.split(command)
-        texts += [chain.text, *shell.with_exports(chain.parts)]
-        texts += [bare_command(p.text) for p in chain.parts]
+    texts = [t for command in found if keep(command) for t in _texts(command, bare=True)]
     return list(dict.fromkeys(command_print(t) for t in texts if t.strip()))
 
 

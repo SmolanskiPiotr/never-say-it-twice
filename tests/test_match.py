@@ -150,3 +150,32 @@ def test_a_chain_splits_only_where_the_shell_does(command: str, expected: bool) 
 def test_a_written_command_with_an_export_is_requested() -> None:
     written = written_commands("run `export TZ=UTC && python3 -m unittest`", ALL)
     assert requested(TZ_RULE.replace("(?!", "(?="), "export TZ=UTC && python3 -m unittest", written)
+
+
+# A rule about a pipe (docs/trials/node-loop-9.md, Bug 1): "never pipe the test run".
+PIPE_RULE = r"^(npm (test|t)|node --test)\b.*\|"
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("npm test 2>&1 | tail -3", True),
+        # each pipeline of a chain is matched too, as written and behind its prefixes
+        ("LC_ALL=C node --test test/a.test.js | tail -3", True),
+        ("time npm test | tail -3", True),
+        ("cd ~/x && npm test | tail -3", True),
+        ("(npm test) | tail -3", True),
+        ("export LC_ALL=C && node --test | grep fail", True),
+        ("npm test > out.txt; grep fail out.txt", False),
+        ("npm test && tail -3 log.txt", False),
+        ('git commit -m "npm test | tail hides failures"', False),
+        ("ls | npm test", False),
+    ],
+)
+def test_a_pattern_about_a_pipe_sees_each_pipeline(command: str, expected: bool) -> None:
+    assert _matches(PIPE_RULE, command) is expected
+
+
+def test_a_written_piped_command_is_requested() -> None:
+    written = written_commands("run `cd ~/x && time npm test | tail -3`", ALL)
+    assert requested(PIPE_RULE, "cd ~/x && time npm test | tail -3", written)
