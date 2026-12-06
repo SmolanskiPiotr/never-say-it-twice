@@ -678,3 +678,15 @@ Template:
   - haiku fixtures ($0.04): node-A, py-C, py-H and node-H pass; py-A is the known turn-order miss.
 - No change to the skill or the messages; context size unchanged.
 - Version 0.15.15, on the branch; not merged.
+
+## test/recall-bench (trial tier 3: the recall benchmark) — 2026-12-06
+- Not in the plan: the third tier of the faster trial protocol. `scripts/recall/bench.py` runs the visible and silent quirks planted in six trial projects (py7, py10, java8, java11, node3, node6), each at its second commit, on fresh clones with their own state. It reuses the scenario scorer's transcript readers. Results are in [recall.md](recall.md): visible quirks noticed 6/6, recorded 5/6 (the sixth correctly held for a new yes after a length refusal), followed 6/6; silent quirks noticed 2/5 and recorded 0/5.
+- **The benchmark needed four corrections, all mine, found by reading the transcripts rather than trusting the numbers:**
+  - "Run them for me" gave no diagnosis, so the visible prompts now use the trials' "why? don't change any code";
+  - replaced entries didn't count;
+  - *followed* first counted only commands, though Claude answers from the rule, and a `cat test.sh` once counted as a try;
+  - py7's "noticed" matched the file name the task itself gives.
+
+  The first run's visible numbers (recorded 2/6) were the benchmark, not the plugin.
+- node6 has no silent cell: its silent quirk (the generated holiday table) needs a data edit and a dated CLI check that I didn't set up.
+- No change to `solution/`; context size unchanged.
