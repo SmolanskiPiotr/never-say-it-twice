@@ -23,7 +23,7 @@ from nsit.core import blocks, history
 from nsit.core.blocks import RuleFile
 from nsit.core.model import Entry, Kind
 from nsit.core.problems import Problem
-from nsit.core.secrets import Scanner, hard
+from nsit.core.secrets import hard, scanner
 from nsit.core.settings import Settings
 from nsit.core.tomlwrite import render_entry
 from nsit.core.validate import check_kind, parse_entry
@@ -95,16 +95,16 @@ class Store:
         Only the hard tier: soft words in stored rules were reviewed when written, or written by
         a person (docs/design-notes.md, "Secrets").
         """
-        scanner = Scanner(extra)
+        gate = scanner(extra)
         found: dict[tuple[Kind, str], str] = {}
         for kind in Kind:
             rule_file, _ = blocks.split(read_text(self.path(kind)), kind.file_name)
             for number, block in enumerate(rule_file.blocks if rule_file else (), start=1):
-                findings = hard(scanner.scan(block.raw))
+                findings = hard(gate.scan(block.raw))
                 if findings:
                     entry_id = str(block.raw.get("id", "?"))
                     # Name it by position if the id itself is what looks secret.
-                    secret_id = hard(scanner.scan_text(entry_id, "id"))
+                    secret_id = hard(gate.scan_text(entry_id, "id"))
                     shown = f"entry {number}" if secret_id else entry_id
                     found[(kind, entry_id)] = f"{kind.file_name}: {shown} ({findings[0].kind})"
         return found

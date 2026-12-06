@@ -16,7 +16,7 @@ from nsit.commands import (
 )
 from nsit.core import blocks, suspicions, texts
 from nsit.core.model import Entry, Kind, Strength
-from nsit.core.secrets import Scanner, hard
+from nsit.core.secrets import hard, scanner
 from nsit.io import git
 from nsit.io import suspicions as ledger_file
 from nsit.io.store import MEMORY_DIR
@@ -103,9 +103,9 @@ def history(args: argparse.Namespace, io: Streams, cwd: Path) -> int:
         if log is None:
             io.err.write(texts.history_unavailable(args.id))
             return EXIT_REFUSED
-        scanner = Scanner(ctx.settings.secrets.extra_patterns)
+        gate = scanner(ctx.settings.secrets.extra_patterns)
         shown = log.splitlines()
-        kept = [line for line in shown if not hard(scanner.scan_text(line, "history"))]
+        kept = [line for line in shown if not hard(gate.scan_text(line, "history"))]
         io.out.write(texts.history(args.id, path, ctx.settings.git.history_shown))
         io.out.write("".join(f"{line}\n" for line in kept))
         if len(kept) < len(shown):

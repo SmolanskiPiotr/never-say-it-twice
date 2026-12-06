@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Callable, Sequence, Tuple
 
 from nsit.core import failures, match, texts
 from nsit.core.model import Entry, Strength
-from nsit.core.secrets import Scanner
+from nsit.core.secrets import scanner
 from nsit.hooks import common, enforce
 from nsit.io import session, trust
 from nsit.io.files import read_head
@@ -77,7 +77,7 @@ def _run_all(
     ctx: HookContext, state_dir: Path, entries: list[Entry], path: str, outcome: Outcome
 ) -> None:
     recorder = failures.Recorder(
-        Scanner(ctx.settings.secrets.extra_patterns), ctx.settings.failures
+        scanner(ctx.settings.secrets.extra_patterns), ctx.settings.failures
     )
     for entry in entries:
         check = str(entry.check)

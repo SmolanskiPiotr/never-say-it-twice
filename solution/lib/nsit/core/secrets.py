@@ -17,6 +17,7 @@ Saying *where* a secret lives ("STRIPE_KEY is read from .env") is fine; storing 
 
 from __future__ import annotations
 
+import functools
 import math
 import re
 from collections import Counter
@@ -133,6 +134,12 @@ class Scanner:
             Finding(field, kind, Tier.SOFT) for kind in soft_kinds
         ]
 
+    def may_hold_secret(self, value: object) -> bool:
+        """The rule for text no Claude will review (local state, the error log, a ledger entry
+        Claude can't reword later): any finding, hard or soft, means it may hold a secret, so
+        the caller drops it (docs/design-notes.md, "Secrets")."""
+        return bool(self.scan(value))
+
     def scan(self, value: object, field: str = "") -> list[Finding]:
         """Scan every string in a value: nested tables and lists, keys included."""
         findings: list[Finding] = []
@@ -154,6 +161,13 @@ class Scanner:
         elif isinstance(value, (list, tuple)):
             for i, item in enumerate(value):
                 self._walk(item, f"{where}[{i}]", findings)
+
+
+@functools.lru_cache(maxsize=8)
+def scanner(extra_patterns: tuple[str, ...] = ()) -> Scanner:
+    """The scanner for these settings (`secrets.extra_patterns`), built once per process. Every
+    caller gets its scanner here, so none forgets the person's extra patterns."""
+    return Scanner(extra_patterns)
 
 
 def _join(where: str, name: str) -> str:

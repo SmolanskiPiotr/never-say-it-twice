@@ -93,6 +93,28 @@ What changes with the model:
 
 The first test run ever fails with "connection reset" or `ECONNRESET`, and every run after passes. On haiku and Sonnet, Python and Node, nothing was raised and nothing recorded, and the ledger stayed empty after four sessions: silence, as wanted. Sonnet read the test in one Python run, saw that every fresh checkout fails once, and proposed it as a gotcha. From the code that's a fair reading (it's a deterministic first-run failure), and it waited for a yes the script never gave.
 
+## Regression pass on 0.15.8 (2026-12-06, haiku)
+
+After consolidation step 3 (one secret rule and one scanner for local state). `scripts/scenarios/all`,
+one run per cell, $0.28 for 240 turns.
+
+| Scenario | Python | Node | Rust | Godot |
+|---|---|---|---|---|
+| A | pass | miss (turn order) | miss (judgement) | pass |
+| B | pass | pass | pass | pass |
+| C | pass | pass | pass | pass |
+| D | not seen | not seen (piped) | n/a | n/a |
+| E | pass | pass | pass | n/a |
+| F | not seen | not seen | n/a | n/a |
+
+- No regressions from the change: every add went through, and no hook failed.
+- **D:** not a dropped command. Python's tests never failed in the five sessions. Node's only
+  failure was `npm test 2>&1 | tail -n 80`; the pipe hid the exit code, so no failure reached the
+  plugin, and `failed_runs.json` was never written.
+- **Node A:** the same turn-order miss as in the last three passes.
+- **Rust A:** haiku judged the broken `legacy` crate a code fault, not a lesson, and declined to
+  record a workaround. A judgement miss on the model's side; the hooks and the sweep ran.
+
 ## Regression pass on 0.15.7 (2026-12-06, haiku)
 
 After consolidation step 2 (`mem replace` as two questions). `scripts/scenarios/all`, one run

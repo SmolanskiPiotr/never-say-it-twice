@@ -84,7 +84,7 @@ class Recorder:
         kept: list[str] = []
         withheld = 0
         for line in [ln for ln in lines if ln.strip()][-self.limits.output_lines :]:
-            if self.scanner.scan_text(line, "output"):
+            if self.scanner.may_hold_secret(line):
                 withheld += 1
             else:
                 kept.append(_cut(line, self.limits.line_max_chars))
@@ -94,7 +94,7 @@ class Recorder:
         self, command: str, error: str, prompt_id: str | None, now_utc: datetime
     ) -> dict[str, Any] | None:
         """A failure record, or None when the command itself may hold a secret."""
-        if self.scanner.scan_text(command, "command"):
+        if self.scanner.may_hold_secret(command):
             return None
         exit_code, lines = parse_error(error)
         return self._record(command, exit_code, lines, prompt_id, now_utc)
@@ -105,7 +105,7 @@ class Recorder:
         """A failure record for a command the shell called a success but that printed a
         non-zero exit code itself; None if it printed none (or may hold a secret)."""
         code = printed_exit_code(output, command)
-        if code is None or self.scanner.scan_text(command, "command"):
+        if code is None or self.scanner.may_hold_secret(command):
             return None
         record = self._record(command, code, output.splitlines(), prompt_id, now_utc)
         return {**record, "printed_code": True}
@@ -138,7 +138,7 @@ class Recorder:
     ) -> list[dict[str, Any]]:
         """The records with a successful `command` noted after each failure of the same turn.
         One that may hold a secret isn't shown, but it still ran: a later rerun proves nothing."""
-        if self.scanner.scan_text(command, "command"):
+        if self.scanner.may_hold_secret(command):
             return self.edited(records, prompt_id)
         shown = _cut(command, self.limits.command_max_chars)
         return [self._noted(r, prompt_id, shown) for r in records]

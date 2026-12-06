@@ -122,5 +122,8 @@ These fixes landed once and stayed fixed; they completed a feature rather than p
    three defects in section 2 fixed with tests; see [drift-log.md](drift-log.md).
 2. **Done** on `consolidate/02-replace-flags` (0.15.7): replace as two questions, one history
    function, the replace section rewritten and a word cap on the skill (sections 1 and 4).
-3. The secret gate in the io layer (section 3).
+3. **Done** on `consolidate/03-secret-gate` (0.15.8): nothing was leaking. The rule is one
+   method, `Scanner.may_hold_secret`, every scanner comes from one cached function, and an
+   end-to-end test reads back the whole state folder. The gate is not in the io writers; see
+   [drift-log.md](drift-log.md).
 4. Only then, more trial runs, aimed at matching and blocks rather than replace.

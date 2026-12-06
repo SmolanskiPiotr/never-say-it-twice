@@ -28,7 +28,7 @@ from typing import Mapping
 from nsit.commands import EXIT_OK, Context, Streams, load_settings, open_memory
 from nsit.core import blocks, expiry, texts
 from nsit.core.model import Entry
-from nsit.core.secrets import Scanner, hard
+from nsit.core.secrets import hard, scanner
 from nsit.core.validate import CHECKS_DIR
 from nsit.init_command import has_union_block
 from nsit.io import clock, expiry_facts, git
@@ -204,7 +204,7 @@ def _stale(ctx: Context, entries: list[Entry]) -> list[Finding]:
 
 def _secrets(ctx: Context, loaded: list[KindFile]) -> list[Finding]:
     """Every line of the rule files and check scripts, hard tier only. Never the value."""
-    scanner = Scanner(ctx.settings.secrets.extra_patterns)
+    gate = scanner(ctx.settings.secrets.extra_patterns)
     folder = ctx.root / CHECKS_DIR
     files = [kf.path for kf in loaded if kf.path.is_file()]
     files += sorted(folder.glob("*.py")) if folder.is_dir() else []
@@ -213,7 +213,7 @@ def _secrets(ctx: Context, loaded: list[KindFile]) -> list[Finding]:
         where = path.relative_to(ctx.root).as_posix()
         text = path.read_text(encoding="utf-8", errors="replace")
         for number, line in enumerate(text.splitlines(), start=1):
-            findings = hard(scanner.scan_text(line, f"{where}:{number}"))
+            findings = hard(gate.scan_text(line, f"{where}:{number}"))
             details += [f"{where}:{number} ({f.kind})" for f in findings[:1]]
     if not details:
         return []
