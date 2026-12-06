@@ -22,3 +22,4 @@ messages growing by more than 5% since the last row needs the same, or a trim fi
 | trials/18-python-loop-10 | 0.15.11 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3391 |
 | consolidate/05-quoted-args | 0.15.12 | 126 | 1500 | 10 | 2901 | 96 | 75 | 113 | 3391 |
 | trials/19-java-loop-11 | 0.15.13 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
+| consolidate/06-quoted-fixes | 0.15.14 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
