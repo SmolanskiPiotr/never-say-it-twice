@@ -50,7 +50,12 @@ def secret_reviewed(reason: str) -> str:
 
 
 def invalid(problems: Sequence[Problem]) -> str:
-    return f"{PREFIX}: refused, the entry has problems. {NOTHING_WRITTEN}\n" + _lines(problems)
+    return (
+        f"{PREFIX}: refused, the entry has problems. {NOTHING_WRITTEN}\n"
+        + _lines(problems)
+        + "If fixing them changes what the person agreed to (a shorter text, say), show them the "
+        "new entry and wait for their yes before running mem again.\n"
+    )
 
 
 def warnings(problems: Sequence[Problem]) -> str:

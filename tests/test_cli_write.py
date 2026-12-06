@@ -112,6 +112,15 @@ def test_refused_without_a_git_user_name(tmp_path: Path) -> None:
     assert nothing_written(tmp_path)
 
 
+def test_a_too_long_text_is_refused_and_the_person_asked_again(repo: Path) -> None:
+    # docs/trials/python-loop-10.md, Bug 1: after this refusal Claude shortened the agreed text
+    # and recorded it without a new yes. The refusal now says a changed entry needs one.
+    too_long = GOTCHA.replace(GOTCHA.splitlines()[1], 'text = "' + "x" * 201 + '"')
+    run = mem(repo, "add", "--kind", "gotcha", stdin=too_long)
+    refused(run, "is 201 characters; the limit is 200", "wait for their yes")
+    assert nothing_written(repo)
+
+
 def test_empty_stdin_is_a_usage_error(repo: Path) -> None:
     run = mem(repo, "add", "--kind", "gotcha", stdin="  \n")
     assert run.code == cli.EXIT_USAGE
