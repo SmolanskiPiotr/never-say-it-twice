@@ -617,3 +617,16 @@ Template:
   - Claude declined `bash -c` without running it (s5), so the hook's `bash -c` refusal is shown by the feed only; `eval` was refused live.
 - Tests: 913 pass (`scripts/dev-check`). `./check` has no FAIL.
 - Version 0.15.13, on the branch; not merged.
+
+## consolidate/06-quoted-fixes (run 11's Bug 2: a fix in quotes read as missing) — 2026-12-06
+- Not in the plan: a step for [trials/java-loop-11.md](trials/java-loop-11.md) Bug 2, a regression from consolidate/05. The person chose "merge, then fix" with the fix I proposed, not the trial's "blank only quoted strings with whitespace" or the structured trigger.
+- **The defect:** step 5 blanked quoted arguments for every pattern, but a skip-if-fixed pattern reads the arguments for its fix (`^(?!.*-Dverdant\.clock=fixed).*\bjava\b`). A quoted fix became invisible, so a command that had it counted as a break. Step 5's tests had only the other direction: quotes adding a match that shouldn't be there.
+- **What changed (0.15.14):** `match.command_views` gives each text as a pair, as written and blanked, and a pattern matches a view only if it matches both. So quoted text can take a match away but never add one. A commit message naming `java` matches only as written, so it isn't a match. A quoted fix stops the lookahead in the written text, so that isn't a match either. A pattern that names a quote still sees both texts as written. `command_texts` no longer takes the pattern. `requested` accepts a fingerprint of either text in a pair.
+- **Orbit check:** this narrows step 5, which the consolidation check is meant to catch: a fix that narrows a recent one. The real defect is named above (blanking removed information that patterns may need). The new rule ("both must match") is a property of the comparison, not another view or exception, and it holds for every pattern shape tested: plain, anchored, skip-if-fixed, pipes, assignments, quote-naming. If quoting breaks again, the next step is the structured trigger, not another tweak.
+- **Checks:**
+  - fed through the real hook on a clone of run 11's project and state, `main` vs branch: the quoted fix is quiet, a missing fix still shows the gotcha, and every block result is unchanged (`bash -c`/`eval` denied, `--dry-run` and quoted mentions quiet);
+  - tests: 920 pass (`scripts/dev-check`), and also on Python 3.8;
+  - haiku fixtures ($0.17 with reruns): py-C, node-B (on a rerun) and node-A (1 of 3 on the branch, 0 of 2 on `main`) pass; the py-A and node-A misses are the known turn-order kind, the same on `main`.
+- The code commit went in without its docs (a broken script in my commit command); this entry, the handover and the context-size row are a second commit, not an amend.
+- No change to the skill or the messages; context size unchanged.
+- Version 0.15.14, on the branch; not merged.

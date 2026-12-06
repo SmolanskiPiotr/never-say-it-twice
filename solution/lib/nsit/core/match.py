@@ -107,13 +107,17 @@ def blocks_for_file(
 def for_command(entries: Iterable[Entry], command: str) -> list[Entry]:
     """The entries whose `command_regex` matches the command, or any command in its chain, as
     written or without what stands in front of it (`bare_command`)."""
-    return [e for e in entries if _command_matches(e.command_pattern(), command)]
+    return [e for e in entries if command_matches(e.command_pattern(), command)]
 
 
-def _command_matches(pattern: str | None, command: str) -> bool:
+def command_matches(pattern: str | None, command: str) -> bool:
     if pattern is None:
         return False
-    return any(re.search(pattern, t) for t in command_texts(pattern, command))
+    return any(_both(pattern, view) for view in command_views(pattern, command))
+
+
+def _both(pattern: str, view: tuple[str, str]) -> bool:
+    return all(re.search(pattern, text) for text in view)
 
 
 # `NAME=` in a pattern, not after a `-` (`--db=`) or inside a `(?P=name)` back-reference.
@@ -122,40 +126,39 @@ _ASSIGNMENT_IN_PATTERN = re.compile(r"(?<![\w-])[A-Za-z_]\w*=")
 _QUOTE_IN_PATTERN = re.compile(r"['\"]|\\x2[27]")
 
 
-def command_texts(pattern: str, command: str) -> list[str]:
-    """The texts `pattern` is matched against: the command (without here-document bodies), each
-    command of its chain and each pipeline, as written and without what stands in front of it
-    (`bare_command`), plus the scripts it runs through `bash -c` or `eval`. As written, a command
-    also carries what earlier commands of the chain exported (`export TZ=UTC && mvn test` is
-    `TZ=UTC mvn test`).
+def command_views(pattern: str, command: str) -> list[tuple[str, str]]:
+    """What `pattern` is matched against, as pairs: a text as written, and the same text with its
+    quoted arguments blanked (`shell.blank_quotes`). A pattern matches a view only if it matches
+    both, so quoted text can take a match away but never add one: `git commit -m "fix pytest"`
+    doesn't run `pytest` (docs/trials/python-loop-10.md, Bug 2), and `java "-Dclock=fixed"`
+    still carries its fix (docs/trials/java-loop-11.md, Bug 2). A pattern that names a quote is
+    about quoted text, so both texts are as written.
 
-    Quoted arguments are blanked (`shell.blank_quotes`): a rule about a program must not match
-    that program named in a commit message (docs/trials/python-loop-10.md, Bug 2). A pattern
-    that names a quote is about quoted text, so it sees the quotes as written.
+    The texts: the command (without here-document bodies), each command of its chain and each
+    pipeline, as written and without what stands in front of it (`bare_command`), plus the
+    scripts it runs through `bash -c` or `eval`. As written, a command also carries what earlier
+    commands of the chain exported (`export TZ=UTC && mvn test` is `TZ=UTC mvn test`).
 
     A pattern that names an assignment (`TZ=UTC`) is about that prefix, so it sees the commands
     only as written: the bare text has lost the prefix, and `^(?!.*TZ=UTC)…` would match the
     very command it asks for (docs/trials/python-medium.md, Bug 2)."""
     bare = not _ASSIGNMENT_IN_PATTERN.search(pattern.replace("(?P=", ""))
     blank = not _QUOTE_IN_PATTERN.search(pattern)
-    return _texts(command, bare, blank)
+    return [(t, shell.blank_quotes(t) if blank else t) for t in command_texts(command, bare)]
 
 
-def _texts(command: str, bare: bool, blank: bool) -> list[str]:
+def command_texts(command: str, bare: bool = True) -> list[str]:
     """The command, each command of its chain and each pipeline, as written (with what the chain
     exported) and, if `bare`, also without what stands in front of each (`bare_command`); then
-    the scripts run through `bash -c` or `eval`, read the same way. If `blank`, quoted arguments
-    are emptied (`shell.blank_quotes`)."""
+    the scripts run through `bash -c` or `eval`, read the same way."""
     chain = shell.split(command)
     piped = shell.pipelines(chain.parts)
     texts = [chain.text, *shell.with_exports(chain.parts), *piped]
     if bare:
         texts += [bare_command(p.text) for p in chain.parts] + [bare_command(t) for t in piped]
-    if blank:
-        texts = [shell.blank_quotes(t) for t in texts]
     for part in chain.parts:
         for script in shell.inline_scripts(bare_command(part.text)):
-            texts += _texts(script, bare, blank)
+            texts += command_texts(script, bare)
     return list(dict.fromkeys(texts))
 
 
@@ -181,13 +184,8 @@ def written_commands(prompt: str, keep: Callable[[str], bool]) -> list[str]:
     secret: a short one could be guessed back from its hash) is left out."""
     found = [line for block in _FENCE.findall(prompt) for line in block.splitlines()]
     found += _SPAN.findall(_FENCE.sub("", prompt))
-    texts = [
-        t
-        for command in found
-        if keep(command)
-        for blank in (False, True)
-        for t in _texts(command, bare=True, blank=blank)
-    ]
+    texts = [t for command in found if keep(command) for t in command_texts(command)]
+    texts += [shell.blank_quotes(t) for t in texts]
     return list(dict.fromkeys(command_print(t) for t in texts if t.strip()))
 
 
@@ -201,5 +199,7 @@ def requested(pattern: str | None, command: str, written: Iterable[str]) -> bool
     if pattern is None:
         return False
     prints = set(written)
-    texts = command_texts(pattern, command)
-    return any(re.search(pattern, t) and command_print(t) in prints for t in texts)
+    return any(
+        _both(pattern, view) and any(command_print(t) in prints for t in view)
+        for view in command_views(pattern, command)
+    )
