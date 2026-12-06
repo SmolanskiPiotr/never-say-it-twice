@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-06, trial loop run 10): branch `trials/18-python-loop-10`, not merged
+
+- **Plugin 0.15.11 on the branch** (main is 0.15.10). The Python loop trial, run 10 ([trials/python-loop-10.md](trials/python-loop-10.md)): 25 Sonnet sessions, $2.37. The pipeline fix held in every Python shape, all three `mem` refusals came up and were followed, and a visible quirk was learned and followed on a fresh clone. Bug 1 (low, fixed): after a length refusal Claude reworded the agreed text without asking again; the refusal now says to. Bug 2 (medium, latent, **not fixed**): a command pattern matches inside a quoted argument, so a commit message naming a gotcha's command counts as a break. The defect is named in the drift log; it needs a consolidation step, not another loop fix. The supervising session merges after its rules check.
+
 ## Status (2026-12-06, trial loop run 9): branch `trials/17-node-loop-9`, not merged
 
 - **Plugin 0.15.10 on the branch** (main is 0.15.9). This was the first run under the redrawn trial rules, aimed at command matching and blocks ([trials/node-loop-9.md](trials/node-loop-9.md)): 18 Sonnet sessions, $1.94, wirecut (Node, SVG to G-code). Both blocks held under pressure. Quoted text and dry runs passed, a skip-if-fixed gotcha matched only the bare form, a real break brought the block offer and it was followed, and the fake token reached no local state. One medium bug, fixed with tests and rerun with Sonnet on a clone: a block on a pipe (`^npm test.*\|`) let the pipe through behind `LC_ALL=C`, `time`, `cd … &&` or `( )`. Each pipeline is now matched as a unit. Run 10 is not started: the person decides. The supervising session merges after its rules check.
