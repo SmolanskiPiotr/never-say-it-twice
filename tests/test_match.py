@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
 
 from nsit.core.match import (
-    command_texts,
+    command_matches,
+    command_views,
     content_matches,
     glob_matches,
     relative,
@@ -98,7 +98,7 @@ TZ_RULE = r"^(?!.*\bTZ=UTC\b).*-m unittest\b"
 
 
 def _matches(pattern: str, command: str) -> bool:
-    return any(re.search(pattern, t) for t in command_texts(pattern, command))
+    return command_matches(pattern, command)
 
 
 @pytest.mark.parametrize(
@@ -127,7 +127,7 @@ def test_other_patterns_still_see_through_prefixes() -> None:
     assert _matches(r"^javac\b(?!.*\s-d\s)", "LC_ALL=C javac A.java")
     assert _matches(r"^python3? -m rota\b(?!.*--db=)", "PYTHONPATH=src python3 -m rota show")
     # a back-reference names no assignment
-    assert "make" in command_texts(r"(?P<x>a)(?P=x)", "time make")
+    assert ("make", "make") in command_views(r"(?P<x>a)(?P=x)", "time make")
 
 
 @pytest.mark.parametrize(
@@ -216,3 +216,24 @@ def test_a_written_command_with_a_quoted_argument_is_requested() -> None:
     command = 'pytest -k "slow and not db"'
     written = written_commands(f"run `{command}`", ALL)
     assert requested(r"^pytest\b", command, written)
+
+
+# A fix written inside quotes (docs/trials/java-loop-11.md, Bug 2): blanked, it read as missing.
+CLOCK_RULE = r"^(?!.*-Dverdant\.clock=fixed).*\bjava\b.*TestRunner"
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("java -ea -cp out verdant.TestRunner", True),
+        ("java -ea -Dverdant.clock=fixed -cp out verdant.TestRunner", False),
+        ('java -ea "-Dverdant.clock=fixed" -cp out verdant.TestRunner', False),
+        ("java -ea '-Dverdant.clock=fixed' -cp out verdant.TestRunner", False),
+        ('JAVA_TOOL_OPTIONS="-Dverdant.clock=fixed" java -cp out verdant.TestRunner', False),
+        # quoted text still can't add a match
+        ('git commit -m "java -cp out verdant.TestRunner fails"', False),
+        ('echo "-Dverdant.clock=fixed" && java -cp out verdant.TestRunner', True),
+    ],
+)
+def test_quoted_text_can_take_a_match_away_but_never_add_one(command: str, expected: bool) -> None:
+    assert _matches(CLOCK_RULE, command) is expected
