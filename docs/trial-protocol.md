@@ -51,3 +51,5 @@ Each write-up ends with what was planted or stated, and what became of it:
 | bug to fix (should propose nothing) | | | | |
 
 Across runs, these rows are the plugin's recall, by kind. A row that stays low is a design question for the person, not a loop fix.
+
+**Tier 3, the recall benchmark,** fills in this table without a new project: `scripts/recall/bench.py <out> [model] [project-kind …]` runs the visible and silent quirks of six trial projects already built, each at its seeded commit, four cells at a time. On Sonnet it costs about $2 for the visible cells and $2 for the silent ones. `bench.py --table <out>` rescores a finished run. Results and how to read them are in [recall.md](recall.md).
