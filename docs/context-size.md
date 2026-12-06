@@ -1,0 +1,19 @@
+# Context size
+
+How much of Claude's context the plugin can take, measured with `scripts/context-size` at every
+merge to `main` (CLAUDE.md, "How to work here", item 7). Words, unless marked.
+
+- **Always loaded:** skill descriptions, the session-start limit (tokens), the principle budget (entries).
+- **On use:** each skill body. `mem` is the one that grew (947 words at first; see `consolidation-review.md`, section 4); `tests/test_skills.py` caps it at 3,550.
+- **Messages:** the hook and CLI messages Claude reads (string literals in `core/texts.py`, docstrings left out).
+
+Rule: what is always loaded doesn't grow without a reason in the merge message. A skill body or the
+messages growing by more than 5% since the last row needs the same, or a trim first.
+
+| Merge | Version | Descriptions | Session start | Principles | mem | gotchas | principles | mem-haiku | Messages |
+|---|---|---|---|---|---|---|---|---|---|
+| before consolidation (trials/16-java-loop-8) | 0.15.5 | 126 | 1500 | 10 | 3630 | 96 | 75 | 113 | 3397 |
+| consolidate/01-shell-chains | 0.15.6 | 126 | 1500 | 10 | 3630 | 96 | 75 | 113 | 3397 |
+| consolidate/02-replace-flags | 0.15.7 | 126 | 1500 | 10 | 3504 | 96 | 75 | 113 | 3428 |
+| consolidate/03-secret-gate | 0.15.8 | 126 | 1500 | 10 | 3504 | 96 | 75 | 113 | 3428 |
+| process/consolidation-check | 0.15.8 | 126 | 1500 | 10 | 3504 | 96 | 75 | 113 | 3428 |

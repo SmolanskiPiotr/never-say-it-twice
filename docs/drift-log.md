@@ -522,3 +522,13 @@ Template:
 - **Different from the review, and the possible impact:** the review proposed moving the gate into the io writers. I didn't: the writers don't know which unit to drop (a whole command, or one output line), and a file-level scan would trip on Claude Code's own ids (`toolu_…` reads as a random token). The end-to-end test gives the protection the review asked for, that the next state key can't forget the gate, without that. Impact: a writer that bypasses every hook path the test drives would still need its own case in the test.
 - Tests: 861 pass, also on Python 3.8 (`scripts/dev-check`). `./check` has no FAIL.
 - Version 0.15.8, on the branch; not merged.
+
+## process/consolidation-check (merge procedure: consolidation check) — 2026-12-06
+- Not in the plan: asked for by the person after the consolidation review, so that fixes circling one problem and a growing context share are caught at each merge, not after many runs.
+- **Done:**
+  - CLAUDE.md, "How to work here": new item 7, a quick consolidation check before every merge to `main`, with two parts: fixes orbiting a problem, and context size.
+  - `docs/rules-checklist.md`: a "Consolidation" section with the two yes/no checks.
+  - New `scripts/context-size` prints what the plugin can put into context: skill descriptions, the session-start limit, the principle budget, each skill body, and the words in the messages (`core/texts.py`).
+  - New `docs/context-size.md` holds one row per merge, filled back to 0.15.5 by running the script on the past merge commits.
+- **Different, and the possible impact:** the orbit check is a reading step with two git commands to help, not a tool. A tool can count commits per file, but only reading can tell a re-fix from ordinary work (`texts.py` tops the count because every message lives there). Impact: it depends on the reader, the same as the maintenance step.
+- No change to `solution/`, so no version bump.

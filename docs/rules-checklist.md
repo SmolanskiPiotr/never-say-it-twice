@@ -25,6 +25,10 @@ Yes/no checks drawn from [hackathon-brief.md](hackathon-brief.md). Go through th
 - [ ] The work serves one of the six jobs, or a planned extension. Nothing built just because it was interesting.
 - [ ] No background processes; failures are shown to the user (our own policy, see [design-notes.md](design-notes.md)).
 
+## Consolidation (before every merge to `main`; how: CLAUDE.md, item 7)
+- [ ] No recent fixes contradict each other or circle one problem; if they do, the real defect is named and has its own step.
+- [ ] `scripts/context-size` is recorded in `docs/context-size.md`; any growth in what is always loaded, or more than 5% in a skill body or the messages, has a reason in the merge message.
+
 ## Hand-in (before the deadline: 9 Dec 2026, 09:00 CET)
 - [ ] `./check` passes on `main` with no FAIL.
 - [ ] `README.md` is ours: what the plugin does, how to install it, what it writes and where, every network call.
