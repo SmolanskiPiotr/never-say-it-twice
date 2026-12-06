@@ -4,6 +4,10 @@ Where the work stands, for the next session (on the Fedora machine). Read this, 
 
 Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are kept in [hackathon-brief.md](hackathon-brief.md) and condensed into [rules-checklist.md](rules-checklist.md); deviations from the plan go in [drift-log.md](drift-log.md).
 
+## Status (2026-12-06, context trim): `consolidate/04-context-trim` merged into `main`
+
+- **Plugin 0.15.9 on the branch** (main is 0.15.8). The `mem` skill is down from 3,504 to 2,901 words (capped at 3,000 by a test): sections whose instructions the plugin's own messages already give at the moment (refusals, doctor fixes, block offers, suspicions, notices) now point at them. Stop's failure sweep is shorter. Three before/after Sonnet probes recorded the same entries; the haiku fixture pass caught two scoping sentences reworded too weakly, now restored word for word (see [drift-log.md](drift-log.md)). Nothing pushed.
+
 ## Status (2026-12-06, consolidation step 3): branch `consolidate/03-secret-gate`, not merged
 
 - **Plugin 0.15.8 on the branch** (main is 0.15.7). Nothing was leaking: every writer to local state already scanned its text. The rule "any finding drops it" is now one method (`Scanner.may_hold_secret`), and every caller gets its scanner from `secrets.scanner(extra_patterns)`, built once per process; the error log now honours the extra patterns. A new end-to-end test feeds secrets through every hook event and `mem suspect` and reads back the whole state folder. The review's steps 1–3 are done; next is step 4, trials aimed at matching and blocks. Merge after the rules check.
