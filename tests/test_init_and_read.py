@@ -14,7 +14,7 @@ from nsit.core import managed, settings, tomlread
 from nsit.core.managed import MARKDOWN
 from nsit.core.model import Kind
 from nsit.core.settings import Settings
-from nsit.init_command import settings_template
+from nsit.init_command import CLAUDE_MD_BODY, settings_template
 
 GOTCHA = """\
 id = "build-needs-solution"
@@ -102,6 +102,17 @@ def test_the_lock_file_is_ignored_by_git(repo: Path) -> None:
 
 PERSON_TEXT_BEFORE = "# Our project\n\nHand-written notes, keep them.\n\n"
 PERSON_TEXT_AFTER = "\n## More notes\nAlso hand-written.\n"
+
+
+def test_the_block_says_what_to_do_without_the_plugin() -> None:
+    """A teammate without the plugin, or a repo left after uninstalling, still loads the block:
+    it must not send Claude looking for `mem`."""
+    first, rest = CLAUDE_MD_BODY.split("\n\n", 1)[1].split("\n\n", 1)
+    first = " ".join(first.split())
+    assert "If `mem` is not on PATH" in first  # said before any instruction to use it
+    assert "ignore the rest of this section" in first
+    assert "don't look for it or install it" in first
+    assert "`mem`" in rest
 
 
 def test_init_touches_only_its_block_in_claude_md(repo: Path) -> None:
