@@ -726,3 +726,10 @@ Template:
 - **Success path:** a chain is noted as what worked unless it only runs `mem`. Printed exit codes are still never read from a chain with `mem` in it. The first version read them, and `test_mem_output_is_never_read` caught it (`mem add …` then `echo "add exit=$?"` prints `mem`'s code).
 - Haiku fixtures ($0.04): node-A, node-H, py-C, py-H pass; py-A the known turn-order miss.
 - Possible impact: a few more failures and fixes reach the failure sweep when Claude chains `mem` with real work. Context size unchanged.
+
+## handin/03-leftover-block (the CLAUDE.md block says what to do without the plugin) — 2026-12-07
+- The block `mem init` writes now opens with one sentence: if `mem` is not on PATH, the plugin isn't installed for you; ignore the section and don't look for it or install it. It covers a repo left after uninstalling and a teammate who doesn't have the plugin. The block went from 123 to 149 words (an earlier draft had 160). `scripts/context-size` doesn't count the block, so the columns are unchanged.
+- **Drift: merged against my recommendation, on the person's call.** A probe without the plugin (haiku, py fixture, old against new wording, 2 runs each of two prompts, about $0.04) never saw the old block send Claude looking for `mem`. Asked to record a rule, every run checked `which mem` once and wrote the rule into `CLAUDE.md` as plain text, with either wording. The defect named in docs/uninstall was reasoned, not observed.
+- Existing repos keep the old block until `/mem init` runs again; nothing updates it on its own.
+- Haiku fixtures with the plugin ($0.05): node-A, node-H, py-C, py-H pass; py-A the known turn-order miss.
+- Possible impact: 26 more always-loaded words in every session of every repo with the block, for a case not seen to go wrong. The README's Uninstall step now says the leftover block is harmless but still takes up room.

@@ -68,7 +68,7 @@ The trust list lives outside the repo on purpose: a cloned repo can't approve it
    claude plugin marketplace remove never-say-it-twice
    ```
 
-2. In each repo where you ran `/mem init`, delete the block between `<!-- never-say-it-twice:start -->` and `<!-- never-say-it-twice:end -->` in `CLAUDE.md`, or the whole file if `mem init` created it. Without the plugin, the block tells Claude to use a `mem` command that is no longer there. Then commit.
+2. In each repo where you ran `/mem init`, delete the block between `<!-- never-say-it-twice:start -->` and `<!-- never-say-it-twice:end -->` in `CLAUDE.md`, or the whole file if `mem init` created it. Without the plugin the block only tells Claude to ignore it, but it still takes up room in every session. Then commit.
 3. Keep `.memory/` if you want the rules as plain, readable notes (TOML with the why, who and where of each). Otherwise remove it with `git rm -r .memory` and commit; git keeps its history either way. Teammates who still use the plugin share this folder and the `CLAUDE.md` block, so agree on it first.
 4. Delete the local state: `rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/never-say-it-twice"`. It holds only this machine's trust list, usage stats, session files, error log and suspicions ledger, one folder per repo. Uninstalling doesn't remove it, because it lives outside Claude Code's plugin folders.
 
