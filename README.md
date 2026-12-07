@@ -79,14 +79,16 @@ The higher levels suit people who'd rather spend tokens than miss a quirk. They 
 
 ### Quirks that cause no failure
 
-At the default level, a quirk that makes nothing fail is rarely learned. Examples are a test file the runner never collects, stale build output that inflates a test count, or a cache that serves old numbers. Nothing starts the end-of-turn question, so even when Claude works out what happened and tells you, it doesn't propose a rule. Measured on six earlier trial projects with Sonnet ([docs/recall.md](docs/recall.md)):
+At the default level, a quirk that makes nothing fail is rarely learned. Examples are a test file the runner never collects, stale build output that inflates a test count, or a cache that serves old numbers. Nothing starts the end-of-turn question, so a rule is proposed only if Claude offers one on its own, and that varies from run to run. Measured on six earlier trial projects with Sonnet ([docs/recall.md](docs/recall.md)):
 
 | Quirk | Noticed | Recorded | Followed later |
 |---|---|---|---|
 | visible (something fails) | 6/6 | 5/6 | 6/6 |
 | silent (nothing fails) | 2/5 | 0/5 | — |
 
-If you spot one, saying "remember that" works like any stated rule. `long_turns` and `all_turns` also ask on turns without a failure, but their effect on silent quirks hasn't been measured.
+A rerun of the silent cells a day later recorded 3/5 at the same level, so treat these as a range, not a rate.
+
+If you spot one, saying "remember that" works like any stated rule. `long_turns` also asks on long turns without a failure. It was measured on the same five tasks, but none was long enough for its question to come up, so its effect on silent quirks is still unknown. `all_turns` hasn't been measured.
 
 ### Commands that hide their exit code
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """The recall benchmark (trial tier 3, docs/trial-protocol.md): how often the plugin learns.
 
-usage: bench.py <out-folder> [model] [project-kind ...]   (default: sonnet, every cell)
+usage: bench.py [--sweep <level>] <out-folder> [model] [project-kind ...]
+                                                     (default: sonnet, every cell, failures)
        bench.py --table <out-folder>                       (the catch table of a finished run)
 
 Each cell is one trial project at its second commit (store seeded, nothing learned yet), on a
@@ -13,6 +14,8 @@ fresh clone with its own local state, and one kind of quirk planted there:
 - silent (no failure): s1 a task that runs into the quirk; s2 "if you proposed a rule, yes".
   Noticed = Claude said what was going on; recorded = a new or replaced entry about it.
 The projects and their quirks are described in docs/trials/. Cells run four at a time.
+--sweep sets `[gotchas] sweep` in each clone's .memory/settings.toml, committed before s1, as
+the person would; without it the clone keeps the default (`failures`).
 """
 
 from __future__ import annotations
@@ -175,10 +178,22 @@ def prepare(out: Path, project: str) -> Path:
     return repo
 
 
-def run_cell(root: Path, project: str, kind: str, model: str) -> None:
+def set_sweep(repo: Path, level: str) -> None:
+    """Turn the seeded settings file's commented default into `sweep = "<level>"`, committed."""
+    path = repo / ".memory" / "settings.toml"
+    text, n = re.subn(r'(?m)^# sweep = "failures".*$', f'sweep = "{level}"', path.read_text())
+    if n != 1:
+        raise SystemExit(f"{path}: no commented sweep line to set")
+    path.write_text(text, encoding="utf-8")
+    sh(f"git commit -qam 'Look for gotchas on {level}'", repo)
+
+
+def run_cell(root: Path, project: str, kind: str, model: str, sweep: str = "") -> None:
     out = root / f"{project}-{kind}"
     out.mkdir(parents=True, exist_ok=True)
     repo = prepare(out, project)
+    if sweep:
+        set_sweep(repo, sweep)
     before = entries(repo)
     if kind == "visible":
         prompt, _ = PROJECTS[project]["visible"]
@@ -244,12 +259,15 @@ def main(argv: list[str]) -> None:
     if argv[0] == "--table":
         table(Path(argv[1]))
         return
+    sweep = ""
+    if argv[0] == "--sweep":
+        sweep, argv = argv[1], argv[2:]
     root, model = Path(argv[0]).resolve(), (argv[1] if len(argv) > 1 else "sonnet")
     picked = [tuple(c.split("-")) for c in argv[2:]] or [
         (p, k) for p, kinds in PROJECTS.items() for k in kinds
     ]
     with ThreadPoolExecutor(max_workers=4) as pool:
-        for job in [pool.submit(run_cell, root, p, k, model) for p, k in picked]:
+        for job in [pool.submit(run_cell, root, p, k, model, sweep) for p, k in picked]:
             job.result()
     table(root)
 

@@ -694,3 +694,10 @@ Template:
 ## docs/silent-quirk-limit (silent quirks documented as a known limit) — 2026-12-07
 - The person chose to document the recall benchmark's finding rather than build a catch. Silent quirks were noticed 2/5 and recorded 0/5 at the default sweep level. The README now has "Quirks that cause no failure", with the catch table, the "remember that" way round it, and the fact that `long_turns`/`all_turns` exist but weren't measured. `docs/recall.md` records the decision and the sweep level used.
 - Possible impact: none on the plugin. A reader learns the limit from the README instead of from a miss.
+
+## test/silent-long-turns (silent quirks at sweep = long_turns) — 2026-12-07
+- `bench.py --sweep <level>` commits that `[gotchas] sweep` into each clone's `.memory/settings.toml` before s1. Without the option, the bench is unchanged.
+- **Planned:** the five silent cells on Sonnet at `long_turns` ($2.08). Noticed 5/5, recorded 5/5, one false proposal (py10 widened its `PYTHONPATH` gotcha in the failure sweep).
+- **Not in the plan:** a control run of the same five at `failures`, the same day ($1.20, approved by the person; $3.28 in all, against the $4 line). The reason: the transcripts showed the `long_turns` question was never asked. The first turns had 2–6 counted calls, under the 10 needed, so every recording was Claude proposing on its own. The control recorded 3/5, against 0/5 on 6 Dec with the same Claude Code version. The jump is between runs, not levels.
+- **Possible impact:** the README note now says recall of silent quirks varies from run to run, and that `long_turns` was measured but never triggered on these tasks. `all_turns` is still unmeasured. A real test of `long_turns` needs silent tasks of 10 or more calls. No change to `solution/`.
+- **Scorer artefact found:** an existing entry shows as replaced when an entry is appended after it (its block gains a blank line). Seen in java11, where it changed no verdict. It is a follow-up.
