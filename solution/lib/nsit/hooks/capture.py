@@ -63,6 +63,12 @@ def runs_mem(command: str) -> bool:
     return any(is_mem(p) for p in shell.parts(command))
 
 
+def only_mem(command: str) -> bool:
+    """Whether every command of the chain runs `mem` (`cat x; mem list` also does other work)."""
+    parts = shell.parts(command)
+    return bool(parts) and all(is_mem(p) for p in parts)
+
+
 def mem_ran(ctx: HookContext) -> None:
     """Clear the flag when Claude writes to the memory itself: it has been dealt with."""
     if ctx.session is not None:

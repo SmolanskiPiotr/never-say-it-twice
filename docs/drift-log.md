@@ -713,3 +713,9 @@ Template:
 ## docs/handover-dec7 (handover status before the hand-in) — 2026-12-07
 - The handover's last status was consolidation step 7, before tier 3 and the three later docs/bench merges. A new top block gives `main` as it stands (0.15.15), the faster protocol, the recall results, the README additions and the open items, with the `mem`-chain count named as the next fix.
 - Possible impact: none on the plugin. No change to `solution/`.
+
+## gotchas/03-count-mem-chains (a chain with `mem` in it counts for the sweep levels) — 2026-12-07
+- The fix named in the handover, no drift from it. `turns.count_call` skipped a call when *any* part of the chain ran `mem`; it now skips only when *every* part does (`capture.only_mem`). `cat x; mem list`, `mem list && make` and `ls | mem show` count; `mem list && mem show x` still doesn't. Tests first: the three chains failed on 0.15.15 and pass on 0.15.16.
+- Only `long_turns` and `all_turns` are affected; at the default `failures` level nothing is counted, as before. Haiku fixtures ($0.05): node-H, py-C, py-H pass; node-A and py-A the known turn-order miss (s2 asked for a yes instead of writing).
+- **Noticed, not fixed:** `failures.py` uses the same "any part runs `mem`" test, so a failed `npm test; mem list` is not recorded for the failure sweep. Narrowing it there needs care (a failing `mem` part must not be recorded as a project failure), so it is a separate step if wanted.
+- Possible impact: turns where Claude chains `mem list` onto its first look now reach the `long_turns` threshold sooner, so the gotcha question comes a little more often at those levels.

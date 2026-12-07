@@ -1,7 +1,8 @@
 """Counting this turn's tool calls, for the gotcha sweep levels (settings `[gotchas] sweep`).
 
 Only the calls the PostToolUse hooks already see are counted: Bash, Edit, Write, MultiEdit (done
-or failed), apart from `mem` itself (recording an agreed rule is not work that can teach one).
+or failed), apart from a call that only runs `mem` (recording an agreed rule is not work that can
+teach one; a chain that also does other work, `cat x; mem list`, counts).
 A count, never a file-type rule, so the levels mean the same in any language. At the
 default level (`failures`) nothing is counted, so nothing is written.
 """
@@ -11,7 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from nsit.core.settings import SWEEP_ALL_TURNS, SWEEP_FAILURES, SWEEP_LONG_TURNS, Gotchas
-from nsit.hooks.capture import runs_mem
+from nsit.hooks.capture import only_mem
 from nsit.io import session
 
 if TYPE_CHECKING:
@@ -24,7 +25,7 @@ def count_call(ctx: HookContext) -> None:
         return
     tool_input = ctx.payload.get("tool_input")
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
-    if isinstance(command, str) and runs_mem(command):
+    if isinstance(command, str) and only_mem(command):
         return
     current.change(session.TOOL_CALLS, lambda old: (old if isinstance(old, int) else 0) + 1)
 
