@@ -33,6 +33,9 @@ GITIGNORE = ".gitignore"
 CLAUDE_MD_BODY = """\
 ## Project memory (never-say-it-twice)
 
+If `mem` is not on PATH, this plugin isn't installed for you: ignore the rest of this section, and
+don't look for it or install it.
+
 This project keeps agreed rules in `.memory/`: why each exists, who said it, and where it applies.
 The plugin brings each rule up when it matters, so there is no need to read those files.
 To add, change or remove a rule, propose it to the person first, then use `mem`. `/mem` shows the
