@@ -97,7 +97,15 @@ def test_the_loop_guard_still_clears_the_count(repo: Path) -> None:
 def test_recording_an_agreed_rule_is_not_counted(repo: Path) -> None:
     level(repo, "all_turns")
     bash(repo, "mem add --kind gotcha <<'EOF'")
+    bash(repo, "mem list && mem show x")
     assert stop(repo) == {}
+
+
+@pytest.mark.parametrize("command", ["cat a.txt; mem list", "mem list && make", "ls | mem show"])
+def test_a_chain_with_work_besides_mem_is_counted(repo: Path, command: str) -> None:
+    level(repo, "all_turns")
+    bash(repo, command)
+    assert asked(stop(repo))
 
 
 def test_a_failure_sweep_takes_the_place_of_the_question(repo: Path) -> None:
