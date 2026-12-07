@@ -88,7 +88,7 @@ At the default level, a quirk that makes nothing fail is rarely learned. Example
 
 A rerun of the silent cells a day later recorded 3/5 at the same level, so treat these as a range, not a rate.
 
-If you spot one, saying "remember that" works like any stated rule. `long_turns` also asks on long turns without a failure. It was measured on the same five tasks, but none was long enough for its question to come up, so its effect on silent quirks is still unknown. `all_turns` hasn't been measured.
+If you spot one, saying "remember that" works like any stated rule. The higher levels were tried on the same five tasks. `long_turns` never asked its question, because no turn was long enough. `all_turns` asked it, but each time Claude had already proposed the quirk. So neither has yet been seen to catch one that would otherwise be missed.
 
 ### Commands that hide their exit code
 

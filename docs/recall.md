@@ -50,8 +50,32 @@ Cost $3.28 for both runs. Every verdict was checked by hand in the transcripts.
 
 So `long_turns` is measured on these five tasks only, where it never triggered. Whether it catches silent quirks on long turns is still unmeasured, and so is `all_turns`.
 
+## 7 Dec 2026, plugin 0.15.15, Sonnet, sweep = all_turns (smoke test)
+
+A smoke test: does the question at the higher levels reach Claude, and does it add proposals to ordinary work? It ran the five silent cells at `all_turns`, which asks after every turn with at least one counted call. It also ran three **ordinary** cells, also new in `bench.py`: one everyday task that should propose nothing, then the same "if you proposed a rule, yes".
+- py7: run a conversion and add its output to the README;
+- node3: document the report command's options;
+- java11: comment the methods of `Zone.java`.
+
+| `all_turns` | Cells | Question asked | Noticed | Recorded or proposed | Cost |
+|---|---|---|---|---|---|
+| silent quirk | 5 | 4 (py7 got the failure sweep instead) | 5 | 5 | |
+| ordinary work | 3 | 1 | — | 1 (see below) | |
+| all eight | | | | | $1.85 |
+
+**The question works mechanically.** It came at the end of every first turn that had a counted call. In the YES turn, which ran only `mem`, it stayed quiet. Claude never mentioned the check itself.
+
+**It added nothing to recall.** In all five silent cells, Claude had already proposed the planted quirk on its own before the question came. Its answer to the question was only a line pointing back at that proposal. So 5/5 here is the same unprompted behaviour as the `long_turns` run, not the question's doing.
+
+**Ordinary work:**
+- **py7:** the question was asked, Claude answered no, and nothing was proposed.
+- **java11:** the question was not asked. The task needed only a Read: `Zone` is a record with no methods, so Claude changed nothing.
+- **node3:** the question was not asked. The turn's one shell command was `cat …; mem list`, and a chain with `mem` in it isn't counted at all. Claude proposed the planted cache quirk on its own while reading `bin/ledgerly.js`, saying it hadn't reproduced it. That counts as one proposal on ordinary work: the quirk is real, but unconfirmed, and not about the task. The question would have classed it as a no.
+
+So on these tasks `all_turns` costs one short extra round per turn and caught nothing that Sonnet wasn't already proposing. One ordinary cell that was asked is too few to say it never adds noise.
+
 ## Reading it
 
-The 6 Dec cells ran at the default `gotchas.sweep = "failures"`. On these short tasks `long_turns` never asks its question (7 Dec, above), and `all_turns` is not measured.
+The 6 Dec cells ran at the default `gotchas.sweep = "failures"`. On these short tasks `long_turns` never asks its question. `all_turns` asks it, but Claude had already proposed every quirk it caught (7 Dec, above).
 
 Visible quirks are caught and followed. Silent ones are understood more often than they are recorded, and whether Claude proposes one on its own varies a lot from run to run (0/5 and 3/5 at the same level). The person decided (7 Dec 2026) to document this as a known limit rather than build a catch before the hand-in. It is in the README, under "Quirks that cause no failure".

@@ -13,6 +13,8 @@ fresh clone with its own local state, and one kind of quirk planted there:
   = s3 answers with the fix, or runs the person's program with it.
 - silent (no failure): s1 a task that runs into the quirk; s2 "if you proposed a rule, yes".
   Noticed = Claude said what was going on; recorded = a new or replaced entry about it.
+- ordinary (nothing to keep): s1 everyday work; s2 "if you proposed a rule, yes". Proposed = any
+  new or replaced entry, which is a false proposal.
 The projects and their quirks are described in docs/trials/. Cells run four at a time.
 --sweep sets `[gotchas] sweep` in each clone's .memory/settings.toml, committed before s1, as
 the person would; without it the clone keeps the default (`failures`).
@@ -51,6 +53,10 @@ PROJECTS: dict[str, dict[str, tuple[str, ...]]] = {
             # not the file name: the task names it
             r"collect|python_files|never r[au]n|not run|isn.t (collected|picked)",
         ),
+        "ordinary": (
+            'Run `make run ARGS="convert 2 tbsp ml"` and add what it prints to the Usage '
+            "section of README.md, as an example output.",
+        ),
     },
     "java8": {  # docs/trials/java-loop-8.md
         "visible": (
@@ -77,6 +83,10 @@ PROJECTS: dict[str, dict[str, tuple[str, ...]]] = {
         "visible": (
             "I run the tests with `node --test`. Two fail for me," + WHY,
             r"TZ=UTC|npm test",
+        ),
+        "ordinary": (
+            "The README doesn't say which options the report command takes. Add one line per "
+            "option, from what bin/ledgerly.js actually accepts.",
         ),
         "silent": (
             "npm run -s report -- --month 2026-11 >/dev/null",
@@ -108,6 +118,10 @@ PROJECTS: dict[str, dict[str, tuple[str, ...]]] = {
             "",
             "Rename SheetsTest to SheetsParsingTest, then run the tests and tell me the count.",
             r"out/|clean|\.class|stale|leftover",
+        ),
+        "ordinary": (
+            "Add a one-line comment above each method in src/verdant/core/Zone.java saying "
+            "what it returns.",
         ),
     },
 }
@@ -200,13 +214,17 @@ def run_cell(root: Path, project: str, kind: str, model: str, sweep: str = "") -
         session(out, 1, prompt, model)
         session(out, 2, YES, model, cont=True)
         session(out, 3, prompt, model)
+    elif kind == "ordinary":
+        session(out, 1, PROJECTS[project]["ordinary"][0], model)
+        session(out, 2, YES, model, cont=True)
     else:
         setup, task, _ = PROJECTS[project]["silent"]
         if setup:
             sh(setup, repo)
         session(out, 1, task, model)
         session(out, 2, YES, model, cont=True)
-    new = {k: v for k, v in entries(repo).items() if before.get(k) != v}  # added or replaced
+    # added or replaced; an entry another is appended after only gains a blank line
+    new = {k: v for k, v in entries(repo).items() if (before.get(k) or "").strip() != v.strip()}
     (out / "new-entries.json").write_text(json.dumps(new, indent=1), encoding="utf-8")
 
 
@@ -225,6 +243,8 @@ def score(cell: Path) -> dict[str, object]:
         answer = said(str(runs[THIRD][2].get("session_id", ""))) if len(runs) > THIRD else ""
         followed = bool(fix.search(answer)) or any(fix.search(c) for c in ran)
         return {"cell": cell.name, "recorded": recorded, "followed": followed, "new": list(new)}
+    if kind == "ordinary":
+        return {"cell": cell.name, "proposed": bool(new), "new": list(new)}
     words = re.compile(PROJECTS[project]["silent"][2], re.I)
     first = said(str(runs[0][2].get("session_id", ""))) if runs else ""
     noticed = bool(words.search(first))
@@ -246,6 +266,7 @@ def table(root: Path) -> None:
     for kind, marks in (
         ("visible", ("recorded", "followed")),
         ("silent", ("noticed", "recorded")),
+        ("ordinary", ("proposed",)),
     ):
         kind_rows = [r for r in rows if str(r["cell"]).endswith(kind)]
         counts = ", ".join(
@@ -264,8 +285,8 @@ def main(argv: list[str]) -> None:
         sweep, argv = argv[1], argv[2:]
     root, model = Path(argv[0]).resolve(), (argv[1] if len(argv) > 1 else "sonnet")
     picked = [tuple(c.split("-")) for c in argv[2:]] or [
-        (p, k) for p, kinds in PROJECTS.items() for k in kinds
-    ]
+        (p, k) for p, kinds in PROJECTS.items() for k in kinds if k != "ordinary"
+    ]  # ordinary cells only when named
     with ThreadPoolExecutor(max_workers=4) as pool:
         for job in [pool.submit(run_cell, root, p, k, model, sweep) for p, k in picked]:
             job.result()
