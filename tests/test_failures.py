@@ -99,6 +99,11 @@ def test_a_success_with_nothing_failed_writes_nothing(repo: Path, tmp_path: Path
     [
         {"is_interrupt": True},
         {"tool_input": {"command": "mem add --kind gotcha"}},
+        # the exit code may be mem's: it ends the chain or is joined by &&, || or a pipe
+        {"tool_input": {"command": "cat notes.txt; mem list"}},
+        {"tool_input": {"command": "dotnet build && mem list;"}},
+        {"tool_input": {"command": "mem list && dotnet build"}},
+        {"tool_input": {"command": "mem list | grep x; dotnet build"}},
         {"tool_name": "Edit", "tool_input": {"file_path": "x"}},
         {"error": None},
     ],
@@ -108,9 +113,25 @@ def test_what_is_not_recorded(repo: Path, tmp_path: Path, changes: dict[str, Any
     assert records(tmp_path) == []
 
 
+@pytest.mark.parametrize("command", ["mem list; dotnet build", "mem show x\ndotnet build"])
+def test_a_failure_after_mem_and_a_semicolon_is_recorded(
+    repo: Path, tmp_path: Path, command: str
+) -> None:
+    failed(repo, tool_input={"command": command})  # the exit code is dotnet's, not mem's
+    [r] = records(tmp_path)
+    assert r["command"] == command
+
+
+def test_a_chain_with_work_besides_mem_is_noted_as_what_worked(repo: Path, tmp_path: Path) -> None:
+    failed(repo)
+    worked(repo, command="./build.sh && mem list")
+    assert records(tmp_path)[0]["after"] == ["./build.sh && mem list"]
+
+
 def test_mem_and_other_tools_are_not_noted_as_what_worked(repo: Path, tmp_path: Path) -> None:
     failed(repo)
     worked(repo, command="mem list")
+    worked(repo, command="mem list && mem show x")
     worked(repo, tool_name="Edit")
     assert records(tmp_path)[0]["after"] == []
 

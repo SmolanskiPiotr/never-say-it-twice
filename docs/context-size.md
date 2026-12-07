@@ -25,3 +25,4 @@ messages growing by more than 5% since the last row needs the same, or a trim fi
 | consolidate/06-quoted-fixes | 0.15.14 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
 | consolidate/07-block-gaps | 0.15.15 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
 | gotchas/03-count-mem-chains | 0.15.16 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
+| gotchas/04-failures-mem-chains | 0.15.17 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |

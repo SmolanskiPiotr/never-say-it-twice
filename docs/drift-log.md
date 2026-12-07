@@ -719,3 +719,10 @@ Template:
 - Only `long_turns` and `all_turns` are affected; at the default `failures` level nothing is counted, as before. Haiku fixtures ($0.05): node-H, py-C, py-H pass; node-A and py-A the known turn-order miss (s2 asked for a yes instead of writing).
 - **Noticed, not fixed:** `failures.py` uses the same "any part runs `mem`" test, so a failed `npm test; mem list` is not recorded for the failure sweep. Narrowing it there needs care (a failing `mem` part must not be recorded as a project failure), so it is a separate step if wanted.
 - Possible impact: turns where Claude chains `mem list` onto its first look now reach the `long_turns` threshold sooner, so the gotcha question comes a little more often at those levels.
+
+## gotchas/04-failures-mem-chains (failure capture sees work chained with `mem`) — 2026-12-07
+- The follow-up named in gotchas/03, on the person's yes. Correction to that entry's example: `npm test; mem list` exits with `mem`'s code, so it never reached the failure hook. The calls actually dropped were a failed `mem list; npm test` and a successful `npm test && mem list` after an earlier failure (the fix, not noted as what worked).
+- **Failure path:** a failed chain is skipped only when its exit code may be `mem`'s (`capture.mem_may_set_exit`): a `mem` part ends the chain or is joined by `&&`, `||` or a pipe. After `;` or a new line the commands that follow set it, so `mem list; make` failing is recorded as make's failure. `cat x && mem list` failing stays unrecorded, though `cat` may be the cause: guessing wrong would put `mem`'s refusals into the failure sweep.
+- **Success path:** a chain is noted as what worked unless it only runs `mem`. Printed exit codes are still never read from a chain with `mem` in it. The first version read them, and `test_mem_output_is_never_read` caught it (`mem add …` then `echo "add exit=$?"` prints `mem`'s code).
+- Haiku fixtures ($0.04): node-A, node-H, py-C, py-H pass; py-A the known turn-order miss.
+- Possible impact: a few more failures and fixes reach the failure sweep when Claude chains `mem` with real work. Context size unchanged.
