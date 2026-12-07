@@ -6,6 +6,18 @@ Working rules are in `CLAUDE.md` ("How to work here"). The hackathon rules are k
 
 How trials run, and which findings count as bugs (the sieve): [trial-protocol.md](trial-protocol.md).
 
+## Status (2026-12-07, before the hand-in): start here next session
+
+- **On `main`, plugin 0.15.15, nothing pushed** (the person pushes). Deadline: **9 Dec 2026, 09:00 CET**; `main` is scored as it stands then. Everything below (runs 9–11, consolidation steps 5–7, the three tiers) is merged.
+- **The faster trial protocol** ([trial-protocol.md](trial-protocol.md)) replaces new trial projects for most checks: tier 1, the shape table (`tests/test_shapes.py`, in `./check`); tier 2, aimed scenarios H, I, J (`scripts/scenarios/`); tier 3, the recall benchmark (`scripts/recall/bench.py`, with `--sweep <level>` and an `ordinary` cell kind). A full trial is kept for the end.
+- **Recall** ([recall.md](recall.md)): visible quirks recorded 5/6 and followed 6/6. Silent quirks (nothing fails) vary between runs: recorded 0/5 on 6 Dec and 3/5 on 7 Dec at the default level. `long_turns` never asked its question on these short tasks; `all_turns` asked it, but Claude had already proposed every quirk. The person chose to document this as a known limit: README, "Quirks that cause no failure".
+- **README additions:** "Quirks that cause no failure" and "Uninstall" (both `claude plugin` commands tried in a throwaway config).
+- **Open, named but not fixed:**
+  - `turns.count_call` counts a chain with `mem` in it as 0 calls, so `cat …; mem list` starts no sweep at `long_turns`/`all_turns`. By the sieve this is wrong enforcement, so it is the next fix if there is time (a `solution/` change: version raise and the full merge checks).
+  - A leftover `CLAUDE.md` block after uninstalling sends Claude looking for `mem` (README tells the person to delete it; rewording the block is a `solution/` change).
+  - `long_turns` needs silent tasks of 10 or more calls before its effect is known.
+- **Left for the person:** pushing.
+
 ## Status (2026-12-06, block gaps and the faster trial protocol): branch `consolidate/07-block-gaps`, not merged
 
 - **Plugin 0.15.15 on the branch** (main is 0.15.14). On `main` already: the trial protocol with its sieve ([trial-protocol.md](trial-protocol.md)), tier 1 (the shape table, `tests/test_shapes.py`) and tier 2 (aimed scenarios H, I, J in `scripts/scenarios/`). On the branch: blocks now see through `sudo`, `xargs`, `command`, `builtin`, `doas`, a path to the program and a `\` (they let `/usr/bin/git push` and the rest through). The shape table caught a regression in the first version. Next from the faster protocol: tier 3, a recall benchmark on the existing trial projects. Merge after the rules check.
