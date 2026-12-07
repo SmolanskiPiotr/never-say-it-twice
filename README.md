@@ -59,6 +59,21 @@ Rule files merge like any file: when two branches change the same kind file, git
 
 The trust list lives outside the repo on purpose: a cloned repo can't approve its own scripts. A check script runs only after you approve its exact content in your own terminal, with the command Claude's notice gives you (`python3 <plugin>/bin/mem trust .memory/checks/<id>.py`); a changed script stops running until you approve it again. Approving asks you to type `yes` at a terminal, which Claude's Bash tool doesn't have. On top of that, the plugin refuses Claude's `mem trust`, any command of Claude's that names `trust.json`, and its file edits in the state folder. These stop Claude approving by habit or on a planted instruction. They are not a sandbox: Claude runs as you, and Claude Code's permission prompts are the real boundary (see [Safety and privacy](#safety-and-privacy)). Check paths may hold only letters, digits, `.`, `-` and `_`, so the command you're given to paste can't carry anything else.
 
+## Uninstall
+
+1. Remove the plugin, and the copy of this repo that Claude Code keeps for the marketplace:
+
+   ```
+   claude plugin uninstall never-say-it-twice@never-say-it-twice
+   claude plugin marketplace remove never-say-it-twice
+   ```
+
+2. In each repo where you ran `/mem init`, delete the block between `<!-- never-say-it-twice:start -->` and `<!-- never-say-it-twice:end -->` in `CLAUDE.md`, or the whole file if `mem init` created it. Without the plugin, the block tells Claude to use a `mem` command that is no longer there. Then commit.
+3. Keep `.memory/` if you want the rules as plain, readable notes (TOML with the why, who and where of each). Otherwise remove it with `git rm -r .memory` and commit; git keeps its history either way. Teammates who still use the plugin share this folder and the `CLAUDE.md` block, so agree on it first.
+4. Delete the local state: `rm -rf "${XDG_STATE_HOME:-$HOME/.local/state}/never-say-it-twice"`. It holds only this machine's trust list, usage stats, session files, error log and suspicions ledger, one folder per repo. Uninstalling doesn't remove it, because it lives outside Claude Code's plugin folders.
+
+Nothing else is written: no global settings, no shell profile, no background process.
+
 ## How hard it looks for gotchas
 
 A gotcha is a non-obvious quirk of your environment that will bite again, every time or only sometimes: a post-build step that rejects a legitimate `#if DEBUG`, a framework that initialises children before parents, two build steps that race. Claude usually finds one by working out why something didn't behave as expected, often with nothing failing. How hard the plugin asks it to look is one setting in `.memory/settings.toml`:

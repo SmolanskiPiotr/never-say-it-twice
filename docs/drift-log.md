@@ -694,3 +694,9 @@ Template:
 ## docs/silent-quirk-limit (silent quirks documented as a known limit) — 2026-12-07
 - The person chose to document the recall benchmark's finding rather than build a catch. Silent quirks were noticed 2/5 and recorded 0/5 at the default sweep level. The README now has "Quirks that cause no failure", with the catch table, the "remember that" way round it, and the fact that `long_turns`/`all_turns` exist but weren't measured. `docs/recall.md` records the decision and the sweep level used.
 - Possible impact: none on the plugin. A reader learns the limit from the README instead of from a miss.
+
+## docs/uninstall (an Uninstall section in the README) — 2026-12-07
+- Not in the plan: the person asked how clean uninstalling is. Every test and trial loads the plugin with `--plugin-dir` and sets up `.memory/` by script. So I tried the README's install from GitHub and `claude plugin uninstall` in a throwaway `CLAUDE_CONFIG_DIR`. Both work.
+- Uninstall leaves the marketplace clone, each repo's `.memory/` and `CLAUDE.md` block, and the XDG state folder, and the README said nothing about them. The new "Uninstall" section gives the two `claude plugin` commands (both tried), the block to delete, the choice about `.memory/` and the state folder to remove.
+- Not done (it would change `solution/`): rewording the `CLAUDE.md` block so a leftover one doesn't send Claude looking for `mem`. Also not done: a live test of Claude running `mem init` itself on first use.
+- Possible impact: none on the plugin. No change to `solution/`, so no version raise and no context change.
