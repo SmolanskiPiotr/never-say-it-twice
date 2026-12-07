@@ -77,6 +77,17 @@ long_turn_tool_calls = 10  # for long_turns
 
 The higher levels suit people who'd rather spend tokens than miss a quirk. They don't make Claude hunt: at every level the question is "did you **confirm** a lasting cause this turn, and what's the evidence?", "no" is the expected answer, a guess counts as no, and Claude is told not to investigate just to answer. When the answer is yes, you still see a proposal and decide, as with every rule. The person-facing side is the same at every level: nothing is recorded without your yes.
 
+### Quirks that cause no failure
+
+At the default level, a quirk that makes nothing fail is rarely learned. Examples are a test file the runner never collects, stale build output that inflates a test count, or a cache that serves old numbers. Nothing starts the end-of-turn question, so even when Claude works out what happened and tells you, it doesn't propose a rule. Measured on six earlier trial projects with Sonnet ([docs/recall.md](docs/recall.md)):
+
+| Quirk | Noticed | Recorded | Followed later |
+|---|---|---|---|
+| visible (something fails) | 6/6 | 5/6 | 6/6 |
+| silent (nothing fails) | 2/5 | 0/5 | — |
+
+If you spot one, saying "remember that" works like any stated rule. `long_turns` and `all_turns` also ask on turns without a failure, but their effect on silent quirks hasn't been measured.
+
 ### Commands that hide their exit code
 
 Claude often runs a build as `./build.sh; echo "EXIT: $?"` or pipes it into `tail`. Either way the shell reports success, so a failed build would never reach the plugin. When a command echoes its own exit code (`$?` or `${PIPESTATUS[…]}`) and that code isn't 0, the plugin treats it as the failure it was. A pipe that prints no code stays invisible, and the `CLAUDE.md` block asks Claude to run builds and tests as plain commands. The measurements behind this are in [docs/rnd/masked-exit-codes.md](docs/rnd/masked-exit-codes.md): it raised the failures seen in headless runs from about 25% to 60%.
