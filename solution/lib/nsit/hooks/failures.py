@@ -1,8 +1,9 @@
 """Recording failed commands, and what succeeded after them in the same turn.
 
 - PostToolUseFailure (Bash): a failure record (core/failures.py), unless the call was interrupted
-  or was `mem` itself (its refusals are handled by the mem skill).
-- PostToolUse (Bash): each successful command is noted after this turn's failures.
+  or its exit code may be `mem`'s (its refusals are handled by the mem skill).
+- PostToolUse (Bash): each successful command is noted after this turn's failures, apart from a
+  call that only runs `mem`.
 - PreCompact: plain-text compaction instructions naming the waiting failures, so the summary
   keeps what was learned about them. The records themselves live in the session file, which
   compaction doesn't touch.
@@ -18,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 from nsit.core import failures, texts
 from nsit.core.secrets import scanner
 from nsit.hooks import same_code, suspects
-from nsit.hooks.capture import runs_mem
+from nsit.hooks.capture import mem_may_set_exit, only_mem, runs_mem
 from nsit.io import clock, session
 
 if TYPE_CHECKING:
@@ -33,7 +34,7 @@ def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
     current = ctx.session
     if command is None or not isinstance(error, str) or current is None:
         return {}
-    if ctx.payload.get("is_interrupt") or runs_mem(command):
+    if ctx.payload.get("is_interrupt") or mem_may_set_exit(command):
         return {}
     notice = suspects.guarded(ctx, lambda: same_code.failed(ctx, command))
     recorder = _recorder(ctx)
@@ -46,9 +47,9 @@ def post_tool_use_failure(ctx: HookContext) -> dict[str, Any]:
 def post_tool_use(ctx: HookContext) -> dict[str, Any]:
     command = _bash_command(ctx)
     current = ctx.session
-    if command is None or current is None or runs_mem(command):
+    if command is None or current is None or only_mem(command):
         return {}
-    if _printed_failure(ctx, command):
+    if not runs_mem(command) and _printed_failure(ctx, command):  # mem's output is never read
         # it failed after all: recorded, and not counted as a clean run
         return _told(suspects.guarded(ctx, lambda: same_code.failed(ctx, command)))
     records = current.load().get(session.FAILURES) or []

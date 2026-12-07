@@ -63,6 +63,17 @@ def runs_mem(command: str) -> bool:
     return any(is_mem(p) for p in shell.parts(command))
 
 
+def mem_may_set_exit(command: str) -> bool:
+    """Whether a failed chain's exit code may be `mem`'s: a `mem` part ends the chain or is joined
+    by `&&`, `||` or a pipe. After `;` or a new line the commands that follow decide it, so
+    `mem list; make` failing is make's failure."""
+    parts = shell.split(command).parts
+    last = len(parts) - 1
+    return any(
+        is_mem(p.text) and (i == last or p.after not in (";", "\n")) for i, p in enumerate(parts)
+    )
+
+
 def only_mem(command: str) -> bool:
     """Whether every command of the chain runs `mem` (`cat x; mem list` also does other work)."""
     parts = shell.parts(command)
