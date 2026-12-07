@@ -29,4 +29,6 @@ Cost $3.82 in all ($1.86 for the visible cells, $1.96 for the first run of all e
 
 ## Reading it
 
-Visible quirks are caught and followed. Silent ones are sometimes understood and never recorded. Whether to build a way to catch them is a design decision for the person (see the sieve in [trial-protocol.md](trial-protocol.md)), not a loop fix.
+Every cell ran at the default `gotchas.sweep = "failures"`. The higher levels (`long_turns`, `all_turns`) also ask on turns without a failure, and are not measured here.
+
+Visible quirks are caught and followed. Silent ones are sometimes understood and never recorded. The person decided (7 Dec 2026) to document this as a known limit rather than build a catch before the hand-in. It is in the README, under "Quirks that cause no failure".

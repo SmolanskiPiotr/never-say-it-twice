@@ -690,3 +690,7 @@ Template:
   The first run's visible numbers (recorded 2/6) were the benchmark, not the plugin.
 - node6 has no silent cell: its silent quirk (the generated holiday table) needs a data edit and a dated CLI check that I didn't set up.
 - No change to `solution/`; context size unchanged.
+
+## docs/silent-quirk-limit (silent quirks documented as a known limit) — 2026-12-07
+- The person chose to document the recall benchmark's finding rather than build a catch. Silent quirks were noticed 2/5 and recorded 0/5 at the default sweep level. The README now has "Quirks that cause no failure", with the catch table, the "remember that" way round it, and the fact that `long_turns`/`all_turns` exist but weren't measured. `docs/recall.md` records the decision and the sweep level used.
+- Possible impact: none on the plugin. A reader learns the limit from the README instead of from a miss.
