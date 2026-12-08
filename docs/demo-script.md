@@ -55,13 +55,14 @@ You should see: yards added, and a proposed **decision** with my words as the wh
 Type: `Yes.` Then `/exit`.
 
 ### 1:20–1:40 · What was kept, and where
-Second tab:
+Second tab, in the demo repo (not this one, which has no `.memory`):
 
 ```bash
-git diff .memory
+cd ~/demo/unitly-take1
+git add .memory && git diff --cached -- .memory
 ```
 
-*Zoom on the two new entries.*
+Stage first: the decision goes into a new file, `.memory/decisions.toml`, which a plain `git diff` doesn't show. *Zoom on the two new entries.*
 
 > "Rules live in the repo, in `.memory`, one TOML file per kind, reviewed like code. Each one has the why, who said it, who accepted it, when, and where it applies: this one only when someone runs the bare `dotnet build`."
 
