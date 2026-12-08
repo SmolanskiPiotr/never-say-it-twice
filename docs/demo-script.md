@@ -24,7 +24,7 @@ Every prompt was rehearsed headless with Sonnet on 8 Dec 2026, with the plugin l
    ```
 
    It has a short history and an unmerged `json-output` branch (JSON output for the plant's label printers, work in progress), and no project memory yet.
-3. Rules you accept are said by your git `user.name`. To show a plain name on screen, set it for the demo repo only: `git -C ~/demo/unitly-take1 config user.name "Piotr"`.
+3. Rules you accept are said by your git `user.name`. To show a plain name on screen, set it for the demo repo only: `git -C ~/demo/unitly-take1 config user.name "Piotr Smolański"`.
 4. In the desktop app: Code tab, open the folder `~/demo/unitly-take1` and trust it. Start a fresh session for the recording.
 5. Waits are long (10–40 s per turn). Record everything, then speed up the waits 4–8× in editing, keeping each prompt and the key part of each answer at normal speed. Timings below are after editing.
 
