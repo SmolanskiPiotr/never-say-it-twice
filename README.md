@@ -44,6 +44,8 @@ In Claude Code:
 
 Day to day you don't need any of them: say "remember that…" or "forget the billing freeze" and Claude handles it.
 
+In auto mode, Claude Code's safety check may block Claude's `mem forget` as a destructive action, even after your yes. Run it yourself at Claude's prompt with `! mem forget <id>`, or allow it with a permission rule such as `Bash(mem forget:*)`.
+
 ## What it writes, and where
 
 | Where | What | Who writes it |
