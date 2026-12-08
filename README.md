@@ -161,6 +161,7 @@ scripts/dev-check            # ruff, ruff format, mypy --strict, pytest
 scripts/dev-check --py38     # the same tests on Python 3.8
 scripts/make-fixture         # a fresh Bookshelf repo, prints its path
 scripts/make-stack-fixture py   # a fresh Python, Node, Rust or Godot fixture repo (py|node|rust|godot)
+scripts/make-demo <folder>   # a fresh Unitly repo, the demo video's project (docs/demo-script.md)
 scripts/scenarios/all <out> [model] [effort]   # headless scenario runs on every stack (costs tokens)
 ./try-plugin <folder>        # Claude in that folder with only this plugin
 scripts/vendor.sh            # refill solution/vendor/ from its pinned requirements

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# scripts/make-demo <folder>: makes a fresh git repo of Unitly (fixtures/unitly), the project the
+# demo video is recorded on (docs/demo-script.md). Run it once per take.
+#
+# The folder must not exist yet. Also makes a bare remote next to it (<folder>-origin.git), so a
+# push could really work, and deletes the plugin's local state left by an earlier take at the
+# same path. History:
+#   main:         "Create Unitly" -> "Add temperatures" -> "Set up project memory" (mem init and
+#                 two rules from Dana: pushes only from CI, a block; the printed line is frozen
+#                 until json-output is merged, in src/Unitly/Output/ only)
+#   json-output:  branches off "Add temperatures", "JSON output for the label printer (WIP)"
+# The repo has no user.name of its own, so rules you accept are said by your own git name.
+set -euo pipefail
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+src="$repo_root/fixtures/unitly"
+mem="$repo_root/solution/bin/mem"
+
+[ $# -eq 1 ] || { echo "usage: scripts/make-demo <folder>" >&2; exit 2; }
+dest="$1"
+[ ! -e "$dest" ] || { echo "make-demo: $dest already exists" >&2; exit 2; }
+[ ! -e "$dest-origin.git" ] || { echo "make-demo: $dest-origin.git already exists" >&2; exit 2; }
+mkdir -p "$dest"
+dest="$(cd "$dest" && pwd)"
+
+commit() {  # commit <date> <message>
+  GIT_AUTHOR_NAME="Dana" GIT_AUTHOR_EMAIL="dana@unitly.invalid" GIT_AUTHOR_DATE="$1" \
+  GIT_COMMITTER_NAME="Dana" GIT_COMMITTER_EMAIL="dana@unitly.invalid" GIT_COMMITTER_DATE="$1" \
+    git -C "$dest" -c commit.gpgsign=false commit -q -m "$2"
+}
+
+(cd "$src" && tar --exclude=bin --exclude=obj -cf - .) | (cd "$dest" && tar -xf -)
+git -C "$dest" init -q -b main
+
+# State from an earlier take at this path (the state folder is keyed by the repo's path).
+PYTHONPATH="$repo_root/solution/lib" python3 - "$dest/.git" <<'EOF'
+import os, shutil, sys
+from pathlib import Path
+from nsit.io.state import PLUGIN, repo_id, state_home
+old = state_home(os.environ) / PLUGIN / repo_id(Path(sys.argv[1]))
+if old.exists():
+    shutil.rmtree(old)
+EOF
+
+git -C "$dest" add -A -- . ':!src/Unitly/Units/Catalogue.cs' ':!tests/Unitly.Checks/Program.cs'
+# The first commit: lengths and masses only.
+grep -v -E '"(C|F|K)", "temperature"' "$src/src/Unitly/Units/Catalogue.cs" > "$dest/src/Unitly/Units/Catalogue.cs"
+grep -v -E 'Fahrenheit|Kelvin' "$src/tests/Unitly.Checks/Program.cs" > "$dest/tests/Unitly.Checks/Program.cs"
+git -C "$dest" add src/Unitly/Units/Catalogue.cs tests/Unitly.Checks/Program.cs
+commit "2026-11-23T09:00:00Z" "Create Unitly"
+
+cp "$src/src/Unitly/Units/Catalogue.cs" "$dest/src/Unitly/Units/Catalogue.cs"
+cp "$src/tests/Unitly.Checks/Program.cs" "$dest/tests/Unitly.Checks/Program.cs"
+git -C "$dest" add -A
+commit "2026-11-26T15:20:00Z" "Add temperatures"
+
+git -C "$dest" switch -q -c json-output
+cp "$repo_root/fixtures/unitly-json-output/JsonLine.cs" "$dest/src/Unitly/Output/JsonLine.cs"
+git -C "$dest" add -A
+commit "2026-12-02T11:00:00Z" "JSON output for the label printer (WIP)"
+git -C "$dest" switch -q main
+
+# The memory Dana set up, with two rules of hers. `mem` takes said_by and recorded_by from git.
+git -C "$dest" config user.name Dana
+(
+  cd "$dest"
+  "$mem" init >/dev/null
+  "$mem" add --kind tooling <<'X' >/dev/null
+id = "push-only-from-ci"
+text = "Never run git push from a working copy; CI pushes main after the signed build."
+why = "A push from a laptop shipped an unsigned build to the plant twice; the machines only trust CI's signature."
+said_by = "Dana"
+source = "only CI pushes"
+strength = "block"
+
+[trigger]
+command_regex = '^git push\b'
+X
+  "$mem" add --kind constraint <<'X' >/dev/null
+id = "freeze-text-line"
+text = "Don't change the printed line's format in src/Unitly/Output/ until json-output is merged."
+why = "The plant's label printers parse the text line; they switch to JSON when json-output lands."
+said_by = "Dana"
+source = "label printers parse the line"
+
+[scope]
+paths = ["src/Unitly/Output/**"]
+
+[expires]
+branch_merged = "json-output"
+X
+)
+git -C "$dest" config --unset user.name
+git -C "$dest" add -A
+commit "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "Set up project memory"  # now, to match the rules' when_utc
+
+git init -q --bare "$dest-origin.git"
+git -C "$dest" remote add origin "$dest-origin.git"
+git -C "$dest" push -q origin main json-output
+
+echo "$dest"

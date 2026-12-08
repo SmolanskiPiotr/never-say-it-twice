@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/Unitly/Unitly.csproj" />
+  <Project Path="tests/Unitly.Checks/Unitly.Checks.csproj" />
+</Solution>

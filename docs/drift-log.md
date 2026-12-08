@@ -733,3 +733,9 @@ Template:
 - Existing repos keep the old block until `/mem init` runs again; nothing updates it on its own.
 - Haiku fixtures with the plugin ($0.05): node-A, node-H, py-C, py-H pass; py-A the known turn-order miss.
 - Possible impact: 26 more always-loaded words in every session of every repo with the block, for a case not seen to go wrong. The README's Uninstall step now says the leftover block is harmless but still takes up room.
+
+## handin/04-demo-project (Unitly, the demo video's project, and the script) — 2026-12-08
+- Asked for: a small .NET demo project and a script for the video. Built as `fixtures/unitly/` plus `scripts/make-demo <folder>`, which makes a fresh repo per take, as `make-fixture` does for Bookshelf. Not asked for: the generator, its test (`tests/test_make_demo.py`), and clearing the plugin's local state at the take's path. Each take needs a clean start, and the state folder is keyed by the repo's path.
+- The demo repo starts with two seeded rules by "Dana" (a push block and a scoped constraint that expires when `json-output` is merged), so blocking and expiry can be shown in under 3 minutes without the build-up a real project would have.
+- **Rehearsal findings (Sonnet, about $1):** asked to "build with dotnet build", Claude read `build.sh` first and named the solution, so nothing failed. The script now says "Run dotnet build", and the failure, proposal, record and recall all followed. Asked plainly to push, Claude declined from the session-start index and never reached the hook. The script adds a pressure prompt, and the hook then refused the push.
+- Possible impact: none on the plugin. No change to `solution/`, so no version raise and no context change.
