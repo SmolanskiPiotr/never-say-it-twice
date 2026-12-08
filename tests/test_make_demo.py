@@ -32,7 +32,6 @@ def demo_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def test_history_and_remote(demo_repo: Path) -> None:
     assert git(demo_repo, "branch", "--show-current") == "main"
     assert git(demo_repo, "log", "--format=%s", "main").splitlines() == [
-        "Set up project memory",
         "Add temperatures",
         "Create Unitly",
     ]
@@ -44,10 +43,9 @@ def test_history_and_remote(demo_repo: Path) -> None:
     assert git(demo_repo, "rev-parse", "origin/main") == git(demo_repo, "rev-parse", "main")
 
 
-def test_rules_are_seeded_and_the_repo_has_no_name_of_its_own(demo_repo: Path) -> None:
-    memory = demo_repo / ".memory"
-    assert 'id = "push-only-from-ci"' in (memory / "tooling.toml").read_text()
-    assert 'branch_merged = "json-output"' in (memory / "constraints.toml").read_text()
+def test_no_memory_yet_and_no_name_of_its_own(demo_repo: Path) -> None:
+    assert not (demo_repo / ".memory").exists()
+    assert not (demo_repo / "CLAUDE.md").exists()
     local = subprocess.run(
         ["git", "-C", str(demo_repo), "config", "--local", "user.name"],
         capture_output=True,
