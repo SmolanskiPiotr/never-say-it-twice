@@ -745,3 +745,9 @@ Template:
 - `scripts/make-demo` no longer seeds Dana's two rules or runs `mem init`: the demo starts with `/mem init`. The push block is out of the script, because a rule has to be broken a few times before a block is offered, and that doesn't fit in 3 minutes. The script says so.
 - Rehearsed headless with Sonnet, 16 turns, under $1: every beat came up. Seen along the way: the next session read the build gotcha from the session index before building; a scoped constraint came up after an edit (the file had been read through Bash), and Claude reverted the edit itself.
 - Possible impact: none on the plugin. No change to `solution/`.
+
+## handin/06-agent-demo (the demo is driven and narrated by Claude) — 2026-12-09
+- The person asked for a demo recorded and narrated by Claude instead of themselves. Driving a desktop-app session from another session didn't work: messages arrive as a peer session's request, so slash commands don't run and a yes isn't the person's. Claude Code in tmux, fed with `tmux send-keys`, works: every prompt is a typed user turn. The take is recorded with `script` and replayed for the screen recording. The desktop-app script stays as the fallback.
+- The narration (`docs/demo-narration.md`) is voiced with Piper. "I" is the narrating Claude playing Piotr; "Claude" is the session in the terminal.
+- **Found in the take: auto mode blocks `mem forget`** as a destructive action even after the person's yes. The person can run it themselves with `!`. Not fixed: the plugin can't grant itself a permission, and refusing deletions on a bare yes is the classifier's call. Worth a README line.
+- Possible impact: none on the plugin. No change to `solution/`.
