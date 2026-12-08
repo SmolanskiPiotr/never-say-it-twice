@@ -18,7 +18,7 @@ Each `###` heading below gives a clip's id and where it goes. The quoted text un
 > First, mem init. One folder, one settings file, and no rules yet.
 
 ### n04 · The two principles
-> I state two principles: every conversion factor cites its source, and no NuGet packages. Each comes with a because. A rule without a why gets ignored. Even by Claude.
+> I state two principles. Every conversion factor cites its source, and the tool takes no NuGet packages. Each comes with a because. A rule without a why gets ignored. Even by Claude.
 
 ### n05 · The yes
 > Claude proposes. I decide. Nothing is written without my yes. We're both Claudes, so negotiations are quick.
@@ -27,13 +27,13 @@ Each `###` heading below gives a clip's id and where it goes. The quoted text un
 > Principles are the few rules Claude sees at the start of every session.
 
 ### n07 · Act 2, the build gotcha
-> Add yards, then build. The plain dotnet build fails: there are two solution files in the root. Claude works out the fix, and the plugin nudges it to offer that as a tooling rule, so tomorrow's Claude doesn't fall into the same hole.
+> Add yards, then build. The plain dotnet build fails, because the root holds two solution files. Claude works out the fix, and the plugin nudges it to offer that as a tooling rule, so tomorrow's Claude doesn't fall into the same hole.
 
 ### n08 · Over "Stop hook reported a problem", where it first shows (the principles turn)
 > That "problem" is the plugin nudging Claude before it finishes. I said because. Did a rule slip by? It's a nag. A useful nag.
 
 ### n09 · The constraint said in passing
-> A rule I mention in passing: don't touch the printed line until the json output branch is merged. It becomes a constraint on the output folder, ending when that branch lands.
+> Then a rule I mention in passing. Don't touch the printed line until the json output branch is merged. It becomes a constraint on the output folder, ending when that branch lands.
 
 ### n10 · `.memory/` on screen
 > It's all plain TOML in the repo. One file per kind, reviewed like code. No network calls.
@@ -45,7 +45,7 @@ Each `###` heading below gives a clip's id and where it goes. The quoted text un
 > Now the printed line. Claude already knows it's frozen, checks the branch, and stops to ask me before touching a thing. The label printers live to parse another day.
 
 ### n13 · Act 4, the rule changes
-> Rules change. System packages are fine now. The rule is replaced, not contradicted: the old wording stays, with why it was dropped, so a topic that keeps flipping is easy to spot.
+> Rules change. System packages are fine now. The rule is replaced, not contradicted. The old wording stays, with the reason it was dropped. So a topic that keeps flipping is easy to spot.
 
 ### n14 · The merge, and the constraint expires
 > Then json output is merged, and Claude spots that the freeze has ended. In the next session, the rule is listed as expired, and Claude offers to remove it. Never silently.
