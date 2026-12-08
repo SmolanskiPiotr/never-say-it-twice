@@ -11,7 +11,7 @@ Decisions and open questions from brainstorming. Not a plan.
 - **CLAUDE.md:** a pointer to the memory, not a place to store it. The plugin owns a small managed block there and never touches text a person wrote. The context itself is loaded by hooks.
 - **Provenance:** `said_by` (who stated the rule) and `recorded_by` (who accepted it in their session), both from `git config user.name`, never an email address.
 - **Git is required for now (decided 2026-12-04):** `mem` refuses outside a git repo or without `user.name`. Support for projects without git is planned after the plugin is releasable ([plan.md](plan.md), part 9).
-- **Format:** TOML. Vendor `tomli` (read, only on Python < 3.11) and `tomli_w` (write) so it runs on Python 3.8+ with nothing to install.
+- **Format:** TOML. Vendor `tomli` (read, only on Python < 3.11); writing uses the plugin's own canonical writer (`core/tomlwrite.py`), so it runs on Python 3.8+ with nothing to install.
 - **Layout:** one file per kind in `.memory/` (`principles.toml`, `gotchas.toml`, …), each a list of `[[entry]]` blocks. Chosen because a human reviews 1–2 changed files instead of many new ones, and adding a kind means adding a file. Known costs: two branches appending to the same file conflict at the end (decided 2026-12-04: `merge=union` on the kind files; dropped 2026-12-05 after a real merge showed union interleaves entries into invalid TOML. They now give a normal conflict; see [architecture.md](architecture.md)), and one rule's history needs `git log -L` or a `history <id>` command.
 - **Writing order:** new entries always go at the end of their file.
 - **Ids:** stable, never line numbers; superseding, anchors and history all refer to them. A `history <id>` command wraps `git log -L`.
