@@ -28,3 +28,4 @@ messages growing by more than 5% since the last row needs the same, or a trim fi
 | gotchas/04-failures-mem-chains | 0.15.17 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
 | handin/03-leftover-block | 0.15.18 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
 | handin/04-demo-project | 0.15.18 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |
+| handin/05-demo-lifecycle | 0.15.18 | 126 | 1500 | 10 | 2930 | 96 | 75 | 113 | 3391 |

@@ -739,3 +739,9 @@ Template:
 - The demo repo starts with two seeded rules by "Dana" (a push block and a scoped constraint that expires when `json-output` is merged), so blocking and expiry can be shown in under 3 minutes without the build-up a real project would have.
 - **Rehearsal findings (Sonnet, about $1):** asked to "build with dotnet build", Claude read `build.sh` first and named the solution, so nothing failed. The script now says "Run dotnet build", and the failure, proposal, record and recall all followed. Asked plainly to push, Claude declined from the session-start index and never reached the hook. The script adds a pressure prompt, and the hook then refused the push.
 - Possible impact: none on the plugin. No change to `solution/`, so no version raise and no context change.
+
+## handin/05-demo-lifecycle (the demo follows a memory's whole life) — 2026-12-08
+- The person asked for a lifecycle demo instead of a tour of features: set up, principles, quirks found while working, rules coming back, rules updated and removed. Recorded in the desktop app.
+- `scripts/make-demo` no longer seeds Dana's two rules or runs `mem init`: the demo starts with `/mem init`. The push block is out of the script, because a rule has to be broken a few times before a block is offered, and that doesn't fit in 3 minutes. The script says so.
+- Rehearsed headless with Sonnet, 16 turns, under $1: every beat came up. Seen along the way: the next session read the build gotcha from the session index before building; a scoped constraint came up after an edit (the file had been read through Bash), and Claude reverted the edit itself.
+- Possible impact: none on the plugin. No change to `solution/`.

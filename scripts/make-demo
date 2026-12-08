@@ -5,15 +5,13 @@
 # The folder must not exist yet. Also makes a bare remote next to it (<folder>-origin.git), so a
 # push could really work, and deletes the plugin's local state left by an earlier take at the
 # same path. History:
-#   main:         "Create Unitly" -> "Add temperatures" -> "Set up project memory" (mem init and
-#                 two rules from Dana: pushes only from CI, a block; the printed line is frozen
-#                 until json-output is merged, in src/Unitly/Output/ only)
-#   json-output:  branches off "Add temperatures", "JSON output for the label printer (WIP)"
-# The repo has no user.name of its own, so rules you accept are said by your own git name.
+#   main:         "Create Unitly" -> "Add temperatures"
+#   json-output:  branches off main, "JSON output for the label printer (WIP)", not merged
+# No project memory yet: the demo starts with `/mem init`. The repo has no user.name of its own,
+# so rules you accept are said by your own git name.
 set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 src="$repo_root/fixtures/unitly"
-mem="$repo_root/solution/bin/mem"
 
 [ $# -eq 1 ] || { echo "usage: scripts/make-demo <folder>" >&2; exit 2; }
 dest="$1"
@@ -58,40 +56,6 @@ cp "$repo_root/fixtures/unitly-json-output/JsonLine.cs" "$dest/src/Unitly/Output
 git -C "$dest" add -A
 commit "2026-12-02T11:00:00Z" "JSON output for the label printer (WIP)"
 git -C "$dest" switch -q main
-
-# The memory Dana set up, with two rules of hers. `mem` takes said_by and recorded_by from git.
-git -C "$dest" config user.name Dana
-(
-  cd "$dest"
-  "$mem" init >/dev/null
-  "$mem" add --kind tooling <<'X' >/dev/null
-id = "push-only-from-ci"
-text = "Never run git push from a working copy; CI pushes main after the signed build."
-why = "A push from a laptop shipped an unsigned build to the plant twice; the machines only trust CI's signature."
-said_by = "Dana"
-source = "only CI pushes"
-strength = "block"
-
-[trigger]
-command_regex = '^git push\b'
-X
-  "$mem" add --kind constraint <<'X' >/dev/null
-id = "freeze-text-line"
-text = "Don't change the printed line's format in src/Unitly/Output/ until json-output is merged."
-why = "The plant's label printers parse the text line; they switch to JSON when json-output lands."
-said_by = "Dana"
-source = "label printers parse the line"
-
-[scope]
-paths = ["src/Unitly/Output/**"]
-
-[expires]
-branch_merged = "json-output"
-X
-)
-git -C "$dest" config --unset user.name
-git -C "$dest" add -A
-commit "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "Set up project memory"  # now, to match the rules' when_utc
 
 git init -q --bare "$dest-origin.git"
 git -C "$dest" remote add origin "$dest-origin.git"
